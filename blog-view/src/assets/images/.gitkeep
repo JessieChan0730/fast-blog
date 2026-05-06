@@ -1,0 +1,5 @@
+# Image assets
+
+Put static images here that should be processed by Vite (hashed, optimized).
+Use the `/public` folder instead for assets that need to keep a stable URL
+(robots.txt, og-image.png, etc.).

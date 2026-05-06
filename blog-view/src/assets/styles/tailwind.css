@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-bg text-fg;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+  /* Smooth color transitions when switching theme */
+  html,
+  body {
+    transition:
+      background-color 0.3s ease,
+      color 0.3s ease;
+  }
+  ::selection {
+    background-color: rgb(var(--brand) / 0.15);
+  }
+}
+
+@layer components {
+  .island-surface {
+    @apply rounded-island bg-bg-elevated/80 backdrop-blur-island ring-1 ring-border/70 shadow-island;
+  }
+  .card-surface {
+    @apply rounded-2xl bg-bg-elevated ring-1 ring-border/70 shadow-soft;
+  }
+  .hairline-b {
+    @apply border-b border-border-subtle;
+  }
+  .text-link {
+    @apply text-fg hover:text-brand transition-colors;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}

@@ -1,0 +1,16 @@
+@import './variables.css';
+@import './tailwind.css';
+
+/* Markdown rendered content */
+.markdown-body pre {
+  @apply rounded-xl bg-bg-subtle ring-1 ring-border/60 p-4 overflow-x-auto text-sm;
+}
+.markdown-body code:not(pre code) {
+  @apply rounded-md bg-bg-subtle px-1.5 py-0.5 text-[0.9em] ring-1 ring-border/60;
+}
+.markdown-body h2 {
+  @apply scroll-mt-24;
+}
+.markdown-body h3 {
+  @apply scroll-mt-24;
+}
