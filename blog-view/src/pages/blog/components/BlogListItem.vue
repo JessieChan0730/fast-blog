@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { useTranslation } from 'i18next-vue'
 import type { BlogPost } from '@/types/blog'
 import { formatDate } from '@/utils/date'
-import { formatViews } from '@/utils/number'
 
 defineProps<{ post: BlogPost }>()
-
-const { t } = useTranslation()
 </script>
 
 <template>
@@ -30,7 +26,7 @@ const { t } = useTranslation()
           {{ post.excerpt }}
         </p>
 
-        <!-- Meta row: date + views + tags -->
+        <!-- Meta row: date + tags -->
         <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <span
             v-if="post.publishedAt"
@@ -51,28 +47,6 @@ const { t } = useTranslation()
               <path d="M12 7v5l3 2" />
             </svg>
             {{ formatDate(post.publishedAt) }}
-          </span>
-
-          <span
-            v-if="typeof post.views === 'number'"
-            class="inline-flex items-center gap-1.5 text-xs text-fg-subtle"
-            :aria-label="t('blog.views')"
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-            {{ formatViews(post.views) }}
           </span>
 
           <ul
