@@ -66,14 +66,29 @@ DB_NAME=blog_dev
 # 在 MySQL 里手动建一次空库
 mysql -uroot -p -e "CREATE DATABASE blog_dev DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
-# 生成首版迁移并应用
-APP_ENV=dev uv run alembic revision --autogenerate -m "init schema"
+# 应用仓库里已 commit 的迁移（schema only —— RBAC 数据在下一步灌）
 APP_ENV=dev uv run alembic upgrade head
 ```
 
-迁移会顺带把 12 个内置权限和 `admin` / `normal_user` 两个角色 seed 进去（见下面[「权限与 RBAC」](#权限与-rbac)）。
+> ⚠️ 不要跑 `alembic revision --autogenerate` —— 迁移文件已经 commit 在仓库里，
+> 直接 `upgrade head` 应用就行。生成迁移是「改了 model 的人」的工作，详见下面
+> [「数据库迁移」](#数据库迁移)。
 
-### 4. 创建首个超级用户
+### 4. 初始化业务数据
+
+```bash
+APP_ENV=dev uv run python -m scripts.init
+# ==> initializing RBAC
+# + inserted 12 permission(s): user:read, ...
+# + inserted 2 role(s): admin, normal_user
+# + added 13 role-permission binding(s)
+```
+
+目前 `init` 只做 RBAC 同步：把 `Permissions` / `ROLE_DEFINITIONS` 常量
+（`src/core/constants.py`）灌到 DB。脚本幂等，重跑是 no-op。后续会扩展
+承载站点配置（版权信息、图床配置等）。
+
+### 5. 创建首个超级用户
 
 ```bash
 APP_ENV=dev ADMIN_USERNAME=admin ADMIN_PASSWORD=adminpass \
@@ -81,9 +96,10 @@ APP_ENV=dev ADMIN_USERNAME=admin ADMIN_PASSWORD=adminpass \
 # + created super user id=1 username='admin'
 ```
 
-脚本是幂等的，已存在会跳过；想强制重置加 `--force`。
+脚本只创建账号，不做 RBAC 初始化（那是上一步 `init` 的事）。已存在的同名
+用户会被跳过；想强制重置密码 + 重绑 admin 角色，加 `--force`。
 
-### 5. 启动开发服务器
+### 6. 启动开发服务器
 
 二选一：
 
@@ -295,7 +311,7 @@ access token 的 `sub` 是 user id，HS256 用 `JWT_SECRET_KEY` 签名——上�
 
 | 场景 | 命令 |
 | --- | --- |
-| 全新环境首次部署 | `alembic upgrade head` → `ADMIN_PASSWORD=*** uv run python -m scripts.create_superuser` |
+| 全新环境首次部署 | `alembic upgrade head` → `python -m scripts.init` → `ADMIN_PASSWORD=*** python -m scripts.create_superuser` |
 | 加了新权限码 / 新默认角色 | `uv run python -m scripts.sync_rbac` |
 | 忘了 admin 密码 | `ADMIN_PASSWORD=*** uv run python -m scripts.create_superuser --force` |
 

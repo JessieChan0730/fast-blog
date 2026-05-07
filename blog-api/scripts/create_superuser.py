@@ -16,13 +16,15 @@ Idempotent:
     - Pass `--force` to reset the password, ensure `is_super=True`,
       `status=normal`, undelete, and rebind to the `admin` role.
 
-The script also runs `services.sync_rbac()` first, so a fresh deploy
-or one with newly-added permission/role definitions ends up consistent
-in a single command — including creating the `admin` role itself.
+This script ONLY creates / resets the super-user. It does NOT seed
+RBAC defaults — the `admin` role must already exist (otherwise the
+user has nothing to bind to). For a fresh DB, run `scripts.init`
+first.
 
 Prerequisites:
-    `alembic upgrade head` must have run (this script needs the schema
-    in place; all RBAC seed data is then created by `sync_rbac`).
+    1. `alembic upgrade head` — schema in place.
+    2. `python -m scripts.init` — RBAC defaults seeded (admin role
+       exists). Skip this and the script exits with an error.
 """
 
 from __future__ import annotations
@@ -45,29 +47,18 @@ from src.core.database import AsyncSessionLocal
 
 async def _run(args: argparse.Namespace) -> int:
     async with AsyncSessionLocal() as db:
-        # Step 1: align permissions, roles, and bindings with the
-        # source-of-truth constants. Cheap, idempotent, additive only.
-        sync = await services.sync_rbac(db)
-        if sync["added_permissions"]:
-            print(
-                f"+ synced {len(sync['added_permissions'])} new permission(s): "
-                f"{', '.join(sync['added_permissions'])}"
-            )
-        if sync["added_roles"]:
-            print(
-                f"+ synced {len(sync['added_roles'])} new role(s): "
-                f"{', '.join(sync['added_roles'])}"
-            )
-        if sync["added_bindings"]:
-            print(
-                f"+ added {len(sync['added_bindings'])} role-permission binding(s)"
-            )
-
-        # Step 2: locate the admin role (sync_rbac just guaranteed it exists).
+        # Locate the admin role. It must already exist — RBAC seed is
+        # the responsibility of `scripts.init`, not this script.
         admin_role = await services.get_role_by_code(db, Roles.ADMIN)
-        assert admin_role is not None, "sync_rbac did not create the admin role"
+        if admin_role is None:
+            print(
+                "ERROR: 'admin' role not found. "
+                "Run `uv run python -m scripts.init` first to seed RBAC.",
+                file=sys.stderr,
+            )
+            return 2
 
-        # Step 3: create or update the super-user.
+        # Create or update the super-user.
         existing = await services.get_user_by_username(
             db, args.username, include_deleted=True
         )

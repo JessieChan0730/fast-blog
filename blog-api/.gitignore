@@ -53,3 +53,4 @@ static/uploads/
 
 # Alembic versions are committed; ignore stray pyc only
 prompt/*
+.env.dev

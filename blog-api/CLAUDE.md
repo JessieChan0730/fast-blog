@@ -122,15 +122,18 @@ APP_ENV=test uv run pytest
 uv run alembic revision --autogenerate -m "describe change"
 uv run alembic upgrade head
 
-# First-time bootstrap (after `alembic upgrade head` on a fresh DB).
-# Seeds permissions, default roles (admin / normal_user) and the
-# super-user. Re-run safely after adding new permission codes or
-# role definitions.
+# First-time bootstrap on a fresh DB. Three single-purpose steps:
+#   1. alembic upgrade head           — schema (DDL only)
+#   2. python -m scripts.init         — seed business data (RBAC for now;
+#                                       site_config etc. will land here)
+#   3. python -m scripts.create_superuser  — create the first super-user
+uv run python -m scripts.init
 ADMIN_USERNAME=admin ADMIN_PASSWORD=*** \
     uv run python -m scripts.create_superuser
 
-# Sync RBAC only (no super-user creation). Use this on prod after
-# adding a permission or role and you don't want to touch users.
+# Re-sync RBAC after adding permission codes / changing ROLE_DEFINITIONS.
+# Same effect as the RBAC step inside `init`, but a focused tool — what
+# you reach for in production after a `Permissions` change.
 uv run python -m scripts.sync_rbac
 
 # One-shot prod deploy (after copying .env.prod.example to .env.prod)
@@ -176,7 +179,7 @@ Alembic env (schema-only — RBAC defaults live in code), pytest
 infrastructure with full model round-trip coverage, Dockerfile +
 compose for dev and prod, Nginx config, **user app (schemas/services/
 routes), JWT auth + RBAC dependency, `Permissions` / `ROLE_DEFINITIONS`
-constants + `sync_rbac` service + `create_superuser` bootstrap**.
+constants + `sync_rbac` service + `init` / `create_superuser` bootstrap scripts**.
 
 **Pending:** Pydantic schemas + routes for the remaining 10 apps,
 comment moderation flow, friend-link review flow, image-host plugin,
