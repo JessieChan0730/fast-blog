@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.apps.user.models import Permission, Role, User
-from src.core.constants import PERMISSION_LABELS, Permissions, Roles, UserStatus
+from src.core.constants import PERMISSION_LABELS, ROLE_DEFINITIONS, Permissions, UserStatus
 from src.core.security import hash_password, verify_password
 
 
@@ -476,47 +476,49 @@ async def delete_permission(db: AsyncSession, perm: Permission) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Permission sync (bootstrap helper)
+# RBAC sync (bootstrap helper)
 # ---------------------------------------------------------------------------
 
 
-async def sync_permissions(
-    db: AsyncSession, *, auto_bind_admin: bool = True
-) -> dict[str, list[str]]:
-    """Idempotently align the `permission` table with the `Permissions`
-    constant — the convention for adding new permissions over time.
+async def sync_rbac(
+    db: AsyncSession,
+) -> dict[str, list]:
+    """Idempotently align `permission`, `role`, and `role_permission`
+    with the `Permissions` and `ROLE_DEFINITIONS` constants. This is
+    the entry point used by both `scripts.sync_rbac` and
+    `scripts.create_superuser` on every deploy.
 
-    Workflow when a new feature lands:
-        1. Add a code to `src.core.constants.Permissions`.
-        2. (Optional) add a friendly label to `PERMISSION_LABELS`.
-        3. Run this (or the `create_superuser` script) on each env.
+    Behavior, in order:
+        1. INSERT any permission code from `Permissions` that's missing
+           from the DB. `name` defaults to `PERMISSION_LABELS[code]` then
+           to the code itself; `group` is taken from the part before `:`.
+        2. INSERT any role from `ROLE_DEFINITIONS` whose code isn't in
+           the DB, copying `name` / `description` from the constant.
+        3. For each role definition, ensure every permission it lists
+           is bound. `"permissions": "*"` means "every permission row
+           currently in the DB" (the `admin` superset convention).
 
-    Behavior:
-        - Any code present in the constant but missing from the DB is
-          INSERTed. `name` defaults to `PERMISSION_LABELS[code]`, then
-          to the code itself; `group` is taken from the part before
-          `:`.
-        - Never deletes — removing a permission is a destructive op
-          that must go through an explicit migration so the change is
-          reviewable and rollback-able.
-        - When `auto_bind_admin=True` (default), the `admin` role is
-          updated so it holds *every* permission currently in the DB.
-          This matches the project convention (admin = full superset).
-          If the admin role doesn't exist yet (very first deploy before
-          the seed migration ran) this step is silently skipped.
+    Strictly additive: never DELETEs permissions, roles, or bindings.
+    A permission code removed from `Permissions` stays in the DB until
+    a migration removes it. A permission an operator added to a role
+    through the CMS is preserved. Removals must go through explicit
+    migrations so they're reviewable.
 
-    Returns a `{"added": [...], "bound_to_admin": [...]}` summary so
-    callers can log what changed.
+    Returns:
+        {
+            "added_permissions": [code, ...],
+            "added_roles": [code, ...],
+            "added_bindings": [(role_code, perm_code), ...],
+        }
     """
-    canonical = Permissions.all()
-
-    existing_codes = set(
+    # 1. Permissions
+    existing_perm_codes = set(
         (await db.execute(select(Permission.code))).scalars().all()
     )
-    missing = [c for c in canonical if c not in existing_codes]
-
-    added: list[str] = []
-    for code in missing:
+    added_permissions: list[str] = []
+    for code in Permissions.all():
+        if code in existing_perm_codes:
+            continue
         group = code.split(":", 1)[0] if ":" in code else "misc"
         db.add(
             Permission(
@@ -526,30 +528,62 @@ async def sync_permissions(
                 description=None,
             )
         )
-        added.append(code)
+        added_permissions.append(code)
+    if added_permissions:
+        await db.flush()  # populate IDs so the binding step sees them
 
-    if added:
-        await db.flush()  # populate IDs before we read them back below
-
-    bound: list[str] = []
-    if auto_bind_admin:
-        admin = await get_role_by_code(db, Roles.ADMIN)
-        if admin is not None:
-            current_perm_codes = {p.code for p in admin.permissions}
-            all_perms = list(
-                (await db.execute(select(Permission))).scalars().all()
+    # 2. Roles
+    existing_role_codes = set(
+        (await db.execute(select(Role.code))).scalars().all()
+    )
+    added_roles: list[str] = []
+    for definition in ROLE_DEFINITIONS:
+        code = definition["code"]
+        if code in existing_role_codes:
+            continue
+        db.add(
+            Role(
+                code=code,
+                name=definition["name"],
+                description=definition.get("description"),
             )
-            new_for_admin = [
-                p for p in all_perms if p.code not in current_perm_codes
-            ]
-            if new_for_admin:
-                admin.permissions = list(admin.permissions) + new_for_admin
-                bound = [p.code for p in new_for_admin]
+        )
+        added_roles.append(code)
+    if added_roles:
+        await db.flush()
 
-    if added or bound:
+    # 3. Bindings
+    all_perms = list(
+        (await db.execute(select(Permission))).scalars().all()
+    )
+    perm_by_code = {p.code: p for p in all_perms}
+
+    added_bindings: list[tuple[str, str]] = []
+    for definition in ROLE_DEFINITIONS:
+        role = await get_role_by_code(db, definition["code"])
+        if role is None:
+            # We just inserted it; this only triggers on schema drift.
+            continue
+        wanted = definition["permissions"]
+        target = (
+            all_perms
+            if wanted == "*"
+            else [perm_by_code[c] for c in wanted if c in perm_by_code]
+        )
+        current_codes = {p.code for p in role.permissions}
+        missing = [p for p in target if p.code not in current_codes]
+        if missing:
+            role.permissions = list(role.permissions) + missing
+            added_bindings.extend((role.code, p.code) for p in missing)
+
+    if added_permissions or added_roles or added_bindings:
         await db.commit()
 
-    return {"added": added, "bound_to_admin": bound}
+    return {
+        "added_permissions": added_permissions,
+        "added_roles": added_roles,
+        "added_bindings": added_bindings,
+    }
 
 
 # ---------------------------------------------------------------------------

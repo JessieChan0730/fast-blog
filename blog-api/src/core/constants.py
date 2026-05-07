@@ -42,13 +42,13 @@ class ConfigValueType:
 class Permissions:
     """Application-defined permission codes (`resource:action`).
 
-    This class IS the source of truth: `services.sync_permissions()`
-    reads it on every deploy and inserts any missing rows into the
-    `permission` table. To add a new permission:
+    This class IS the source of truth: `services.sync_rbac()` reads it
+    on every deploy and inserts any missing rows into the `permission`
+    table. To add a new permission:
 
         1. Add a class attribute here, e.g. `BLOG_READ = "blog:read"`.
         2. (Optional) Add a friendly label to `PERMISSION_LABELS`.
-        3. Run `uv run python -m scripts.sync_permissions` (or the
+        3. Run `uv run python -m scripts.sync_rbac` (or the
            `create_superuser` script which does it implicitly).
 
     Never RENAME a code that has already shipped — old `role_permission`
@@ -84,8 +84,8 @@ class Permissions:
         ]
 
 
-# Friendly UI label per code. Optional — sync_permissions falls back to
-# the code itself if a label is missing. Operators can also override via
+# Friendly UI label per code. Optional — sync_rbac falls back to the
+# code itself if a label is missing. Operators can also override via
 # the CMS (PATCH /permissions/{id}).
 PERMISSION_LABELS: dict[str, str] = {
     Permissions.USER_READ: "查看用户",
@@ -104,7 +104,47 @@ PERMISSION_LABELS: dict[str, str] = {
 
 
 class Roles:
-    """Built-in role codes."""
+    """Built-in role codes.
+
+    Role *defaults* — name, description, and which permissions a role
+    holds out of the box — live in `ROLE_DEFINITIONS` below; this class
+    only declares the codes so they can be referenced by string in
+    routes, queries, and migrations.
+    """
 
     ADMIN = "admin"
     NORMAL_USER = "normal_user"
+
+
+# Default role seed data, consumed by `services.sync_rbac()`. Same model
+# as `Permissions`: the constant IS the source of truth, sync inserts
+# anything missing on every deploy.
+#
+# To add a new default role:
+#   1. Add the code on `Roles` above.
+#   2. Add an entry here with name/description and the permission codes
+#      it should hold by default. Use `"*"` to mean "every permission
+#      currently in the DB" (only `admin` should need this).
+#   3. Run `uv run python -m scripts.sync_rbac` on every env.
+#
+# Sync is additive: it only INSERTs missing rows and missing bindings.
+# It will NEVER remove permissions an operator added to a role through
+# the CMS — that's a policy decision, not a deploy artifact.
+#
+# Never RENAME a role code that has already shipped (same rule as
+# permission codes — `role_permission` and `user_role` rows reference
+# the role by id which is bound to the code on first insert).
+ROLE_DEFINITIONS: list[dict[str, object]] = [
+    {
+        "code": Roles.ADMIN,
+        "name": "管理员",
+        "description": "Full CMS access. Holds every permission code.",
+        "permissions": "*",
+    },
+    {
+        "code": Roles.NORMAL_USER,
+        "name": "普通用户",
+        "description": "Front-end / blog reader. Currently only user:read.",
+        "permissions": [Permissions.USER_READ],
+    },
+]

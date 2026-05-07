@@ -184,14 +184,16 @@ class Permissions:
 
 ### 内置角色
 
-种子迁移 `7a3b1f2c4d5e_seed_rbac.py` 灌好了两个角色：
+`src/core/constants.py` 里的 `ROLE_DEFINITIONS` 声明了两个内置角色，由
+`scripts.sync_rbac` 在每次部署时幂等同步到 DB：
 
 | 角色 | 权限 |
 | --- | --- |
-| `admin` | 全部 12 条（永远是全集） |
+| `admin` | 全部权限（`"permissions": "*"`，加了新权限码自动跟进） |
 | `normal_user` | 仅 `user:read`（其他按业务策略再绑） |
 
-`admin` 会被 `sync_permissions` 工具维护成"全集"——加了新权限码不用手动给 admin 重新绑。
+alembic 不参与 RBAC 数据，只管 schema；想改默认角色或权限，改常量后跑
+`sync_rbac` 即可，不需要新写 data migration。
 
 `User.is_super=True` 也能直接绕过权限校验，但只留给 bootstrap 出来的那个账号，日常账号都走角色。
 
@@ -250,25 +252,32 @@ async def list_blogs(
 **3. 部署时同步到 DB**：
 
 ```bash
-uv run python -m scripts.sync_permissions
-# = no new permissions to insert        （没变化）
+uv run python -m scripts.sync_rbac
 # + inserted 2 permission(s): blog:read, blog:create
-# + bound 2 permission(s) to admin: blog:read, blog:create
+# = no new roles to insert
+# + added 2 role-permission binding(s)
+#     admin -> blog:read
+#     admin -> blog:create
 ```
 
-`sync_permissions` 的行为：
+`sync_rbac` 的行为：
 
-- 把常量里有、DB 里没有的权限码 INSERT 进去
+- 把 `Permissions` 里有、DB 里没有的权限码 INSERT 进去
+- 把 `ROLE_DEFINITIONS` 里有、DB 里没有的角色 INSERT 进去
+- 按 `ROLE_DEFINITIONS` 里每个角色声明的权限码补齐缺失的绑定
+  （`admin` 写的是 `"*"`，永远代表「当前 DB 里全部权限」）
 - `name` 默认取 `PERMISSION_LABELS[code]`，没有就用 code 本身（CMS 里能改）
-- 默认把新权限自动绑给 `admin`（加 `--no-bind-admin` 跳过）
-- **永不删除**——删除是危险动作，必须走显式迁移
-- `scripts/create_superuser.py` 内部已经先调一次 sync，所以首次部署一条命令搞定
+- **永不删除**任何 row 或 binding——删除属于策略变更，必须走显式迁移
+- `scripts/create_superuser.py` 内部已经先调一次 `sync_rbac`，所以首次部署一条命令搞定
 
 #### 三条铁律
 
 - **已发布的 code 不要改值**。常量名可以改，但字符串值不能改——DB 里的 `permission.code` 列存的就是这个字符串，路由代码也按它判断。
 - **删除走迁移**，不走 sync。哪个角色失去哪些权限需要人盯着审。
-- **非 admin 角色的绑定**（比如给 `normal_user` 加 `blog:read`）属于业务策略，通过 CMS 或单独写一个 alembic data migration 去改，不要塞进 sync。
+- **非 admin 角色的默认绑定**（比如给 `normal_user` 加 `blog:read`）改
+  `ROLE_DEFINITIONS` 里那一项，下次 `sync_rbac` 就生效。运行时调整某
+  个具体角色的权限走 CMS。`sync_rbac` 不会因为你从 `ROLE_DEFINITIONS`
+  里删掉一个 code 就去解绑——解绑必须走显式迁移。
 
 ### 登录与 token
 
@@ -287,7 +296,7 @@ access token 的 `sub` 是 user id，HS256 用 `JWT_SECRET_KEY` 签名——上�
 | 场景 | 命令 |
 | --- | --- |
 | 全新环境首次部署 | `alembic upgrade head` → `ADMIN_PASSWORD=*** uv run python -m scripts.create_superuser` |
-| 加了新权限码 | `uv run python -m scripts.sync_permissions` |
+| 加了新权限码 / 新默认角色 | `uv run python -m scripts.sync_rbac` |
 | 忘了 admin 密码 | `ADMIN_PASSWORD=*** uv run python -m scripts.create_superuser --force` |
 
 ## Docker 一键起开发库
@@ -332,7 +341,7 @@ docker compose -f docker-compose.prod.yml exec api uv run alembic upgrade head
 
 ## 当前进度
 
-**已完成**：项目脚手架、`src/core/*`、11 张业务表的 ORM 模型、Alembic 异步迁移、pytest 基础设施 + 模型冒烟测试、Dockerfile、开发/生产 docker-compose、Nginx 配置、**user app（schemas + services + routes）、JWT 登录/刷新、RBAC 权限依赖（`require_permission`）、RBAC 种子迁移 + `sync_permissions` + `create_superuser` 启动脚本**。
+**已完成**：项目脚手架、`src/core/*`、11 张业务表的 ORM 模型、Alembic 异步迁移、pytest 基础设施 + 模型冒烟测试、Dockerfile、开发/生产 docker-compose、Nginx 配置、**user app（schemas + services + routes）、JWT 登录/刷新、RBAC 权限依赖（`require_permission`）、RBAC source-of-truth（`Permissions` / `ROLE_DEFINITIONS` 常量）+ `sync_rbac` + `create_superuser` 启动脚本**。
 
 **待完成**：剩余 10 个 app 的 schemas + 路由、评论审核、友链审核、图床插件、Redis 缓存层。
 

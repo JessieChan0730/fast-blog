@@ -123,12 +123,15 @@ uv run alembic revision --autogenerate -m "describe change"
 uv run alembic upgrade head
 
 # First-time bootstrap (after `alembic upgrade head` on a fresh DB).
-# Also re-run safely after adding new codes to `Permissions`.
+# Seeds permissions, default roles (admin / normal_user) and the
+# super-user. Re-run safely after adding new permission codes or
+# role definitions.
 ADMIN_USERNAME=admin ADMIN_PASSWORD=*** \
     uv run python -m scripts.create_superuser
 
-# Sync new permission codes only (no super-user creation).
-uv run python -m scripts.sync_permissions
+# Sync RBAC only (no super-user creation). Use this on prod after
+# adding a permission or role and you don't want to touch users.
+uv run python -m scripts.sync_rbac
 
 # One-shot prod deploy (after copying .env.prod.example to .env.prod)
 docker compose -f docker-compose.prod.yml up -d --build
@@ -140,23 +143,40 @@ docker compose -f docker-compose.prod.yml up -d --build
    (e.g. `BLOG_READ = "blog:read"`). Optionally add a friendly label
    to `PERMISSION_LABELS`.
 2. Use it in routes: `Depends(require_permission(Permissions.BLOG_READ))`.
-3. Deploy: `uv run python -m scripts.sync_permissions` on every env.
-   The new row is INSERTed and bound to the `admin` role automatically.
-   `normal_user` (or any other role) bindings are a policy decision —
-   add them via the CMS or a small alembic data migration.
+3. Deploy: `uv run python -m scripts.sync_rbac` on every env.
+   The new row is INSERTed and bound to `admin` automatically (admin
+   carries `"permissions": "*"` in `ROLE_DEFINITIONS`). `normal_user`
+   (or any other role) bindings are a policy decision — either add
+   the code to that role's entry in `ROLE_DEFINITIONS` (defaults for
+   fresh deploys) or bind via the CMS (one-off for an existing env).
 
 **Never rename a code that has shipped** — `role_permission` rows
 reference codes by their string value through the `permission.id` FK.
 Removals must go through an explicit alembic migration so the deletion
 is reviewable.
 
+## Adding a new default role
+
+1. Declare the code on `Roles` in `src/core/constants.py`
+   (e.g. `EDITOR = "editor"`).
+2. Add a matching entry to `ROLE_DEFINITIONS` with name, description,
+   and the permission codes it should hold by default.
+3. Deploy: `uv run python -m scripts.sync_rbac` on every env.
+
+`sync_rbac` is strictly additive — adding a code to an existing role's
+entry will bind it on the next sync, but **removing** one will NOT
+unbind it. Unbinds are a policy change; do them via the CMS or an
+alembic data migration. Same rename rule as permissions: never rename
+a role code that has shipped.
+
 ## What's done vs. pending
 
 **Done:** project skeleton, `src/core/*`, ORM models for all 11 apps,
-Alembic env, pytest infrastructure with full model round-trip coverage,
-Dockerfile + compose for dev and prod, Nginx config, **user app
-(schemas/services/routes), JWT auth + RBAC dependency, RBAC seed
-migration + sync_permissions + create_superuser bootstrap**.
+Alembic env (schema-only — RBAC defaults live in code), pytest
+infrastructure with full model round-trip coverage, Dockerfile +
+compose for dev and prod, Nginx config, **user app (schemas/services/
+routes), JWT auth + RBAC dependency, `Permissions` / `ROLE_DEFINITIONS`
+constants + `sync_rbac` service + `create_superuser` bootstrap**.
 
 **Pending:** Pydantic schemas + routes for the remaining 10 apps,
 comment moderation flow, friend-link review flow, image-host plugin,

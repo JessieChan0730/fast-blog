@@ -16,13 +16,13 @@ Idempotent:
     - Pass `--force` to reset the password, ensure `is_super=True`,
       `status=normal`, undelete, and rebind to the `admin` role.
 
-The script also runs `services.sync_permissions(auto_bind_admin=True)`
-first, so a fresh deploy or one with newly-added permission codes ends
-up consistent in a single command.
+The script also runs `services.sync_rbac()` first, so a fresh deploy
+or one with newly-added permission/role definitions ends up consistent
+in a single command — including creating the `admin` role itself.
 
 Prerequisites:
-    `alembic upgrade head` must have run (the `admin` role is created
-    by the seed migration, not by this script).
+    `alembic upgrade head` must have run (this script needs the schema
+    in place; all RBAC seed data is then created by `sync_rbac`).
 """
 
 from __future__ import annotations
@@ -45,24 +45,27 @@ from src.core.database import AsyncSessionLocal
 
 async def _run(args: argparse.Namespace) -> int:
     async with AsyncSessionLocal() as db:
-        # Step 1: make sure every permission code in the constant exists
-        # in the DB and admin holds the full superset. Cheap, idempotent.
-        sync = await services.sync_permissions(db, auto_bind_admin=True)
-        if sync["added"]:
+        # Step 1: align permissions, roles, and bindings with the
+        # source-of-truth constants. Cheap, idempotent, additive only.
+        sync = await services.sync_rbac(db)
+        if sync["added_permissions"]:
             print(
-                f"+ synced {len(sync['added'])} new permission(s): "
-                f"{', '.join(sync['added'])}"
+                f"+ synced {len(sync['added_permissions'])} new permission(s): "
+                f"{', '.join(sync['added_permissions'])}"
+            )
+        if sync["added_roles"]:
+            print(
+                f"+ synced {len(sync['added_roles'])} new role(s): "
+                f"{', '.join(sync['added_roles'])}"
+            )
+        if sync["added_bindings"]:
+            print(
+                f"+ added {len(sync['added_bindings'])} role-permission binding(s)"
             )
 
-        # Step 2: locate the admin role (created by the seed migration).
+        # Step 2: locate the admin role (sync_rbac just guaranteed it exists).
         admin_role = await services.get_role_by_code(db, Roles.ADMIN)
-        if admin_role is None:
-            print(
-                "ERROR: 'admin' role not found. "
-                "Run `alembic upgrade head` first.",
-                file=sys.stderr,
-            )
-            return 2
+        assert admin_role is not None, "sync_rbac did not create the admin role"
 
         # Step 3: create or update the super-user.
         existing = await services.get_user_by_username(
