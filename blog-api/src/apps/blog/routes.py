@@ -4,13 +4,20 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from src.apps.blog.schemas import BlogPostRead, PaginatedBlogs, RelatedBlogRead
+from src.apps.blog.schemas import (
+    BlogPostRead,
+    BlogSearchResultRead,
+    PaginatedBlogs,
+    RelatedBlogRead,
+)
 from src.apps.blog.services import (
     get_approved_comment_counts,
     get_public_blog_by_id,
     list_blogs,
     list_related_blogs,
+    search_blogs,
     to_blog_post_read,
+    to_blog_search_result_read,
     to_related_blog_read,
 )
 from src.core.deps import DBSession
@@ -26,7 +33,6 @@ async def list_blogs_endpoint(
     page_size: int = Query(10, alias="pageSize", ge=1, le=100),
     category_id: int | None = Query(None, alias="categoryId"),
     tag: str | None = Query(None),
-    keyword: str | None = Query(None),
 ) -> ApiResponse[PaginatedBlogs]:
     items, total = await list_blogs(
         db,
@@ -34,7 +40,6 @@ async def list_blogs_endpoint(
         page_size=page_size,
         category_id=category_id,
         tag=tag,
-        keyword=keyword,
     )
     comment_counts = await get_approved_comment_counts(
         db, (blog.id for blog in items)
@@ -53,6 +58,16 @@ async def list_blogs_endpoint(
             page_size=page_size,
         )
     )
+
+
+@router.get("/search", response_model=ApiResponse[list[BlogSearchResultRead]])
+async def search_blogs_endpoint(
+    db: DBSession,
+    q: str = Query(""),
+    limit: int = Query(10, ge=1, le=50),
+) -> ApiResponse[list[BlogSearchResultRead]]:
+    items = await search_blogs(db, q=q, limit=limit)
+    return success([to_blog_search_result_read(blog) for blog in items])
 
 
 @router.get("/{blog_id}", response_model=ApiResponse[BlogPostRead])

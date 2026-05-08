@@ -13,6 +13,7 @@ from src.apps.blog.schemas import (
     BlogAuthorRead,
     BlogCategoryRead,
     BlogPostRead,
+    BlogSearchResultRead,
     BlogTagRead,
     RelatedBlogRead,
 )
@@ -47,7 +48,6 @@ async def list_blogs(
     page_size: int = 10,
     category_id: int | None = None,
     tag: str | None = None,
-    keyword: str | None = None,
 ) -> tuple[list[Blog], int]:
     page = max(page, 1)
     page_size = max(min(page_size, 100), 1)
@@ -57,9 +57,6 @@ async def list_blogs(
         stmt = stmt.where(Blog.category_id == category_id)
     if tag:
         stmt = stmt.join(Blog.tags).where(or_(Tag.slug == tag, Tag.name == tag))
-    if keyword:
-        like = f"%{keyword}%"
-        stmt = stmt.where(or_(Blog.title.like(like), Blog.summary.like(like)))
 
     count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
     total = (await db.execute(count_stmt)).scalar_one()
@@ -71,6 +68,31 @@ async def list_blogs(
     ).offset((page - 1) * page_size).limit(page_size)
     items = list((await db.execute(stmt)).scalars().all())
     return items, total
+
+
+async def search_blogs(
+    db: AsyncSession,
+    *,
+    q: str,
+    limit: int = 10,
+) -> list[Blog]:
+    q = q.strip()
+    if not q:
+        return []
+
+    limit = max(min(limit, 50), 1)
+    like = f"%{q}%"
+    stmt = (
+        _public_blog_base_query()
+        .where(or_(Blog.title.like(like), Blog.summary.like(like)))
+        .order_by(
+            Blog.is_pinned.desc(),
+            Blog.published_at.desc(),
+            Blog.id.desc(),
+        )
+        .limit(limit)
+    )
+    return list((await db.execute(stmt)).scalars().all())
 
 
 async def get_public_blog_by_id(db: AsyncSession, blog_id: int) -> Blog | None:
@@ -119,6 +141,10 @@ async def get_approved_comment_counts(
 
 def to_related_blog_read(blog: Blog) -> RelatedBlogRead:
     return RelatedBlogRead(blog_id=blog.id, title=blog.title)
+
+
+def to_blog_search_result_read(blog: Blog) -> BlogSearchResultRead:
+    return BlogSearchResultRead(id=blog.id, title=blog.title, excerpt=blog.summary)
 
 
 def to_blog_post_read(blog: Blog, *, comment_count: int = 0) -> BlogPostRead:

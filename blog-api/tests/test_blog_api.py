@@ -152,7 +152,7 @@ async def test_list_blogs_paginates_and_filters(
     assert body["data"]["list"][0]["comments"] == 1
 
 
-async def test_list_blogs_filters_by_tag_and_keyword(
+async def test_list_blogs_filters_by_tag(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     await seed_blog_data(db_session)
@@ -162,10 +162,47 @@ async def test_list_blogs_filters_by_tag_and_keyword(
     tag_items = tag_response.json()["data"]["list"]
     assert [item["slug"] for item in tag_items] == ["docker-notes"]
 
-    keyword_response = await client.get("/api/v1/blogs", params={"keyword": "deep dive"})
-    assert keyword_response.status_code == 200
-    keyword_items = keyword_response.json()["data"]["list"]
-    assert [item["slug"] for item in keyword_items] == ["fastapi-di"]
+
+async def test_search_blogs_returns_lightweight_results(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_blog_data(db_session)
+
+    response = await client.get("/api/v1/blogs/search", params={"q": "deep dive"})
+
+    assert response.status_code == 200
+    items = response.json()["data"]
+    assert items == [
+        {
+            "id": ids["primary"],
+            "title": "FastAPI Dependency Injection",
+            "excerpt": "Dependency injection deep dive",
+        }
+    ]
+
+
+async def test_search_blogs_hides_unpublished_posts_and_respects_limit(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await seed_blog_data(db_session)
+
+    limited_response = await client.get(
+        "/api/v1/blogs/search", params={"q": "FastAPI", "limit": 1}
+    )
+    assert limited_response.status_code == 200
+    limited_items = limited_response.json()["data"]
+    assert len(limited_items) == 1
+    assert limited_items[0]["title"] == "FastAPI Dependency Injection"
+
+    hidden_response = await client.get(
+        "/api/v1/blogs/search", params={"q": "Should not be visible"}
+    )
+    assert hidden_response.status_code == 200
+    assert hidden_response.json()["data"] == []
+
+    empty_response = await client.get("/api/v1/blogs/search", params={"q": "   "})
+    assert empty_response.status_code == 200
+    assert empty_response.json()["data"] == []
 
 
 async def test_blog_detail_returns_mapped_fields(

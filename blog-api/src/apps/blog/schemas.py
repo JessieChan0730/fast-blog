@@ -52,7 +52,13 @@ class BlogPostRead(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-# 相关文章响应体只需要title + blog_id
+
+class BlogSearchResultRead(BaseModel):
+    id: int
+    title: str
+    excerpt: str | None = None
+
+
 class RelatedBlogRead(BaseModel):
     blog_id: int
     title: str
