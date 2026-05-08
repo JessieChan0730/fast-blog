@@ -232,4 +232,4 @@ async def test_list_categories_supports_type_filter_and_counts(
     all_items = all_response.json()["data"]
     photo_item = next(item for item in all_items if item["id"] == ids["photo_category"])
     assert photo_item["type"] == "photo"
-    assert photo_item["count"] is None
+    assert photo_item["count"] == 0

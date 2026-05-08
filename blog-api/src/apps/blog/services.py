@@ -16,11 +16,9 @@ from src.apps.blog.schemas import (
     BlogTagRead,
     RelatedBlogRead,
 )
-from src.apps.category.models import Category
-from src.apps.category.schemas import CategoryRead
 from src.apps.comment.models import Comment
 from src.apps.tag.models import Tag
-from src.core.constants import BlogStatus, CategoryType, CommentStatus
+from src.core.constants import BlogStatus, CommentStatus
 
 
 def _public_blog_base_query() -> Select[tuple[Blog]]:
@@ -117,41 +115,6 @@ async def get_approved_comment_counts(
     )
     rows = (await db.execute(stmt)).all()
     return {blog_id: count for blog_id, count in rows}
-
-
-async def list_categories(
-    db: AsyncSession, *, category_type: str | None = None
-) -> list[CategoryRead]:
-    blog_count_subquery = (
-        select(Blog.category_id.label("category_id"), func.count(Blog.id).label("count"))
-        .where(
-            Blog.status == BlogStatus.PUBLISHED,
-            Blog.deleted_at.is_(None),
-        )
-        .group_by(Blog.category_id)
-        .subquery()
-    )
-
-    stmt = (
-        select(Category, blog_count_subquery.c.count)
-        .outerjoin(blog_count_subquery, blog_count_subquery.c.category_id == Category.id)
-        .order_by(Category.sort.asc(), Category.id.asc())
-    )
-    if category_type:
-        stmt = stmt.where(Category.type == category_type)
-
-    rows = (await db.execute(stmt)).all()
-    return [
-        CategoryRead(
-            id=category.id,
-            type=category.type,
-            name=category.name,
-            slug=category.slug,
-            description=None,
-            count=count if category.type == CategoryType.BLOG else None,
-        )
-        for category, count in rows
-    ]
 
 
 def to_related_blog_read(blog: Blog) -> RelatedBlogRead:

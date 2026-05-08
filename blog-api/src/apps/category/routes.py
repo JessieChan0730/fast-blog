@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query
 
-from src.apps.blog.services import list_categories
 from src.apps.category.schemas import CategoryRead
+from src.apps.category.services import list_categories
 from src.core.deps import DBSession
 from src.core.schemas import ApiResponse, success
 
