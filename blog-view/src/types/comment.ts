@@ -2,9 +2,7 @@ import type { BlogPost, BlogCategory, BlogTag, BlogAuthor } from './blog'
 
 export interface CommentAuthor {
   name: string
-  email?: string
-  avatar?: string
-  website?: string
+  avatar?: string | null
 }
 
 export interface Comment {
@@ -16,6 +14,15 @@ export interface Comment {
   createdAt: string
   likes?: number
   children?: Comment[]
+}
+
+export interface CommentCreatePayload {
+  parentId?: string | number | null
+  authorName: string
+  authorEmail: string
+  avatar?: string | null
+  content: string
+  subscribeReply?: boolean
 }
 
 export type { BlogPost, BlogCategory, BlogTag, BlogAuthor }

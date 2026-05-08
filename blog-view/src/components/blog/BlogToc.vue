@@ -8,7 +8,9 @@ withDefaults(
   { title: '文章目录' },
 )
 
-const { items, activeId } = useToc()
+const { items, activeId, build, clear } = useToc()
+
+defineExpose({ build, clear })
 </script>
 
 <template>

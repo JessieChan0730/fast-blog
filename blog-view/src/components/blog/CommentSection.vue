@@ -2,13 +2,32 @@
 import { computed, reactive, ref } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import BasePagination from '@/components/common/BasePagination.vue'
-import type { Comment } from '@/types/comment'
+import LoadingState from '@/components/common/LoadingState.vue'
+import type { Comment, CommentCreatePayload } from '@/types/comment'
 import { fromNow } from '@/utils/date'
 
-const props = defineProps<{
-  postId: string | number
-  comments: Comment[]
-  total?: number
+const props = withDefaults(
+  defineProps<{
+    postId: string | number
+    comments: Comment[]
+    total?: number
+    page: number
+    pageSize: number
+    loading?: boolean
+    submitting?: boolean
+    error?: string | null
+  }>(),
+  {
+    total: 0,
+    loading: false,
+    submitting: false,
+    error: null,
+  },
+)
+
+const emit = defineEmits<{
+  'update:page': [value: number]
+  submit: [payload: CommentCreatePayload]
 }>()
 
 const { t } = useTranslation()
@@ -29,34 +48,56 @@ const replyForm = reactive({
   subscribe: false,
 })
 
-// id of the comment whose reply form is currently open; null when none
 const activeReplyId = ref<string | number | null>(null)
+const activeReplyParentId = ref<string | number | null>(null)
 
-const currentPage = ref(1)
-const pageSize = 5
-
-const total = computed(() => props.total ?? props.comments.length)
-
-const pagedComments = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return props.comments.slice(start, start + pageSize)
-})
+const total = computed(() => props.total)
 
 function initial(name: string) {
   return name.charAt(0).toUpperCase()
 }
 
-function submit() {
-  // backend not wired up yet — placeholder only.
-  form.content = ''
+function buildPayload(
+  source: typeof form,
+  parentId: string | number | null = null,
+): CommentCreatePayload {
+  return {
+    parentId,
+    authorName: source.username.trim(),
+    authorEmail: source.email.trim(),
+    avatar: source.avatar.trim() || null,
+    content: source.content.trim(),
+    subscribeReply: source.subscribe,
+  }
 }
 
-function openReply(target: Comment) {
+function resetMainForm() {
+  form.content = ''
+  form.username = ''
+  form.email = ''
+  form.avatar = ''
+  form.subscribe = false
+}
+
+function resetReplyForm() {
+  replyForm.content = ''
+  replyForm.username = ''
+  replyForm.email = ''
+  replyForm.avatar = ''
+  replyForm.subscribe = false
+}
+
+function submit() {
+  emit('submit', buildPayload(form))
+}
+
+function openReply(target: Comment, parent?: Comment) {
   if (activeReplyId.value === target.id) {
     closeReply()
     return
   }
   activeReplyId.value = target.id
+  activeReplyParentId.value = parent?.id ?? target.id
   replyForm.content = `@${target.author.name} `
   replyForm.username = ''
   replyForm.email = ''
@@ -66,21 +107,26 @@ function openReply(target: Comment) {
 
 function closeReply() {
   activeReplyId.value = null
+  activeReplyParentId.value = null
 }
 
 function submitReply() {
-  // backend not wired up yet — placeholder only.
-  closeReply()
+  if (activeReplyParentId.value === null) return
+  emit('submit', buildPayload(replyForm, activeReplyParentId.value))
 }
 
 const inputBase =
   'w-full rounded bg-bg-elevated px-3 text-sm text-fg placeholder:text-fg-subtle ring-1 ring-border focus:outline-none focus:ring-fg/30 transition-shadow'
 const inputHeight = 'h-10'
-
-// Reply form uses denser inputs to feel more compact than the main form.
 const replyInputBase =
   'w-full rounded bg-bg-elevated px-3 text-sm text-fg placeholder:text-fg-subtle ring-1 ring-border focus:outline-none focus:ring-fg/30 transition-shadow'
 const replyInputHeight = 'h-9'
+
+defineExpose({
+  resetMainForm,
+  resetReplyForm,
+  closeReply,
+})
 </script>
 
 <template>
@@ -90,26 +136,10 @@ const replyInputHeight = 'h-9'
         {{ t('blog.detail.commentsTitle') }} ({{ total }})
       </h3>
 
-      <!--
-        Form layout (md+):
-          ┌──────────────────────────┬──────────────────────────┐
-          │ composer (rows 1-2)      │ username      (row 1)    │
-          │                          ├──────────────────────────┤
-          │                          │ email         (row 2)    │
-          ├──────────────────────────┼──────────────────────────┤
-          │ avatar URL    (row 3)    │ subscribe     (row 3)    │
-          ├──────────────────────────┴──────────────────────────┤
-          │ submit button (row 4, col 1)                        │
-          └─────────────────────────────────────────────────────┘
-        The composer's row-span-2 makes its height equal to
-        username + gap + email, which means the avatar input
-        in row 3 lines up vertically with the subscribe block.
-      -->
       <form
         class="mt-6 grid gap-x-6 gap-y-5 md:grid-cols-2"
         @submit.prevent="submit"
       >
-        <!-- Composer (left, rows 1-2) -->
         <div class="flex flex-col md:row-span-2">
           <label
             for="cmt-content"
@@ -120,6 +150,7 @@ const replyInputHeight = 'h-9'
           <textarea
             id="cmt-content"
             v-model="form.content"
+            required
             :placeholder="t('blog.detail.composer')"
             :class="[
               inputBase,
@@ -128,7 +159,6 @@ const replyInputHeight = 'h-9'
           />
         </div>
 
-        <!-- Username (right, row 1) -->
         <div>
           <label
             for="cmt-username"
@@ -148,7 +178,6 @@ const replyInputHeight = 'h-9'
           />
         </div>
 
-        <!-- Email (right, row 2) -->
         <div>
           <label
             for="cmt-email"
@@ -168,7 +197,6 @@ const replyInputHeight = 'h-9'
           />
         </div>
 
-        <!-- Avatar URL (left, row 3) -->
         <div>
           <label
             for="cmt-avatar"
@@ -185,12 +213,6 @@ const replyInputHeight = 'h-9'
           />
         </div>
 
-        <!--
-          Subscribe (right, row 3).
-          py-4 is tuned so the box height matches the avatar wrapper
-          (label + mt-2 + h-10 input ≈ 72px), so the avatar input
-          bottom lines up exactly with this block's bottom.
-        -->
         <div class="flex flex-col justify-center self-stretch rounded bg-bg-subtle/60 px-4 py-4 ring-1 ring-border">
           <label class="flex cursor-pointer items-center gap-2 text-sm text-fg">
             <input
@@ -207,23 +229,34 @@ const replyInputHeight = 'h-9'
           </p>
         </div>
 
-        <!-- Submit (left, row 4) -->
         <div>
           <button
             type="submit"
-            class="inline-flex h-10 items-center justify-center rounded bg-fg px-5 text-sm font-medium text-bg transition-colors hover:bg-fg/85"
+            :disabled="submitting"
+            class="inline-flex h-10 items-center justify-center rounded bg-fg px-5 text-sm font-medium text-bg transition-colors hover:bg-fg/85 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {{ t('blog.detail.publish') }}
           </button>
         </div>
       </form>
 
-      <!-- Divider between form and comment list -->
+      <div
+        v-if="error"
+        class="mt-5 rounded-lg border border-red-500/25 bg-red-500/5 px-4 py-3 text-sm text-red-600"
+      >
+        {{ error }}
+      </div>
+
       <hr class="my-8 border-t border-border-subtle" />
 
-      <!-- Empty state -->
+      <LoadingState
+        v-if="loading"
+        :text="t('common.loading')"
+        size="sm"
+      />
+
       <div
-        v-if="!pagedComments.length"
+        v-else-if="!comments.length"
         class="flex items-center justify-center gap-2 py-6 text-sm text-fg-subtle"
       >
         <svg
@@ -242,14 +275,8 @@ const replyInputHeight = 'h-9'
         {{ t('blog.detail.empty') }}
       </div>
 
-      <!--
-        Comment thread (1 level of nesting).
-        Replies always attach to the top-level comment's `children`,
-        so clicking "回复" on a child still threads under the parent.
-      -->
       <ul v-else class="space-y-6">
-        <li v-for="c in pagedComments" :key="c.id">
-          <!-- Top-level comment -->
+        <li v-for="c in comments" :key="c.id">
           <article class="flex items-start gap-3">
             <div
               class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-bg-subtle text-sm font-medium text-fg-muted ring-1 ring-border/70"
@@ -287,7 +314,6 @@ const replyInputHeight = 'h-9'
             </div>
           </article>
 
-          <!-- Inline reply form for top-level comment -->
           <form
             v-if="activeReplyId === c.id"
             class="ml-12 mt-3 rounded bg-bg-subtle/60 p-4 ring-1 ring-border"
@@ -320,11 +346,11 @@ const replyInputHeight = 'h-9'
             </div>
 
             <div class="mt-3 grid gap-x-4 gap-y-3 md:grid-cols-2">
-              <!-- Left: textarea + avatar -->
               <div class="flex flex-col md:row-span-2">
                 <textarea
                   v-model="replyForm.content"
                   rows="3"
+                  required
                   :placeholder="t('blog.detail.replyPlaceholder', { name: c.author.name })"
                   :class="[
                     replyInputBase,
@@ -376,14 +402,14 @@ const replyInputHeight = 'h-9'
               </button>
               <button
                 type="submit"
-                class="inline-flex h-8 items-center justify-center rounded bg-fg px-3 text-xs font-medium text-bg transition-colors hover:bg-fg/85"
+                :disabled="submitting"
+                class="inline-flex h-8 items-center justify-center rounded bg-fg px-3 text-xs font-medium text-bg transition-colors hover:bg-fg/85 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {{ t('blog.detail.submitReply') }}
               </button>
             </div>
           </form>
 
-          <!-- Child replies (1-level nested, threaded under parent) -->
           <ul
             v-if="c.children?.length"
             class="ml-10 mt-4 space-y-4 border-l border-border-subtle pl-4"
@@ -418,7 +444,7 @@ const replyInputHeight = 'h-9'
                       type="button"
                       class="transition-colors hover:text-fg"
                       :aria-expanded="activeReplyId === r.id"
-                      @click="openReply(r)"
+                      @click="openReply(r, c)"
                     >
                       {{ t('blog.detail.reply') }}
                     </button>
@@ -426,7 +452,6 @@ const replyInputHeight = 'h-9'
                 </div>
               </article>
 
-              <!-- Inline reply form for a child reply (still attached to parent thread) -->
               <form
                 v-if="activeReplyId === r.id"
                 class="ml-11 mt-3 rounded bg-bg-subtle/60 p-4 ring-1 ring-border"
@@ -463,6 +488,7 @@ const replyInputHeight = 'h-9'
                     <textarea
                       v-model="replyForm.content"
                       rows="3"
+                      required
                       :placeholder="t('blog.detail.replyPlaceholder', { name: r.author.name })"
                       :class="[
                         replyInputBase,
@@ -514,7 +540,8 @@ const replyInputHeight = 'h-9'
                   </button>
                   <button
                     type="submit"
-                    class="inline-flex h-8 items-center justify-center rounded bg-fg px-3 text-xs font-medium text-bg transition-colors hover:bg-fg/85"
+                    :disabled="submitting"
+                    class="inline-flex h-8 items-center justify-center rounded bg-fg px-3 text-xs font-medium text-bg transition-colors hover:bg-fg/85 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {{ t('blog.detail.submitReply') }}
                   </button>
@@ -526,15 +553,15 @@ const replyInputHeight = 'h-9'
       </ul>
     </div>
 
-    <!-- Pagination (sits outside the card, centered, matches design) -->
     <div
       v-if="total > pageSize"
       class="mt-8 flex justify-center"
     >
       <BasePagination
-        v-model="currentPage"
+        :model-value="page"
         :total="total"
         :page-size="pageSize"
+        @update:model-value="$emit('update:page', $event)"
       />
     </div>
   </section>

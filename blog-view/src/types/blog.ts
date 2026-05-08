@@ -1,8 +1,9 @@
 export interface BlogCategory {
   id: string | number
+  type?: string
   name: string
   slug?: string
-  description?: string
+  description?: string | null
   count?: number
 }
 
@@ -16,24 +17,35 @@ export interface BlogTag {
 export interface BlogAuthor {
   id: string | number
   name: string
-  avatar?: string
-  bio?: string
+  avatar?: string | null
+  bio?: string | null
 }
 
 export interface BlogPost {
   id: string | number
   title: string
   slug?: string
-  excerpt?: string
-  cover?: string
-  content?: string
-  author?: BlogAuthor
-  category?: BlogCategory
+  excerpt?: string | null
+  cover?: string | null
+  content?: string | null
+  author?: BlogAuthor | null
+  category?: BlogCategory | null
   tags?: BlogTag[]
-  publishedAt?: string
-  updatedAt?: string
+  publishedAt?: string | null
+  updatedAt?: string | null
   views?: number
   likes?: number
   comments?: number
   readingMinutes?: number
+}
+
+export interface RelatedBlogDto {
+  blog_id: number
+  title: string
+}
+
+export interface BlogSearchResult {
+  id: number
+  title: string
+  excerpt?: string | null
 }

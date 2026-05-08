@@ -1,6 +1,6 @@
 import { request } from './request'
 import type { PaginatedData } from '@/types/api'
-import type { BlogPost } from '@/types/blog'
+import type { BlogPost, RelatedBlogDto } from '@/types/blog'
 
 export interface BlogListQuery {
   page?: number
@@ -22,6 +22,8 @@ export const blogService = {
     return request<BlogPost>({ url: `/blogs/${id}`, method: 'GET' })
   },
   related(id: string | number) {
-    return request<BlogPost[]>({ url: `/blogs/${id}/related`, method: 'GET' })
+    return request<RelatedBlogDto[]>({ url: `/blogs/${id}/related`, method: 'GET' }).then(
+      (items) => items.map((item) => ({ id: item.blog_id, title: item.title })),
+    )
   },
 }

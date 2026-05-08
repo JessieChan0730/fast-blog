@@ -1,7 +1,15 @@
 export interface ApiResponse<T = unknown> {
   code: number
-  message: string
+  message?: string
   data: T
+}
+
+export interface ApiErrorResponse {
+  code?: number
+  message?: string
+  err?: string
+  detail?: unknown
+  data?: unknown
 }
 
 export interface PaginatedData<T = unknown> {

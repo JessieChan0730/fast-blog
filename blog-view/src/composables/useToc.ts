@@ -1,4 +1,4 @@
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 export interface TocItem {
   id: string
@@ -12,8 +12,17 @@ export interface TocItem {
 export function useToc(rootSelector = '.markdown-body') {
   const items = ref<TocItem[]>([])
   const activeId = ref<string>('')
+  let observer: IntersectionObserver | null = null
+
+  function clear() {
+    observer?.disconnect()
+    observer = null
+    items.value = []
+    activeId.value = ''
+  }
 
   function build() {
+    clear()
     const root = document.querySelector(rootSelector)
     if (!root) return
     const headings = root.querySelectorAll<HTMLHeadingElement>('h2, h3')
@@ -26,7 +35,7 @@ export function useToc(rootSelector = '.markdown-body') {
       }
     })
 
-    const observer = new IntersectionObserver(
+    observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) activeId.value = entry.target.id
@@ -34,7 +43,7 @@ export function useToc(rootSelector = '.markdown-body') {
       },
       { rootMargin: '0px 0px -70% 0px', threshold: 0.1 },
     )
-    headings.forEach((h) => observer.observe(h))
+    headings.forEach((h) => observer?.observe(h))
   }
 
   onMounted(() => {
@@ -42,5 +51,7 @@ export function useToc(rootSelector = '.markdown-body') {
     setTimeout(build, 50)
   })
 
-  return { items, activeId }
+  onBeforeUnmount(clear)
+
+  return { items, activeId, build, clear }
 }

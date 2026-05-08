@@ -1,17 +1,18 @@
 import { request } from './request'
-import type { BlogPost } from '@/types/blog'
+import type { BlogSearchResult } from '@/types/blog'
 
 export interface SearchResult {
-  posts: BlogPost[]
+  posts: BlogSearchResult[]
   total: number
 }
 
 export const searchService = {
-  search(keyword: string) {
-    return request<SearchResult>({
-      url: '/search',
+  async search(keyword: string) {
+    const posts = await request<BlogSearchResult[]>({
+      url: '/blogs/search',
       method: 'GET',
       params: { q: keyword },
     })
+    return { posts, total: posts.length }
   },
 }

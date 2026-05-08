@@ -1,115 +1,72 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useTranslation } from 'i18next-vue'
 
 import BlogCategoryTabs from '@/components/blog/BlogCategoryTabs.vue'
 import BasePagination from '@/components/common/BasePagination.vue'
+import LoadingState from '@/components/common/LoadingState.vue'
 import BlogListItem from './components/BlogListItem.vue'
 import type { BlogCategory, BlogPost } from '@/types/blog'
+import { blogService } from '@/services/blog.service'
+import { categoryService } from '@/services/category.service'
 import { useAppStore } from '@/stores/app.store'
 
 const { t } = useTranslation()
 const app = useAppStore()
 
-/**
- * Mock data — backend not ready yet. Once `services/blog.service.ts` is
- * wired up these constants will be replaced by API calls.
- */
-const categories = ref<BlogCategory[]>([
-  { id: 'agent', name: 'Agent' },
-  { id: 'csapp', name: 'CSAPP' },
-  { id: 'database', name: 'DataBase' },
-  { id: 'llm', name: 'LLM' },
-  { id: 'rag', name: 'RAG' },
-  { id: 'agent-lower', name: 'agent' },
-  { id: 'algs4', name: 'algs4' },
-  { id: 'cs231n', name: 'cs231n' },
-  { id: 'langgraph', name: 'langgraph' },
-  { id: 'misc', name: '杂项' },
-  { id: 'deep-learning', name: '深度学习' },
-  { id: 'algorithm', name: '算法' },
-])
-
-const allPosts = ref<BlogPost[]>([
-  {
-    id: 1,
-    title: '深入理解 FastAPI 依赖注入',
-    excerpt:
-      '本文详细介绍了 FastAPI 中依赖注入的核心原理与使用方法，并通过实际案例帮助你更好地理解其在项目开发中的应用。',
-    publishedAt: '2024-05-20',
-    views: 1234,
-    tags: [
-      { id: 't1', name: 'FastAPI' },
-      { id: 't2', name: 'Python' },
-      { id: 't3', name: '后端开发' },
-    ],
-  },
-  {
-    id: 2,
-    title: '使用 Docker 构建高效的开发环境',
-    excerpt:
-      '记录了如何使用 Docker 快速搭建一个一致、可复现的开发环境，提升开发效率，避免「在我机器上可以运行」的问题。',
-    publishedAt: '2024-05-12',
-    views: 860,
-    tags: [
-      { id: 't4', name: 'Docker' },
-      { id: 't5', name: 'DevOps' },
-      { id: 't6', name: '环境搭建' },
-    ],
-  },
-  {
-    id: 3,
-    title: '基于 Next.js 14 构建个人博客',
-    excerpt:
-      '分享基于 Next.js 14 + Tailwind CSS + Markdown 构建个人博客的完整过程，包括项目结构设计、性能优化与部署实践。',
-    publishedAt: '2024-04-28',
-    views: 2100,
-    tags: [
-      { id: 't7', name: 'Next.js' },
-      { id: 't8', name: '前端开发' },
-      { id: 't9', name: '部署' },
-    ],
-  },
-  {
-    id: 4,
-    title: 'LLM 应用开发入门指南',
-    excerpt:
-      '从零开始了解大语言模型应用开发，涵盖 Prompt 设计、模型调用、流式响应等基础知识与实战技巧。',
-    publishedAt: '2024-04-15',
-    views: 540,
-    tags: [
-      { id: 't10', name: 'LLM' },
-      { id: 't11', name: 'AI' },
-      { id: 't12', name: '应用开发' },
-    ],
-  },
-])
-
+const categories = ref<BlogCategory[]>([])
+const posts = ref<BlogPost[]>([])
 const activeCategory = ref<string | number | null>(null)
 const currentPage = ref(1)
+const total = ref(0)
+const loading = ref(false)
+const error = ref<string | null>(null)
 const pageSize = 4
 
-const filtered = computed(() =>
-  activeCategory.value === null
-    ? allPosts.value
-    : allPosts.value.filter((p) => p.category?.id === activeCategory.value),
-)
+async function loadCategories() {
+  try {
+    categories.value = await categoryService.list({ type: 'blog' })
+  } catch (e) {
+    console.error('[blog categories]', e)
+    categories.value = []
+  }
+}
 
-// Mocked total to match the design (10 pages of "…")
-const total = computed(() => Math.max(filtered.value.length, 40))
+async function loadPosts(page = currentPage.value) {
+  loading.value = true
+  error.value = null
+  try {
+    const data = await blogService.list({
+      page,
+      pageSize,
+      categoryId: activeCategory.value,
+    })
+    posts.value = data.list
+    total.value = data.total
+    currentPage.value = data.page
+  } catch (e) {
+    error.value = (e as Error).message || 'Failed to load posts'
+    posts.value = []
+    total.value = 0
+  } finally {
+    loading.value = false
+  }
+}
 
-const pagedPosts = computed(() => {
-  const start = (currentPage.value - 1) * pageSize
-  return filtered.value.slice(start, start + pageSize)
-})
-
-function onCategoryChange(v: string | number | null) {
-  activeCategory.value = v
+function onCategoryChange(value: string | number | null) {
+  activeCategory.value = value
   currentPage.value = 1
+  void loadPosts(1)
+}
+
+function onPageChange(page: number) {
+  currentPage.value = page
+  void loadPosts(page)
 }
 
 onMounted(() => {
-  document.title = `${app.siteConfig.siteName} · ${t('nav.blog')}`
+  document.title = `${app.siteConfig.siteName} - ${t('nav.blog')}`
+  void Promise.all([loadCategories(), loadPosts(1)])
 })
 </script>
 
@@ -135,9 +92,21 @@ onMounted(() => {
       />
     </div>
 
+    <div
+      v-if="error"
+      class="mt-6 rounded-lg border border-red-500/25 bg-red-500/5 px-4 py-3 text-sm text-red-600"
+    >
+      {{ error }}
+    </div>
+
     <!-- Blog list -->
-    <ul v-if="pagedPosts.length" class="mt-8 space-y-4">
-      <li v-for="post in pagedPosts" :key="post.id">
+    <LoadingState
+      v-if="loading && !posts.length"
+      :text="t('common.loading')"
+    />
+
+    <ul v-else-if="posts.length" class="mt-8 space-y-4">
+      <li v-for="post in posts" :key="post.id">
         <BlogListItem :post="post" />
       </li>
     </ul>
@@ -151,11 +120,15 @@ onMounted(() => {
     </div>
 
     <!-- Pagination -->
-    <div class="mt-12 flex justify-center">
+    <div
+      v-if="total > pageSize"
+      class="mt-12 flex justify-center"
+    >
       <BasePagination
-        v-model="currentPage"
+        :model-value="currentPage"
         :total="total"
         :page-size="pageSize"
+        @update:model-value="onPageChange"
       />
     </div>
   </section>

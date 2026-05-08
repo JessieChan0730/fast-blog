@@ -1,187 +1,139 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTranslation } from 'i18next-vue'
 
 import BlogToc from '@/components/blog/BlogToc.vue'
 import RelatedArticleList from '@/components/blog/RelatedArticleList.vue'
 import MarkdownRenderer from '@/components/blog/MarkdownRenderer.vue'
 import CommentSection from '@/components/blog/CommentSection.vue'
+import LoadingState from '@/components/common/LoadingState.vue'
 import type { BlogPost } from '@/types/blog'
-import type { Comment } from '@/types/comment'
+import type { Comment, CommentCreatePayload } from '@/types/comment'
+import { blogService } from '@/services/blog.service'
+import { commentService } from '@/services/comment.service'
 import { formatDate } from '@/utils/date'
 import { useAppStore } from '@/stores/app.store'
 
+type CommentSectionExpose = {
+  resetMainForm: () => void
+  resetReplyForm: () => void
+  closeReply: () => void
+}
+
+type BlogTocExpose = {
+  build: () => void
+  clear: () => void
+}
+
 const { t } = useTranslation()
 const app = useAppStore()
+const route = useRoute()
+const router = useRouter()
 
-/**
- * Mock data — backend not ready yet. Once the corresponding services
- * (`blog.service.ts`, `comment.service.ts`) are wired up these constants
- * will be replaced by real API calls.
- */
-const relatedPosts = ref<BlogPost[]>([
-  { id: 2, title: '使用 Docker 构建高效的开发环境' },
-  { id: 3, title: '基于 Next.js 14 构建个人博客' },
-  { id: 1, title: 'FastAPI 依赖注入深度解析' },
-  { id: 4, title: 'LLM 应用开发入门指南' },
-  { id: 5, title: 'Python 异步编程完全指南' },
-  { id: 6, title: '从 0 到 1 设计一个 Web 框架' },
-  { id: 7, title: '数据库索引优化最佳实践' },
-  { id: 8, title: '微服务架构设计的思考' },
-  { id: 9, title: 'Git 分支管理策略与最佳实践' },
-  { id: 10, title: '浅谈系统设计中的缓存设计' },
-])
+const post = ref<BlogPost | null>(null)
+const relatedPosts = ref<BlogPost[]>([])
+const comments = ref<Comment[]>([])
+const totalComments = ref(0)
+const commentPage = ref(1)
+const commentPageSize = 5
+const loading = ref(false)
+const commentsLoading = ref(false)
+const submittingComment = ref(false)
+const error = ref<string | null>(null)
+const commentError = ref<string | null>(null)
+const commentSectionRef = ref<CommentSectionExpose | null>(null)
+const tocRef = ref<BlogTocExpose | null>(null)
 
-const articleMarkdown = `## 1. 什么是依赖注入
+const postId = computed(() => String(route.params.id ?? ''))
 
-依赖注入（Dependency Injection，DI）是一种设计模式，它通过将依赖的创建和管理交由外部容器来实现解耦。在 FastAPI 中，依赖注入是其核心特性之一。
+async function loadComments(page = commentPage.value) {
+  if (!postId.value) return
+  commentsLoading.value = true
+  commentError.value = null
+  try {
+    const data = await commentService.list(postId.value, {
+      page,
+      pageSize: commentPageSize,
+    })
+    comments.value = data.list
+    totalComments.value = data.total
+    commentPage.value = data.page
+  } catch (e) {
+    commentError.value = (e as Error).message || 'Failed to load comments'
+    comments.value = []
+    totalComments.value = 0
+  } finally {
+    commentsLoading.value = false
+  }
+}
 
-\`\`\`python
-from fastapi import FastAPI, Depends
+async function loadDetail() {
+  if (!postId.value) return
+  loading.value = true
+  error.value = null
+  commentError.value = null
+  comments.value = []
+  totalComments.value = 0
+  commentPage.value = 1
+  try {
+    const [detail, related] = await Promise.all([
+      blogService.detail(postId.value),
+      blogService.related(postId.value),
+    ])
+    post.value = detail
+    relatedPosts.value = related
+    document.title = `${detail.title} - ${app.siteConfig.siteName}`
+    await nextTick()
+    tocRef.value?.build()
+    await loadComments(1)
+  } catch (e) {
+    const message = (e as Error).message || 'Failed to load post'
+    error.value = message
+    post.value = null
+    relatedPosts.value = []
+    tocRef.value?.clear()
+  } finally {
+    loading.value = false
+  }
+}
 
-def get_db():
-    db = Database()
-    try:
-        yield db
-    finally:
-        db.close()
+function onCommentPageChange(page: number) {
+  commentPage.value = page
+  void loadComments(page)
+}
 
-app = FastAPI()
-
-@app.get("/items/")
-def read_items(db: Database = Depends(get_db)):
-    return db.query_items()
-\`\`\`
-
-## 2. 核心原理
-
-FastAPI 的依赖注入基于函数参数的声明式定义。通过 Depends，我们可以将依赖项注入到路径操作函数中。其核心流程如下：
-
-- 分析路径操作函数的参数
-- 识别使用 Depends 的依赖项
-- 解析并执行依赖函数
-- 将结果注入到路径操作函数中
-
-## 3. 进阶用法
-
-我们可以在依赖中嵌套依赖：
-
-\`\`\`python
-def get_current_user(token: str = Depends(oauth2_scheme)):
-    user = get_user(token)
-    if not user:
-        raise HTTPException(status_code=401)
-    return user
-
-def get_current_active_user(
-    user: User = Depends(get_current_user),
-):
-    if not user.is_active:
-        raise HTTPException(status_code=400)
-    return user
-\`\`\`
-
-### 3.1 嵌套依赖
-
-依赖可以嵌套使用，FastAPI 会自动按顺序解析。
-
-### 3.2 带参数的依赖
-
-通过类作为依赖，可以接受外部参数。
-
-### 3.3 全局依赖
-
-在应用层面注册的依赖会作用于所有路由。
-
-## 4. 总结
-
-依赖注入使得 FastAPI 应用更加模块化、可测试和可维护。合理使用依赖注入，可以显著提升代码的可读性和可扩展性。
-`
-
-const post = ref<BlogPost>({
-  id: 1,
-  title: '深入理解 FastAPI 依赖注入',
-  excerpt:
-    '本文详细介绍了 FastAPI 中依赖注入的核心原理与使用方法，并通过实际案例帮助你更好地理解其在项目开发中的应用。',
-  publishedAt: '2024-05-20',
-  readingMinutes: 12,
-  views: 1234,
-  tags: [
-    { id: 't1', name: 'FastAPI' },
-    { id: 't2', name: 'Python' },
-    { id: 't3', name: '后端开发' },
-  ],
-  content: articleMarkdown,
-})
-
-const comments = ref<Comment[]>([
-  {
-    id: 'c1',
-    postId: 1,
-    author: { name: 'Alice' },
-    content: '写得非常清晰！对理解 FastAPI 的依赖注入帮助很大 👍',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
-    likes: 6,
-    children: [
-      {
-        id: 'c1-r1',
-        postId: 1,
-        parentId: 'c1',
-        author: { name: 'Bob' },
-        content: '@Alice 我也这么觉得，文章里的嵌套依赖那段尤其有用。',
-        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 1).toISOString(),
-        likes: 2,
-      },
-      {
-        id: 'c1-r2',
-        postId: 1,
-        parentId: 'c1',
-        author: { name: 'Carol' },
-        content: '@Alice 同感，期待作者写续篇 ✨',
-        createdAt: new Date(Date.now() - 1000 * 60 * 60 * 12).toISOString(),
-        likes: 0,
-      },
-    ],
-  },
-  {
-    id: 'c2',
-    postId: 1,
-    author: { name: 'Bob' },
-    content: '请问在实际项目中，依赖的粒度如何划分比较合适？',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
-    likes: 2,
-  },
-  {
-    id: 'c3',
-    postId: 1,
-    author: { name: 'Cathy' },
-    content: '收藏了，下次写 API 的时候来对照实践 💪',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
-    likes: 1,
-  },
-  {
-    id: 'c4',
-    postId: 1,
-    author: { name: 'David' },
-    content: '请教下嵌套依赖会不会带来性能问题？',
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString(),
-    likes: 0,
-  },
-])
-
-const totalComments = ref(12)
+async function onSubmitComment(payload: CommentCreatePayload) {
+  if (!postId.value) return
+  submittingComment.value = true
+  commentError.value = null
+  try {
+    await commentService.create(postId.value, payload)
+    commentPage.value = 1
+    await loadComments(1)
+    if (payload.parentId == null) {
+      commentSectionRef.value?.resetMainForm()
+    } else {
+      commentSectionRef.value?.resetReplyForm()
+      commentSectionRef.value?.closeReply()
+    }
+  } catch (e) {
+    commentError.value = (e as Error).message || 'Failed to submit comment'
+  } finally {
+    submittingComment.value = false
+  }
+}
 
 watch(
-  () => post.value.title,
-  (title) => {
-    document.title = `${title} · ${app.siteConfig.siteName}`
+  () => route.params.id,
+  async () => {
+    await loadDetail()
   },
-  { immediate: false },
 )
 
 onMounted(() => {
-  document.title = `${post.value.title} · ${app.siteConfig.siteName}`
+  document.title = `${app.siteConfig.siteName} - ${t('nav.blog')}`
+  void loadDetail()
 })
 </script>
 
@@ -210,8 +162,28 @@ onMounted(() => {
       </RouterLink>
     </div>
 
+    <LoadingState
+      v-if="loading && !post"
+      :text="t('common.loading')"
+    />
+
+    <div
+      v-else-if="error"
+      class="mt-10 rounded-lg border border-red-500/25 bg-red-500/5 px-4 py-3 text-sm text-red-600"
+    >
+      {{ error }}
+      <button
+        type="button"
+        class="ml-3 underline underline-offset-4"
+        @click="router.push('/blog')"
+      >
+        {{ t('blog.backToList') }}
+      </button>
+    </div>
+
     <!-- Three-column layout -->
     <div
+      v-else-if="post"
       class="mt-6 grid gap-10 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[200px_minmax(0,1fr)_200px]"
     >
       <!-- Left: related articles -->
@@ -403,16 +375,27 @@ onMounted(() => {
 
         <!-- Comments -->
         <CommentSection
+          ref="commentSectionRef"
           :post-id="post.id"
           :comments="comments"
           :total="totalComments"
+          :page="commentPage"
+          :page-size="commentPageSize"
+          :loading="commentsLoading"
+          :submitting="submittingComment"
+          :error="commentError"
+          @update:page="onCommentPageChange"
+          @submit="onSubmitComment"
         />
       </article>
 
       <!-- Right: TOC -->
       <aside class="hidden lg:block">
         <div class="sticky top-24">
-          <BlogToc :title="t('blog.tocTitle')" />
+          <BlogToc
+            ref="tocRef"
+            :title="t('blog.tocTitle')"
+          />
         </div>
       </aside>
     </div>

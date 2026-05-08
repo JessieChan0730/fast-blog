@@ -5,9 +5,9 @@ import axios, {
   AxiosError,
 } from 'axios'
 
-import type { ApiResponse } from '@/types/api'
+import type { ApiErrorResponse, ApiResponse } from '@/types/api'
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || '/api'
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
 const instance: AxiosInstance = axios.create({
   baseURL,
@@ -28,12 +28,15 @@ instance.interceptors.request.use(
 // --- Response interceptor ---
 instance.interceptors.response.use(
   (response: AxiosResponse<ApiResponse>) => response,
-  (error: AxiosError<ApiResponse>) => {
+  (error: AxiosError<ApiErrorResponse>) => {
     const message =
-      error.response?.data?.message || error.message || 'Network error'
+      error.response?.data?.message ||
+      error.response?.data?.err ||
+      error.message ||
+      'Network error'
     // Centralized error reporting hook (toast / logger) goes here.
     console.error('[request]', message)
-    return Promise.reject(error)
+    return Promise.reject(new Error(message))
   },
 )
 
