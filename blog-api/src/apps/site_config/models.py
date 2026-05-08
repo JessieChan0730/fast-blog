@@ -13,7 +13,7 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.core.database import Base, big_int_pk
+from src.core.database import Base
 
 
 class SiteConfig(Base):
