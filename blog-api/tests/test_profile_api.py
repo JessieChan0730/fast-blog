@@ -107,7 +107,7 @@ async def test_get_profile_returns_404_when_missing(
 ) -> None:
     response = await client.get("/api/v1/profile")
     assert response.status_code == 404
-    assert response.json()["detail"] == "Profile not configured"
+    assert response.json() == {"code": 404, "err": "Profile not configured"}
 
 
 async def test_get_profile_orders_contacts_and_tags_by_sort(

@@ -206,9 +206,11 @@ async def test_list_comments_returns_404_for_unknown_or_unpublished_blog(
 
     missing = await client.get("/api/v1/blogs/999999/comments")
     assert missing.status_code == 404
+    assert missing.json() == {"code": 404, "err": "Blog not found"}
 
     draft = await client.get(f"/api/v1/blogs/{ids['draft']}/comments")
     assert draft.status_code == 404
+    assert draft.json() == {"code": 404, "err": "Blog not found"}
 
 
 async def test_create_top_level_comment_persists_pending_with_self_root(
@@ -332,6 +334,10 @@ async def test_create_comment_blocked_when_blog_disallows_comments(
         },
     )
     assert response.status_code == 403
+    assert response.json() == {
+        "code": 403,
+        "err": "Comments are disabled for this post",
+    }
 
 
 async def test_create_comment_requires_valid_email(
@@ -348,3 +354,6 @@ async def test_create_comment_requires_valid_email(
         },
     )
     assert response.status_code == 422
+    body = response.json()
+    assert "code" not in body
+    assert isinstance(body["detail"], list)

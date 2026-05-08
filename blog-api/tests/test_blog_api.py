@@ -186,17 +186,23 @@ async def test_blog_detail_returns_mapped_fields(
     assert data["readingMinutes"] == 12
     assert data["comments"] == 1
 
-
+# 测试异常结构是否正常
 async def test_blog_detail_hides_draft_and_deleted_posts(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     ids = await seed_blog_data(db_session)
 
+    missing_response = await client.get("/api/v1/blogs/999999")
+    assert missing_response.status_code == 404
+    assert missing_response.json() == {"code": 404, "err": "Blog not found"}
+
     draft_response = await client.get(f"/api/v1/blogs/{ids['draft']}")
     assert draft_response.status_code == 404
+    assert draft_response.json() == {"code": 404, "err": "Blog not found"}
 
     deleted_response = await client.get(f"/api/v1/blogs/{ids['deleted']}")
     assert deleted_response.status_code == 404
+    assert deleted_response.json() == {"code": 404, "err": "Blog not found"}
 
 
 async def test_related_blogs_prioritize_same_category(

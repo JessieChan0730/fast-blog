@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import src.registry  # noqa: F401  -- load every models module so cross-app relationships resolve at mapper init
@@ -48,6 +48,17 @@ app.mount(
 )
 
 app.include_router(api_router, prefix=settings.APP_PREFIX)
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(
+    request: Request, exc: HTTPException
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"code": exc.status_code, "err": exc.detail},
+        headers=exc.headers,
+    )
 
 
 @app.get("/health", tags=["meta"])
