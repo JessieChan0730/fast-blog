@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from src.apps.blog.routes import router as blog_router
+from src.apps.category.routes import router as category_router
 from src.apps.user.routes import (
     auth_router,
     permission_router,
@@ -23,8 +25,5 @@ api_router.include_router(role_router, prefix="/roles", tags=["roles"])
 api_router.include_router(
     permission_router, prefix="/permissions", tags=["permissions"]
 )
-
-# Wire other app routers here as they're implemented, e.g.:
-#
-#   from src.apps.blog.routes import router as blog_router
-#   api_router.include_router(blog_router, prefix="/blogs", tags=["blogs"])
+api_router.include_router(blog_router, prefix="/blogs", tags=["blogs"])
+api_router.include_router(category_router, prefix="/categories", tags=["categories"])

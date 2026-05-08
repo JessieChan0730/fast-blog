@@ -84,17 +84,17 @@ class Blog(Base, TimestampMixin, SoftDeleteMixin):
     reading_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     published_at: Mapped[datetime | None] = mapped_column(DateTime)
 
-    category: Mapped["Category"] = relationship(back_populates="blogs")
-    author: Mapped["User"] = relationship(back_populates="blogs")
-    tags: Mapped[list["Tag"]] = relationship(
+    category: Mapped[Category] = relationship(back_populates="blogs")
+    author: Mapped[User] = relationship(back_populates="blogs")
+    tags: Mapped[list[Tag]] = relationship(
         secondary=blog_tag, back_populates="blogs", lazy="selectin"
     )
-    stat: Mapped["BlogStat"] = relationship(
+    stat: Mapped[BlogStat] = relationship(
         back_populates="blog",
         uselist=False,
         cascade="all, delete-orphan",
     )
-    comments: Mapped[list["Comment"]] = relationship(
+    comments: Mapped[list[Comment]] = relationship(
         back_populates="blog", cascade="all, delete-orphan"
     )
 
@@ -116,4 +116,4 @@ class BlogStat(Base):
         nullable=False,
     )
 
-    blog: Mapped["Blog"] = relationship(back_populates="stat")
+    blog: Mapped[Blog] = relationship(back_populates="stat")

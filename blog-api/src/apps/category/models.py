@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Integer, String, UniqueConstraint
+from sqlalchemy import Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.database import Base, big_int_pk
@@ -27,5 +27,5 @@ class Category(Base, TimestampMixin):
     slug: Mapped[str] = mapped_column(String(64), nullable=False)
     sort: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    blogs: Mapped[list["Blog"]] = relationship(back_populates="category")
-    photos: Mapped[list["Photo"]] = relationship(back_populates="category")
+    blogs: Mapped[list[Blog]] = relationship(back_populates="category")
+    photos: Mapped[list[Photo]] = relationship(back_populates="category")
