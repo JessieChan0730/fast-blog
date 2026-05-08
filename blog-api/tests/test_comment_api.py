@@ -1,0 +1,350 @@
+"""API tests for public comment endpoints."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.apps.blog.models import Blog, BlogStat
+from src.apps.category.models import Category
+from src.apps.comment.models import Comment
+from src.apps.user.models import User
+from src.core.constants import BlogStatus, CategoryType, CommentStatus
+
+
+async def seed_comment_data(
+    db_session: AsyncSession, *, allow_comment: bool = True
+) -> dict[str, int]:
+    """Build a minimal blog plus a thread of comments covering each
+    moderation status. Returns ids the tests need by name.
+    """
+    author = User(username="author", nickname="Author", password_hash="hashed")
+    category = Category(type=CategoryType.BLOG, name="Tech", slug="tech", sort=1)
+    db_session.add_all([author, category])
+    await db_session.flush()
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    primary = Blog(
+        category_id=category.id,
+        author_id=author.id,
+        title="Primary Post",
+        slug="primary-post",
+        summary="Primary",
+        content="Primary content",
+        status=BlogStatus.PUBLISHED,
+        allow_comment=allow_comment,
+        published_at=now - timedelta(days=1),
+        stat=BlogStat(view_count=0, like_count=0),
+    )
+    other = Blog(
+        category_id=category.id,
+        author_id=author.id,
+        title="Other Post",
+        slug="other-post",
+        summary="Other",
+        content="Other content",
+        status=BlogStatus.PUBLISHED,
+        published_at=now - timedelta(days=2),
+        stat=BlogStat(view_count=0, like_count=0),
+    )
+    draft = Blog(
+        category_id=category.id,
+        author_id=author.id,
+        title="Draft Post",
+        slug="draft-post",
+        summary="Draft",
+        content="Draft content",
+        status=BlogStatus.DRAFT,
+    )
+    db_session.add_all([primary, other, draft])
+    await db_session.flush()
+
+    # Build a thread on `primary`:
+    #   c_top1 (approved) -> c_reply1 (approved), c_reply_pending (pending)
+    #   c_top2 (approved)
+    #   c_top_pending (pending)
+    #   c_top_rejected (rejected)
+    c_top1 = Comment(
+        blog_id=primary.id,
+        nickname="Alice",
+        email="alice@example.com",
+        content="First top-level",
+        status=CommentStatus.APPROVED,
+    )
+    c_top2 = Comment(
+        blog_id=primary.id,
+        nickname="Bob",
+        email="bob@example.com",
+        content="Second top-level",
+        status=CommentStatus.APPROVED,
+    )
+    c_top_pending = Comment(
+        blog_id=primary.id,
+        nickname="Carol",
+        email="carol@example.com",
+        content="Pending top-level",
+        status=CommentStatus.PENDING,
+    )
+    c_top_rejected = Comment(
+        blog_id=primary.id,
+        nickname="Mallory",
+        email="mallory@example.com",
+        content="Rejected top-level",
+        status=CommentStatus.REJECTED,
+    )
+    c_other = Comment(
+        blog_id=other.id,
+        nickname="Eve",
+        email="eve@example.com",
+        content="Other blog top-level",
+        status=CommentStatus.APPROVED,
+    )
+    db_session.add_all([c_top1, c_top2, c_top_pending, c_top_rejected, c_other])
+    await db_session.flush()
+
+    # Set root_id for top-level rows (per the model's docstring).
+    for top in (c_top1, c_top2, c_top_pending, c_top_rejected, c_other):
+        top.root_id = top.id
+
+    c_reply1 = Comment(
+        blog_id=primary.id,
+        parent_id=c_top1.id,
+        root_id=c_top1.id,
+        nickname="Dan",
+        email="dan@example.com",
+        content="Approved reply",
+        status=CommentStatus.APPROVED,
+    )
+    c_reply_pending = Comment(
+        blog_id=primary.id,
+        parent_id=c_top1.id,
+        root_id=c_top1.id,
+        nickname="Frank",
+        email="frank@example.com",
+        content="Pending reply",
+        status=CommentStatus.PENDING,
+    )
+    db_session.add_all([c_reply1, c_reply_pending])
+    await db_session.commit()
+
+    return {
+        "primary": primary.id,
+        "other": other.id,
+        "draft": draft.id,
+        "top1": c_top1.id,
+        "top2": c_top2.id,
+        "top_pending": c_top_pending.id,
+        "top_rejected": c_top_rejected.id,
+        "other_top": c_other.id,
+        "reply1": c_reply1.id,
+        "reply_pending": c_reply_pending.id,
+    }
+
+
+async def test_list_comments_returns_only_approved_threaded(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.get(f"/api/v1/blogs/{ids['primary']}/comments")
+    assert response.status_code == 200
+
+    body = response.json()
+    assert body["code"] == 0
+    data = body["data"]
+    # Only approved top-level comments count toward total.
+    assert data["total"] == 2
+    assert data["page"] == 1
+    assert data["pageSize"] == 10
+
+    returned_ids = [item["id"] for item in data["list"]]
+    assert ids["top_pending"] not in returned_ids
+    assert ids["top_rejected"] not in returned_ids
+    assert ids["other_top"] not in returned_ids
+
+    top1 = next(item for item in data["list"] if item["id"] == ids["top1"])
+    assert top1["author"]["name"] == "Alice"
+    assert top1["postId"] == ids["primary"]
+    assert top1["parentId"] is None
+    child_ids = [child["id"] for child in top1["children"]]
+    assert child_ids == [ids["reply1"]]
+    assert "email" not in top1["author"]
+
+
+async def test_list_comments_paginates_top_level(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.get(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        params={"page": 1, "pageSize": 1},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["data"]["total"] == 2
+    assert body["data"]["page"] == 1
+    assert body["data"]["pageSize"] == 1
+    assert len(body["data"]["list"]) == 1
+
+    page2 = await client.get(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        params={"page": 2, "pageSize": 1},
+    )
+    assert page2.status_code == 200
+    page2_ids = [item["id"] for item in page2.json()["data"]["list"]]
+    assert page2_ids
+    assert page2_ids[0] != body["data"]["list"][0]["id"]
+
+
+async def test_list_comments_returns_404_for_unknown_or_unpublished_blog(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    missing = await client.get("/api/v1/blogs/999999/comments")
+    assert missing.status_code == 404
+
+    draft = await client.get(f"/api/v1/blogs/{ids['draft']}/comments")
+    assert draft.status_code == 404
+
+
+async def test_create_top_level_comment_persists_pending_with_self_root(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "authorName": "Newbie",
+            "authorEmail": "newbie@example.com",
+            "avatar": "https://cdn.example.com/n.png",
+            "content": "First time poster",
+            "subscribeReply": True,
+        },
+    )
+    assert response.status_code == 201
+    payload = response.json()["data"]
+    assert payload["postId"] == ids["primary"]
+    assert payload["parentId"] is None
+    assert payload["author"]["name"] == "Newbie"
+    assert payload["author"]["avatar"] == "https://cdn.example.com/n.png"
+    assert payload["children"] == []
+
+    db_row = await db_session.get(Comment, payload["id"])
+    assert db_row is not None
+    assert db_row.status == CommentStatus.PENDING
+    assert db_row.is_admin is False
+    assert db_row.subscribe_reply is True
+    assert db_row.root_id == db_row.id
+
+
+async def test_create_reply_inherits_parent_root_id(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "parentId": ids["top1"],
+            "authorName": "Replier",
+            "authorEmail": "replier@example.com",
+            "content": "Threaded under top1",
+        },
+    )
+    assert response.status_code == 201
+    payload = response.json()["data"]
+    assert payload["parentId"] == ids["top1"]
+
+    db_row = await db_session.get(Comment, payload["id"])
+    assert db_row is not None
+    assert db_row.parent_id == ids["top1"]
+    assert db_row.root_id == ids["top1"]
+    assert db_row.status == CommentStatus.PENDING
+
+
+async def test_create_reply_rejects_parent_from_other_blog(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "parentId": ids["other_top"],
+            "authorName": "X",
+            "authorEmail": "x@example.com",
+            "content": "Wrong blog",
+        },
+    )
+    assert response.status_code == 400
+
+
+async def test_create_reply_rejects_unapproved_parent(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "parentId": ids["top_pending"],
+            "authorName": "X",
+            "authorEmail": "x@example.com",
+            "content": "Replying to a pending comment",
+        },
+    )
+    assert response.status_code == 400
+
+
+async def test_create_reply_rejects_missing_parent(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "parentId": 9_999_999,
+            "authorName": "X",
+            "authorEmail": "x@example.com",
+            "content": "Ghost parent",
+        },
+    )
+    assert response.status_code == 404
+
+
+async def test_create_comment_blocked_when_blog_disallows_comments(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session, allow_comment=False)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "authorName": "Blocked",
+            "authorEmail": "blocked@example.com",
+            "content": "Should not land",
+        },
+    )
+    assert response.status_code == 403
+
+
+async def test_create_comment_requires_valid_email(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "authorName": "Bad email",
+            "authorEmail": "not-an-email",
+            "content": "Invalid email",
+        },
+    )
+    assert response.status_code == 422

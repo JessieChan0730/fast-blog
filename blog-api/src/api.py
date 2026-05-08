@@ -9,6 +9,7 @@ from fastapi import APIRouter
 
 from src.apps.blog.routes import router as blog_router
 from src.apps.category.routes import router as category_router
+from src.apps.comment.routes import router as comment_router
 from src.apps.user.routes import (
     auth_router,
     permission_router,
@@ -27,3 +28,6 @@ api_router.include_router(
 )
 api_router.include_router(blog_router, prefix="/blogs", tags=["blogs"])
 api_router.include_router(category_router, prefix="/categories", tags=["categories"])
+# Comment routes are nested under /blogs/{blog_id}/comments — declared on
+# each handler, so the router is mounted at the api root without a prefix.
+api_router.include_router(comment_router, tags=["comments"])
