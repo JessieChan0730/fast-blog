@@ -52,6 +52,11 @@ class BlogPostRead(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
+# 相关文章响应体只需要title + blog_id
+class RelatedBlogRead(BaseModel):
+    blog_id: int
+    title: str
+
 
 class PaginatedBlogs(BaseModel):
     list: list[BlogPostRead]

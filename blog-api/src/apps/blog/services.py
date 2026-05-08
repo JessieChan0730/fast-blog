@@ -14,6 +14,7 @@ from src.apps.blog.schemas import (
     BlogCategoryRead,
     BlogPostRead,
     BlogTagRead,
+    RelatedBlogRead,
 )
 from src.apps.category.models import Category
 from src.apps.category.schemas import CategoryRead
@@ -22,19 +23,22 @@ from src.apps.tag.models import Tag
 from src.core.constants import BlogStatus, CategoryType, CommentStatus
 
 
-def _public_blog_query() -> Select[tuple[Blog]]:
+def _public_blog_base_query() -> Select[tuple[Blog]]:
     return (
         select(Blog)
         .where(
             Blog.status == BlogStatus.PUBLISHED,
             Blog.deleted_at.is_(None),
         )
-        .options(
-            selectinload(Blog.author),
-            selectinload(Blog.category),
-            selectinload(Blog.tags),
-            selectinload(Blog.stat),
-        )
+    )
+
+
+def _public_blog_query() -> Select[tuple[Blog]]:
+    return _public_blog_base_query().options(
+        selectinload(Blog.author),
+        selectinload(Blog.category),
+        selectinload(Blog.tags),
+        selectinload(Blog.stat),
     )
 
 
@@ -83,7 +87,7 @@ async def list_related_blogs(
     limit: int = 6,
 ) -> list[Blog]:
     stmt = (
-        _public_blog_query()
+        _public_blog_base_query()
         .where(Blog.id != blog.id)
         .order_by(
             (Blog.category_id == blog.category_id).desc(),
@@ -148,6 +152,10 @@ async def list_categories(
         )
         for category, count in rows
     ]
+
+
+def to_related_blog_read(blog: Blog) -> RelatedBlogRead:
+    return RelatedBlogRead(blog_id=blog.id, title=blog.title)
 
 
 def to_blog_post_read(blog: Blog, *, comment_count: int = 0) -> BlogPostRead:

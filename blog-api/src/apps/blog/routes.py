@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from src.apps.blog.schemas import BlogPostRead, PaginatedBlogs
+from src.apps.blog.schemas import BlogPostRead, PaginatedBlogs, RelatedBlogRead
 from src.apps.blog.services import (
     get_approved_comment_counts,
     get_public_blog_by_id,
     list_blogs,
     list_related_blogs,
     to_blog_post_read,
+    to_related_blog_read,
 )
 from src.core.deps import DBSession
 from src.core.schemas import ApiResponse, success
@@ -68,21 +69,13 @@ async def get_blog_detail_endpoint(
     )
 
 
-@router.get("/{blog_id}/related", response_model=ApiResponse[list[BlogPostRead]])
+@router.get("/{blog_id}/related", response_model=ApiResponse[list[RelatedBlogRead]])
 async def list_related_blogs_endpoint(
     db: DBSession, blog_id: int
-) -> ApiResponse[list[BlogPostRead]]:
+) -> ApiResponse[list[RelatedBlogRead]]:
     blog = await get_public_blog_by_id(db, blog_id)
     if blog is None:
         raise HTTPException(status_code=404, detail="Blog not found")
 
     items = await list_related_blogs(db, blog=blog)
-    comment_counts = await get_approved_comment_counts(
-        db, (related.id for related in items)
-    )
-    return success(
-        [
-            to_blog_post_read(related, comment_count=comment_counts.get(related.id, 0))
-            for related in items
-        ]
-    )
+    return success([to_related_blog_read(related) for related in items])

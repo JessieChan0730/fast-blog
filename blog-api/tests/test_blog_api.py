@@ -208,8 +208,10 @@ async def test_related_blogs_prioritize_same_category(
     assert response.status_code == 200
     items = response.json()["data"]
     assert items
-    assert items[0]["id"] == ids["related"]
-    assert all(item["id"] != ids["primary"] for item in items)
+    assert items[0]["blog_id"] == ids["related"]
+    assert items[0]["title"] == "FastAPI Testing"
+    assert set(items[0]) == {"blog_id", "title"}
+    assert all(item["blog_id"] != ids["primary"] for item in items)
 
 
 async def test_list_categories_supports_type_filter_and_counts(
