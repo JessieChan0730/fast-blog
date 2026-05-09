@@ -7,11 +7,11 @@ export interface SearchResult {
 }
 
 export const searchService = {
-  async search(keyword: string) {
+  async search(keyword: string, limit = 10) {
     const posts = await request<BlogSearchResult[]>({
       url: '/blogs/search',
       method: 'GET',
-      params: { q: keyword },
+      params: { q: keyword, limit },
     })
     return { posts, total: posts.length }
   },

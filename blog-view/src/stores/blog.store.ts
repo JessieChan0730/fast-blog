@@ -11,7 +11,7 @@ export const useBlogStore = defineStore('blog', () => {
   const categories = ref<BlogCategory[]>([])
   const activeCategoryId = ref<string | number | null>(null)
   const page = ref(1)
-  const pageSize = ref(10)
+  const pageSize = ref(6)
 
   const activeCategory = computed(() =>
     categories.value.find((c) => c.id === activeCategoryId.value) ?? null,
