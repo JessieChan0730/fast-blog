@@ -2,7 +2,9 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 import { profileService } from '@/services/profile.service'
+import { siteConfigService } from '@/services/siteConfig.service'
 import type { ProfileRead } from '@/types/profile'
+import type { PublicSiteConfigRead } from '@/types/siteConfig'
 
 export interface SocialLink {
   key: string
@@ -43,8 +45,8 @@ interface SiteConfig {
   location?: string | null
   mbti?: string | null
   job?: string | null
-  copyrightYear: number
-  icpRecord?: string
+  copyrightText?: string | null
+  icpRecord?: string | null
   socials: SocialLink[]
   skills: string[]
 }
@@ -59,8 +61,8 @@ const defaultSiteConfig: SiteConfig = {
   location: 'Earth · Somewhere on the Internet',
   mbti: 'ESTJ',
   job: 'Code Craftsman',
-  copyrightYear: 2026,
-  icpRecord: '赣ICP备2026000000号-1',
+  copyrightText: null,
+  icpRecord: null,
   socials: [
     {
       key: 'github',
@@ -91,7 +93,7 @@ const defaultSiteConfig: SiteConfig = {
 }
 
 /**
- * App-wide UI flags + site-config hydrated from the public profile API.
+ * App-wide UI flags + site-config hydrated from public APIs.
  */
 export const useAppStore = defineStore('app', () => {
   const searchOpen = ref(false)
@@ -101,6 +103,7 @@ export const useAppStore = defineStore('app', () => {
   const siteConfig = ref<SiteConfig>({
     ...defaultSiteConfig,
     authorAvatar: resolveAssetUrl(defaultSiteConfig.authorAvatar) ?? defaultSiteConfig.authorAvatar,
+    icpRecord: null,
     socials: resolveSocialIcons(defaultSiteConfig.socials),
   })
 
@@ -130,6 +133,14 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
+  function applyPublicSiteConfig(config: PublicSiteConfigRead) {
+    siteConfig.value = {
+      ...siteConfig.value,
+      copyrightText: config.copyrightText,
+      icpRecord: config.icpRecord,
+    }
+  }
+
   async function loadProfile() {
     try {
       const profile = await profileService.get()
@@ -139,6 +150,17 @@ export const useAppStore = defineStore('app', () => {
     } catch (error) {
       console.error('[profile] failed to load public profile', error)
       profileLoaded.value = false
+      return null
+    }
+  }
+
+  async function loadPublicSiteConfig() {
+    try {
+      const config = await siteConfigService.getPublic()
+      applyPublicSiteConfig(config)
+      return config
+    } catch (error) {
+      console.error('[site-config] failed to load public site config', error)
       return null
     }
   }
@@ -159,6 +181,7 @@ export const useAppStore = defineStore('app', () => {
     profileLoaded,
     siteConfig,
     loadProfile,
+    loadPublicSiteConfig,
     openSearch,
     closeSearch,
     toggleContact,

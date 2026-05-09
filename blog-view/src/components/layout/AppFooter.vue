@@ -45,7 +45,9 @@ function iconMaskStyle(icon: string) {
   }
 }
 
-const year = new Date().getFullYear()
+const copyrightText = computed(
+  () => app.siteConfig.copyrightText || `© ${new Date().getFullYear()} neuromancer.club`,
+)
 </script>
 
 <template>
@@ -110,7 +112,7 @@ const year = new Date().getFullYear()
       <div
         class="mt-12 flex flex-col items-center justify-between gap-2 border-t border-border-subtle pt-6 text-xs text-fg-subtle md:flex-row"
       >
-        <span>© {{ year }} neuromancer.club</span>
+        <span>{{ copyrightText }}</span>
         <span v-if="app.siteConfig.icpRecord">{{ app.siteConfig.icpRecord }}</span>
         <span>{{ t('footer.rights') }}</span>
       </div>

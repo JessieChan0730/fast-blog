@@ -16,7 +16,9 @@ async function bootstrap() {
   pinia.use(piniaPersistedstate)
   app.use(pinia)
 
-  void useAppStore().loadProfile()
+  const appStore = useAppStore()
+  void appStore.loadProfile()
+  void appStore.loadPublicSiteConfig()
 
   app.use(router)
   await setupI18n(app)
