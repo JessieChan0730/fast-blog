@@ -57,6 +57,10 @@ function initial(name: string) {
   return name.charAt(0).toUpperCase()
 }
 
+function requiredPlaceholder(text: string) {
+  return `${text}*`
+}
+
 function buildPayload(
   source: typeof form,
   parentId: string | number | null = null,
@@ -136,15 +140,9 @@ defineExpose({
         {{ t('blog.detail.commentsTitle') }} ({{ total }})
       </h3>
 
-      <form
-        class="mt-6 grid gap-x-6 gap-y-5 md:grid-cols-2"
-        @submit.prevent="submit"
-      >
+      <form class="mt-6 grid gap-x-6 gap-y-5 md:grid-cols-2" @submit.prevent="submit">
         <div class="flex flex-col md:row-span-2">
-          <label
-            for="cmt-content"
-            class="block text-sm font-medium text-fg"
-          >
+          <label for="cmt-content" class="block text-sm font-medium text-fg">
             {{ t('blog.detail.composerLabel') }}
           </label>
           <textarea
@@ -152,18 +150,12 @@ defineExpose({
             v-model="form.content"
             required
             :placeholder="t('blog.detail.composer')"
-            :class="[
-              inputBase,
-              'mt-2 min-h-[8rem] flex-1 resize-y py-2 leading-relaxed',
-            ]"
+            :class="[inputBase, 'mt-2 min-h-[8rem] flex-1 resize-y py-2 leading-relaxed']"
           />
         </div>
 
         <div>
-          <label
-            for="cmt-username"
-            class="block text-sm font-medium text-fg"
-          >
+          <label for="cmt-username" class="block text-sm font-medium text-fg">
             {{ t('blog.detail.username') }}
             <span class="text-red-500" aria-hidden="true">*</span>
             <span class="sr-only">required</span>
@@ -179,10 +171,7 @@ defineExpose({
         </div>
 
         <div>
-          <label
-            for="cmt-email"
-            class="block text-sm font-medium text-fg"
-          >
+          <label for="cmt-email" class="block text-sm font-medium text-fg">
             {{ t('blog.detail.email') }}
             <span class="text-red-500" aria-hidden="true">*</span>
             <span class="sr-only">required</span>
@@ -198,10 +187,7 @@ defineExpose({
         </div>
 
         <div>
-          <label
-            for="cmt-avatar"
-            class="block text-sm font-medium text-fg"
-          >
+          <label for="cmt-avatar" class="block text-sm font-medium text-fg">
             {{ t('blog.detail.avatarUrl') }}
           </label>
           <input
@@ -213,7 +199,9 @@ defineExpose({
           />
         </div>
 
-        <div class="flex flex-col justify-center self-stretch rounded bg-bg-subtle/60 px-4 py-4 ring-1 ring-border">
+        <div
+          class="flex flex-col justify-center self-stretch rounded bg-bg-subtle/60 px-4 py-4 ring-1 ring-border"
+        >
           <label class="flex cursor-pointer items-center gap-2 text-sm text-fg">
             <input
               v-model="form.subscribe"
@@ -249,11 +237,7 @@ defineExpose({
 
       <hr class="my-8 border-t border-border-subtle" />
 
-      <LoadingState
-        v-if="loading"
-        :text="t('common.loading')"
-        size="sm"
-      />
+      <LoadingState v-if="loading" :text="t('common.loading')" size="sm" />
 
       <div
         v-else-if="!comments.length"
@@ -351,11 +335,10 @@ defineExpose({
                   v-model="replyForm.content"
                   rows="3"
                   required
-                  :placeholder="t('blog.detail.replyPlaceholder', { name: c.author.name })"
-                  :class="[
-                    replyInputBase,
-                    'min-h-[5rem] flex-1 resize-y py-2 leading-relaxed',
-                  ]"
+                  :placeholder="
+                    requiredPlaceholder(t('blog.detail.replyPlaceholder', { name: c.author.name }))
+                  "
+                  :class="[replyInputBase, 'min-h-[5rem] flex-1 resize-y py-2 leading-relaxed']"
                 />
               </div>
 
@@ -363,7 +346,7 @@ defineExpose({
                 v-model="replyForm.username"
                 type="text"
                 required
-                :placeholder="t('blog.detail.username')"
+                :placeholder="requiredPlaceholder(t('blog.detail.username'))"
                 :class="[replyInputBase, replyInputHeight]"
               />
 
@@ -371,7 +354,7 @@ defineExpose({
                 v-model="replyForm.email"
                 type="email"
                 required
-                :placeholder="t('blog.detail.email')"
+                :placeholder="requiredPlaceholder(t('blog.detail.email'))"
                 :class="[replyInputBase, replyInputHeight]"
               />
 
@@ -382,7 +365,9 @@ defineExpose({
                 :class="[replyInputBase, replyInputHeight]"
               />
 
-              <label class="flex cursor-pointer items-center gap-2 self-center text-xs text-fg-muted">
+              <label
+                class="flex cursor-pointer items-center gap-2 self-center text-xs text-fg-muted"
+              >
                 <input
                   v-model="replyForm.subscribe"
                   type="checkbox"
@@ -489,11 +474,12 @@ defineExpose({
                       v-model="replyForm.content"
                       rows="3"
                       required
-                      :placeholder="t('blog.detail.replyPlaceholder', { name: r.author.name })"
-                      :class="[
-                        replyInputBase,
-                        'min-h-[5rem] flex-1 resize-y py-2 leading-relaxed',
-                      ]"
+                      :placeholder="
+                        requiredPlaceholder(
+                          t('blog.detail.replyPlaceholder', { name: r.author.name }),
+                        )
+                      "
+                      :class="[replyInputBase, 'min-h-[5rem] flex-1 resize-y py-2 leading-relaxed']"
                     />
                   </div>
 
@@ -501,7 +487,7 @@ defineExpose({
                     v-model="replyForm.username"
                     type="text"
                     required
-                    :placeholder="t('blog.detail.username')"
+                    :placeholder="requiredPlaceholder(t('blog.detail.username'))"
                     :class="[replyInputBase, replyInputHeight]"
                   />
 
@@ -509,7 +495,7 @@ defineExpose({
                     v-model="replyForm.email"
                     type="email"
                     required
-                    :placeholder="t('blog.detail.email')"
+                    :placeholder="requiredPlaceholder(t('blog.detail.email'))"
                     :class="[replyInputBase, replyInputHeight]"
                   />
 
@@ -520,7 +506,9 @@ defineExpose({
                     :class="[replyInputBase, replyInputHeight]"
                   />
 
-                  <label class="flex cursor-pointer items-center gap-2 self-center text-xs text-fg-muted">
+                  <label
+                    class="flex cursor-pointer items-center gap-2 self-center text-xs text-fg-muted"
+                  >
                     <input
                       v-model="replyForm.subscribe"
                       type="checkbox"
@@ -553,10 +541,7 @@ defineExpose({
       </ul>
     </div>
 
-    <div
-      v-if="total > pageSize"
-      class="mt-8 flex justify-center"
-    >
+    <div v-if="total > pageSize" class="mt-8 flex justify-center">
       <BasePagination
         :model-value="page"
         :total="total"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTranslation } from 'i18next-vue'
 
@@ -8,6 +8,10 @@ import RelatedArticleList from '@/components/blog/RelatedArticleList.vue'
 import MarkdownRenderer from '@/components/blog/MarkdownRenderer.vue'
 import CommentSection from '@/components/blog/CommentSection.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
+import BaseTooltip from '@/components/common/BaseTooltip.vue'
+import linkIcon from '@/assets/icons/link.svg'
+import linuxdoIcon from '@/assets/icons/linuxdo.svg'
+import redbookIcon from '@/assets/icons/redbook.svg'
 import type { BlogPost } from '@/types/blog'
 import type { Comment, CommentCreatePayload } from '@/types/comment'
 import { blogService } from '@/services/blog.service'
@@ -44,8 +48,73 @@ const error = ref<string | null>(null)
 const commentError = ref<string | null>(null)
 const commentSectionRef = ref<CommentSectionExpose | null>(null)
 const tocRef = ref<BlogTocExpose | null>(null)
+const copyToastVisible = ref(false)
+let copyToastTimer: number | undefined
 
 const postId = computed(() => String(route.params.id ?? ''))
+
+function getArticleUrl() {
+  if (typeof window === 'undefined') return ''
+  return `${window.location.origin}${route.fullPath}`
+}
+
+function showCopyToast() {
+  copyToastVisible.value = true
+  if (copyToastTimer != null) {
+    window.clearTimeout(copyToastTimer)
+  }
+  copyToastTimer = window.setTimeout(() => {
+    copyToastVisible.value = false
+    copyToastTimer = undefined
+  }, 1800)
+}
+
+async function copyArticleLink() {
+  const url = getArticleUrl()
+  if (!url) return
+
+  try {
+    if (navigator.clipboard?.writeText && window.isSecureContext) {
+      await navigator.clipboard.writeText(url)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = url
+      textarea.setAttribute('readonly', '')
+      textarea.style.position = 'fixed'
+      textarea.style.left = '-9999px'
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textarea)
+    }
+    showCopyToast()
+  } catch {
+    showCopyToast()
+  }
+}
+
+function getShareUrl(platform: 'linuxdo' | 'x' | 'xiaohongshu') {
+  const url = getArticleUrl()
+  const title = post.value?.title ?? app.siteConfig.siteName
+  const encodedUrl = encodeURIComponent(url)
+  const encodedTitle = encodeURIComponent(title)
+
+  if (platform === 'linuxdo') {
+    const body = encodeURIComponent(`${title}\n\n${url}`)
+    return `https://linux.do/new-topic?title=${encodedTitle}&body=${body}`
+  }
+
+  if (platform === 'x') {
+    return `https://x.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`
+  }
+
+  return 'https://www.xiaohongshu.com'
+}
+
+function onSharePlatform(platform: 'linuxdo' | 'x' | 'xiaohongshu') {
+  void copyArticleLink()
+  window.open(getShareUrl(platform), '_blank', 'noopener,noreferrer')
+}
 
 async function loadComments(page = commentPage.value) {
   if (!postId.value) return
@@ -135,10 +204,27 @@ onMounted(() => {
   document.title = `${app.siteConfig.siteName} - ${t('nav.blog')}`
   void loadDetail()
 })
+
+onUnmounted(() => {
+  if (copyToastTimer != null) {
+    window.clearTimeout(copyToastTimer)
+  }
+})
 </script>
 
 <template>
   <section class="mx-auto w-full max-w-7xl px-6 py-10 md:py-12">
+    <Transition name="copy-toast">
+      <div
+        v-if="copyToastVisible"
+        class="fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-full bg-fg px-4 py-2 text-sm font-medium text-bg shadow-soft ring-1 ring-border"
+        role="status"
+        aria-live="polite"
+      >
+        复制链接成功
+      </div>
+    </Transition>
+
     <!-- Back to list -->
     <div>
       <RouterLink
@@ -162,21 +248,14 @@ onMounted(() => {
       </RouterLink>
     </div>
 
-    <LoadingState
-      v-if="loading && !post"
-      :text="t('common.loading')"
-    />
+    <LoadingState v-if="loading && !post" :text="t('common.loading')" />
 
     <div
       v-else-if="error"
       class="mt-10 rounded-lg border border-red-500/25 bg-red-500/5 px-4 py-3 text-sm text-red-600"
     >
       {{ error }}
-      <button
-        type="button"
-        class="ml-3 underline underline-offset-4"
-        @click="router.push('/blog')"
-      >
+      <button type="button" class="ml-3 underline underline-offset-4" @click="router.push('/blog')">
         {{ t('blog.backToList') }}
       </button>
     </div>
@@ -189,10 +268,7 @@ onMounted(() => {
       <!-- Left: related articles -->
       <aside class="hidden md:block">
         <div class="sticky top-24">
-          <RelatedArticleList
-            :list="relatedPosts"
-            :title="t('blog.relatedTitle')"
-          />
+          <RelatedArticleList :list="relatedPosts" :title="t('blog.relatedTitle')" />
         </div>
       </aside>
 
@@ -202,21 +278,13 @@ onMounted(() => {
           <h1 class="text-2xl font-bold leading-tight tracking-tight text-fg md:text-3xl">
             {{ post.title }}
           </h1>
-          <p
-            v-if="post.excerpt"
-            class="mt-4 text-sm leading-relaxed text-fg-muted md:text-base"
-          >
+          <p v-if="post.excerpt" class="mt-4 text-sm leading-relaxed text-fg-muted md:text-base">
             {{ post.excerpt }}
           </p>
 
           <!-- Meta row -->
-          <div
-            class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-fg-subtle"
-          >
-            <span
-              v-if="post.publishedAt"
-              class="inline-flex items-center gap-1.5"
-            >
+          <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-fg-subtle">
+            <span v-if="post.publishedAt" class="inline-flex items-center gap-1.5">
               <svg
                 width="13"
                 height="13"
@@ -234,10 +302,7 @@ onMounted(() => {
               {{ formatDate(post.publishedAt) }}
             </span>
 
-            <ul
-              v-if="post.tags && post.tags.length"
-              class="flex flex-wrap items-center gap-2"
-            >
+            <ul v-if="post.tags && post.tags.length" class="flex flex-wrap items-center gap-2">
               <li
                 v-for="tag in post.tags"
                 :key="tag.id"
@@ -247,10 +312,7 @@ onMounted(() => {
               </li>
             </ul>
 
-            <span
-              v-if="post.readingMinutes"
-              class="inline-flex items-center gap-1.5"
-            >
+            <span v-if="post.readingMinutes" class="inline-flex items-center gap-1.5">
               <svg
                 width="13"
                 height="13"
@@ -299,77 +361,56 @@ onMounted(() => {
 
           <div class="flex items-center gap-3 text-fg-muted">
             <span class="text-sm">{{ t('blog.share') }}:</span>
-            <a
-              href="#"
-              aria-label="Copy link"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
+            <BaseTooltip text="复制链接">
+              <button
+                type="button"
+                aria-label="复制链接"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+                @click="copyArticleLink"
               >
-                <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5" />
-                <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5" />
-              </svg>
-            </a>
-            <a
-              href="#"
-              aria-label="Share on GitHub"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+                <img :src="linkIcon" alt="" class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </BaseTooltip>
+            <BaseTooltip text="分享到 linux.do">
+              <button
+                type="button"
+                aria-label="分享到 linux.do"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+                @click="onSharePlatform('linuxdo')"
               >
-                <path
-                  d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.8 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.7 2.7 1.2 3.4.9.1-.7.4-1.2.7-1.5-2.5-.3-5.2-1.3-5.2-5.6 0-1.2.4-2.2 1.2-3-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2 1-.3 2-.4 3-.4s2 .1 3 .4c2.3-1.5 3.3-1.2 3.3-1.2.7 1.6.2 2.8.1 3.1.7.8 1.2 1.8 1.2 3 0 4.3-2.7 5.3-5.2 5.6.4.3.8 1 .8 2v3c0 .3.2.7.8.6 4.5-1.5 7.8-5.8 7.8-10.9C23.5 5.7 18.3.5 12 .5z"
-                />
-              </svg>
-            </a>
-            <a
-              href="#"
-              aria-label="Share on X"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg"
-            >
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+                <img :src="linuxdoIcon" alt="" class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </BaseTooltip>
+            <BaseTooltip text="分享到 X">
+              <button
+                type="button"
+                aria-label="分享到 X"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+                @click="onSharePlatform('x')"
               >
-                <path
-                  d="M18.244 2H21.5l-7.5 8.57L22.5 22h-6.78l-5.31-6.94L4.32 22H1.06l8.02-9.16L1.5 2h6.94l4.8 6.34L18.244 2zm-1.18 18h1.86L7.04 4H5.06l11.99 16z"
-                />
-              </svg>
-            </a>
-            <a
-              href="#"
-              aria-label="Share on LinkedIn"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M18.244 2H21.5l-7.5 8.57L22.5 22h-6.78l-5.31-6.94L4.32 22H1.06l8.02-9.16L1.5 2h6.94l4.8 6.34L18.244 2zm-1.18 18h1.86L7.04 4H5.06l11.99 16z"
+                  />
+                </svg>
+              </button>
+            </BaseTooltip>
+            <BaseTooltip text="分享到小红书">
+              <button
+                type="button"
+                aria-label="分享到小红书"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+                @click="onSharePlatform('xiaohongshu')"
               >
-                <path
-                  d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.05-1.86-3.05-1.86 0-2.15 1.45-2.15 2.95v5.67h-3.55V9h3.41v1.56h.05c.48-.9 1.65-1.86 3.4-1.86 3.64 0 4.31 2.4 4.31 5.52v6.23zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.78C.8 0 0 .77 0 1.73v20.54C0 23.22.8 24 1.78 24h20.44c.98 0 1.78-.78 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"
-                />
-              </svg>
-            </a>
+                <img :src="redbookIcon" alt="" class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </BaseTooltip>
           </div>
         </footer>
 
@@ -392,12 +433,24 @@ onMounted(() => {
       <!-- Right: TOC -->
       <aside class="hidden lg:block">
         <div class="sticky top-24">
-          <BlogToc
-            ref="tocRef"
-            :title="t('blog.tocTitle')"
-          />
+          <BlogToc ref="tocRef" :title="t('blog.tocTitle')" />
         </div>
       </aside>
     </div>
   </section>
 </template>
+
+<style scoped>
+.copy-toast-enter-active,
+.copy-toast-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.copy-toast-enter-from,
+.copy-toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -8px);
+}
+</style>
