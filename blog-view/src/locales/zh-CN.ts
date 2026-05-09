@@ -77,6 +77,13 @@ export default {
     title: 'Photo Wall',
     subtitle: '记录生活，定格每一个值得回忆的瞬间。',
     all: '全部',
+    empty: '暂无照片',
+    emptyDescription: '当前分类还没有公开照片。',
+    loadMore: '加载更多',
+    loadingMore: '加载中...',
+    noMore: '已经到底了',
+    retry: '重试',
+    loadFailed: '照片加载失败',
     filters: {
       travel: '旅行',
       city: '城市',

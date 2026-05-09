@@ -1,12 +1,8 @@
 import { request } from './request'
-import type { BlogCategory } from '@/types/blog'
-
-export interface CategoryListQuery {
-  type?: 'blog' | 'photo' | string
-}
+import type { CategoryItem, CategoryListQuery } from '@/types/category'
 
 export const categoryService = {
   list(params: CategoryListQuery = {}) {
-    return request<BlogCategory[]>({ url: '/categories', method: 'GET', params })
+    return request<CategoryItem[]>({ url: '/categories', method: 'GET', params })
   },
 }

@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { useTranslation } from 'i18next-vue'
+import type { CategoryItem } from '@/types/category'
 
-interface PhotoCategory {
-  id: string
-  labelKey: string
-}
-
-defineProps<{ categories: PhotoCategory[]; modelValue: string | null }>()
-defineEmits<{ 'update:modelValue': [v: string | null] }>()
+defineProps<{ categories: CategoryItem[]; modelValue: string | number | null }>()
+defineEmits<{ 'update:modelValue': [v: string | number | null] }>()
 
 const { t } = useTranslation()
 </script>
@@ -38,7 +34,8 @@ const { t } = useTranslation()
       "
       @click="$emit('update:modelValue', c.id)"
     >
-      {{ t(c.labelKey) }}
+      <span>{{ c.name }}</span>
+      <span v-if="typeof c.count === 'number'" class="ml-1 opacity-60">{{ c.count }}</span>
     </button>
   </div>
 </template>

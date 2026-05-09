@@ -4,14 +4,14 @@ export interface BlogCategory {
   name: string
   slug?: string
   description?: string | null
-  count?: number
+  count?: number | null
 }
 
 export interface BlogTag {
   id: string | number
   name: string
   slug?: string
-  count?: number
+  count?: number | null
 }
 
 export interface BlogAuthor {

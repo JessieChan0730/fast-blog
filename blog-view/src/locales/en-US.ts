@@ -78,6 +78,13 @@ export default {
     title: 'Photo Wall',
     subtitle: 'Capturing moments worth remembering.',
     all: 'All',
+    empty: 'No photos yet',
+    emptyDescription: 'There are no public photos in this category yet.',
+    loadMore: 'Load more',
+    loadingMore: 'Loading...',
+    noMore: 'No more photos',
+    retry: 'Retry',
+    loadFailed: 'Failed to load photos',
     filters: {
       travel: 'Travel',
       city: 'City',

@@ -1,10 +1,9 @@
 import { request } from './request'
-import type { PaginatedData } from '@/types/api'
-import type { PhotoItem } from '@/types/photo'
+import type { PhotoListQuery, PhotoListResponse } from '@/types/photo'
 
 export const photoService = {
-  list(params: { page?: number; pageSize?: number } = {}) {
-    return request<PaginatedData<PhotoItem>>({
+  list(params: PhotoListQuery = {}) {
+    return request<PhotoListResponse>({
       url: '/photos',
       method: 'GET',
       params,

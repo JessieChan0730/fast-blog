@@ -18,3 +18,7 @@ export interface PaginatedData<T = unknown> {
   page: number
   pageSize: number
 }
+
+export interface LoadMorePaginatedData<T = unknown> extends PaginatedData<T> {
+  hasMore: boolean
+}
