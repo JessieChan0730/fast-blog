@@ -63,6 +63,20 @@ class Settings(BaseSettings):
     # --- Sensitive words ---------------------------------------------------
     SENSITIVE_WORDS_DIR: str = "resources/sensitive_words.local"
 
+    # --- Profile bootstrap (only read by scripts/init.py) ------------------
+    PROFILE_NICKNAME: str = ""
+    PROFILE_AVATAR: str = ""
+    PROFILE_SIGNATURE: str = ""
+    PROFILE_BIO: str = ""
+    PROFILE_LOCATION: str = ""
+    PROFILE_MBTI: str = ""
+    PROFILE_JOB: str = ""
+    PROFILE_TAGS: str = ""
+    CONTACT_X: str = ""
+    CONTACT_INS: str = ""
+    CONTACT_STEAM: str = ""
+    CONTACT_GITHUB: str = ""
+
     @property
     def database_url(self) -> str:
         return (
