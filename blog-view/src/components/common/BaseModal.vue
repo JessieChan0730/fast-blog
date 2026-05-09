@@ -6,6 +6,7 @@ interface Props {
   title?: string
   closeOnBackdrop?: boolean
   size?: 'sm' | 'md' | 'lg'
+  panelClass?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -46,11 +47,14 @@ watch(
         />
         <div
           class="relative w-full card-surface overflow-hidden"
-          :class="{
-            'max-w-md': size === 'sm',
-            'max-w-xl': size === 'md',
-            'max-w-3xl': size === 'lg',
-          }"
+          :class="[
+            {
+              'max-w-md': size === 'sm',
+              'max-w-xl': size === 'md',
+              'max-w-3xl': size === 'lg',
+            },
+            panelClass,
+          ]"
         >
           <div v-if="title || $slots.header" class="hairline-b flex items-center justify-between px-5 py-3">
             <slot name="header">

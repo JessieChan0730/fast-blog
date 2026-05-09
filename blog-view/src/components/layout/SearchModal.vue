@@ -33,7 +33,7 @@ onKeyStroke('k', (e) => {
 </script>
 
 <template>
-  <BaseDialog v-model="open" title="搜索博客" size="md">
+  <BaseDialog v-model="open" title="搜索博客" size="md" panel-class="!rounded-lg">
     <div
       class="flex items-center rounded-md bg-bg-subtle pl-3 focus-within:ring-2 focus-within:ring-fg/20"
     >

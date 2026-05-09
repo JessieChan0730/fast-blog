@@ -1,12 +1,16 @@
 import { request } from './request'
-import type { FriendLink, FriendLinkApplyForm } from '@/types/friendLink'
+import type {
+  FriendLinkApiItem,
+  FriendLinkApplyRequest,
+  FriendLinkApplyResponse,
+} from '@/types/friendLink'
 
 export const friendLinkService = {
   list() {
-    return request<FriendLink[]>({ url: '/friend-links', method: 'GET' })
+    return request<FriendLinkApiItem[]>({ url: '/friend-links', method: 'GET' })
   },
-  apply(form: FriendLinkApplyForm) {
-    return request<{ id: string | number }>({
+  apply(form: FriendLinkApplyRequest) {
+    return request<FriendLinkApplyResponse>({
       url: '/friend-links/apply',
       method: 'POST',
       data: form,

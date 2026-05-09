@@ -9,6 +9,7 @@ interface Props {
   description?: string
   size?: 'sm' | 'md' | 'lg'
   closeOnBackdrop?: boolean
+  panelClass?: string
 }
 
 withDefaults(defineProps<Props>(), {
@@ -26,6 +27,7 @@ const emit = defineEmits<{
     :model-value="modelValue"
     :size="size"
     :close-on-backdrop="closeOnBackdrop"
+    :panel-class="panelClass"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <template v-if="title || description || $slots.header" #header>

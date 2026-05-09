@@ -23,7 +23,7 @@ const initials = computed(() => {
     target="_blank"
     rel="noopener noreferrer"
     :aria-label="link.name"
-    class="group flex h-full flex-col rounded-xl bg-bg-elevated px-5 py-5 ring-1 ring-border/70 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:ring-fg/30"
+    class="group flex h-full min-h-36 flex-col rounded-xl bg-bg-elevated px-5 py-5 ring-1 ring-border/70 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:ring-fg/30"
   >
     <!-- Top: avatar + meta -->
     <div class="flex items-start gap-4">
@@ -58,7 +58,7 @@ const initials = computed(() => {
     </div>
 
     <!-- Bottom: link icon + URL -->
-    <div class="mt-6 flex items-center gap-2 text-xs text-fg-subtle">
+    <div class="mt-auto flex items-center gap-2 pt-4 text-xs text-fg-subtle">
       <svg
         width="14"
         height="14"
