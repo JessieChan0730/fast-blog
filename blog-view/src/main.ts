@@ -5,6 +5,7 @@ import piniaPersistedstate from 'pinia-plugin-persistedstate'
 import App from './App.vue'
 import router from './router'
 import { setupI18n } from './locales'
+import { useAppStore } from './stores/app.store'
 
 import './assets/styles/index.css'
 
@@ -14,6 +15,8 @@ async function bootstrap() {
   const pinia = createPinia()
   pinia.use(piniaPersistedstate)
   app.use(pinia)
+
+  void useAppStore().loadProfile()
 
   app.use(router)
   await setupI18n(app)

@@ -44,9 +44,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Static files; the dir is created at startup if missing so dev/test never
-# crash on a fresh checkout.
+# Static files; resolve relative paths from the backend project root so the
+# mounted directory does not depend on where uvicorn was launched from.
 _static_dir = Path(settings.STATIC_DIR)
+if not _static_dir.is_absolute():
+    _static_dir = Path(__file__).resolve().parents[1] / _static_dir
 _static_dir.mkdir(parents=True, exist_ok=True)
 app.mount(
     settings.STATIC_URL,

@@ -4,6 +4,7 @@ import { onClickOutside } from '@vueuse/core'
 import { useTranslation } from 'i18next-vue'
 
 import { useAppStore } from '@/stores/app.store'
+import type { SocialLink } from '@/stores/app.store'
 
 import githubIcon from '@/assets/icons/github.svg?raw'
 import twitterIcon from '@/assets/icons/twitter.svg?raw'
@@ -24,9 +25,22 @@ const iconMap: Record<string, string> = {
   steam: steamIcon,
 }
 
-const socials = computed(() =>
-  app.siteConfig.socials.filter((item) => iconMap[item.key]),
+interface RenderSocialLink extends SocialLink {
+  fallbackIcon?: string
+}
+
+const socials = computed<RenderSocialLink[]>(() =>
+  app.siteConfig.socials
+    .map((item) => ({ ...item, fallbackIcon: iconMap[item.key] }))
+    .filter((item) => item.icon || item.fallbackIcon),
 )
+
+function iconMaskStyle(icon: string) {
+  return {
+    mask: `url("${icon}") center / contain no-repeat`,
+    WebkitMask: `url("${icon}") center / contain no-repeat`,
+  }
+}
 </script>
 
 <template>
@@ -65,8 +79,15 @@ const socials = computed(() =>
             >
               <span
                 class="flex h-7 w-7 items-center justify-center rounded-full bg-bg-subtle text-fg [&_svg]:h-3.5 [&_svg]:w-3.5"
-                v-html="iconMap[item.key]"
-              />
+              >
+                <span
+                  v-if="item.icon"
+                  class="h-3.5 w-3.5 bg-current"
+                  :style="iconMaskStyle(item.icon)"
+                  aria-hidden="true"
+                />
+                <span v-else aria-hidden="true" v-html="item.fallbackIcon" />
+              </span>
               <span class="flex-1 capitalize">{{ item.key }}</span>
               <span class="text-xs text-fg-subtle">{{ item.account }}</span>
             </a>

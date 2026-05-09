@@ -1,43 +1,147 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
+import { profileService } from '@/services/profile.service'
+import type { ProfileRead } from '@/types/profile'
+
+export interface SocialLink {
+  key: string
+  url: string
+  account?: string | null
+  icon?: string | null
+}
+
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1'
+const assetBaseUrl =
+  import.meta.env.VITE_STATIC_BASE_URL ||
+  (apiBaseUrl.startsWith('http')
+    ? new URL(apiBaseUrl).origin
+    : import.meta.env.DEV
+      ? 'http://localhost:8000'
+      : '')
+
+function resolveAssetUrl(url?: string | null) {
+  if (!url) return url
+  if (/^(https?:)?\/\//.test(url) || url.startsWith('data:') || url.startsWith('blob:')) return url
+  if (!url.startsWith('/')) return url
+  return assetBaseUrl ? `${assetBaseUrl}${url}` : url
+}
+
+function resolveSocialIcons(socials: SocialLink[]) {
+  return socials.map((item) => ({
+    ...item,
+    icon: resolveAssetUrl(item.icon),
+  }))
+}
+
 interface SiteConfig {
   siteName: string
   authorName: string
   authorAvatar: string
   signature: string
   description: string
+  location?: string | null
+  mbti?: string | null
+  job?: string | null
   copyrightYear: number
   icpRecord?: string
-  socials: Array<{ key: string; url: string; account?: string }>
+  socials: SocialLink[]
   skills: string[]
 }
 
+const defaultSiteConfig: SiteConfig = {
+  siteName: 'Neuromancer',
+  authorName: 'Neuromancer',
+  authorAvatar:
+    'https://thf.bing.com/th/id/OIP.H1_jkHc2ysw1OG38suBcEgHaHa?w=189&h=189&c=7&r=0&o=7&cb=thfc1&dpr=1.5&pid=1.7&rm=3',
+  signature: '热爱技术，写作与创造的开发者',
+  description: '专注于后端开发、技术分享与开源探索。用代码解决实际问题，用文字记录成长。',
+  location: 'Earth · Somewhere on the Internet',
+  mbti: 'ESTJ',
+  job: 'Code Craftsman',
+  copyrightYear: 2026,
+  icpRecord: '赣ICP备2026000000号-1',
+  socials: [
+    {
+      key: 'github',
+      url: 'https://github.com/neuromancer',
+      account: 'github.com/neuromancer',
+      icon: '/static/icons/github.svg',
+    },
+    {
+      key: 'twitter',
+      url: 'https://twitter.com/neuromancer',
+      account: '@neuromancer',
+      icon: '/static/icons/twitter.svg',
+    },
+    {
+      key: 'instagram',
+      url: 'https://instagram.com/neuromancer',
+      account: '@neuromancer_ins',
+      icon: '/static/icons/ins.svg',
+    },
+    {
+      key: 'steam',
+      url: 'https://steamcommunity.com/id/neuromancer',
+      account: 'neuromancer',
+      icon: '/static/icons/steam.svg',
+    },
+  ],
+  skills: ['FastAPI', 'SpringBoot', 'LLM', 'Next.js', 'Linux', 'Docker'],
+}
+
 /**
- * App-wide UI flags + site-config (later fed from the backend / env-bootstrapped).
+ * App-wide UI flags + site-config hydrated from the public profile API.
  */
 export const useAppStore = defineStore('app', () => {
   const searchOpen = ref(false)
   const contactOpen = ref(false)
+  const profileLoaded = ref(false)
 
   const siteConfig = ref<SiteConfig>({
-    siteName: 'Neuromancer',
-    authorName: 'Neuromancer',
-    authorAvatar:
-      'https://api.dicebear.com/7.x/avataaars/svg?seed=Neuromancer&backgroundType=gradientLinear',
-    signature: '热爱技术，写作与创造的开发者',
-    description:
-      '这里是我的数字花园，记录我在编程、技术探索、项目开发与生活思考中的点点滴滴。',
-    copyrightYear: 2026,
-    icpRecord: '赣ICP备2026000000号-1',
-    socials: [
-      { key: 'github', url: 'https://github.com/neuromancer', account: 'github.com/neuromancer' },
-      { key: 'twitter', url: 'https://twitter.com/neuromancer', account: '@neuromancer' },
-      { key: 'instagram', url: 'https://instagram.com/neuromancer', account: '@neuromancer_ins' },
-      { key: 'steam', url: 'https://steamcommunity.com/id/neuromancer', account: 'neuromancer' },
-    ],
-    skills: ['FastAPI', 'SpringBoot', 'LLM', 'Next.js', 'Linux', 'Docker'],
+    ...defaultSiteConfig,
+    authorAvatar: resolveAssetUrl(defaultSiteConfig.authorAvatar) ?? defaultSiteConfig.authorAvatar,
+    socials: resolveSocialIcons(defaultSiteConfig.socials),
   })
+
+  function applyProfile(profile: ProfileRead) {
+    const contacts = [...profile.contacts]
+      .sort((a, b) => a.sort - b.sort)
+      .map<SocialLink>((contact) => ({
+        key: contact.platformKey,
+        url: contact.url,
+        account: contact.label,
+        icon: resolveAssetUrl(contact.icon),
+      }))
+
+    siteConfig.value = {
+      ...siteConfig.value,
+      siteName: profile.nickname,
+      authorName: profile.nickname,
+      authorAvatar: resolveAssetUrl(profile.avatar) ?? siteConfig.value.authorAvatar,
+      signature: profile.signature ?? siteConfig.value.signature,
+      description: profile.bio ?? siteConfig.value.description,
+      location: profile.location ?? siteConfig.value.location,
+      mbti: profile.mbti ?? siteConfig.value.mbti,
+      job: profile.job ?? siteConfig.value.job,
+      socials: contacts.length > 0 ? contacts : siteConfig.value.socials,
+      skills:
+        profile.tags.length > 0 ? profile.tags.map((tag) => tag.name) : siteConfig.value.skills,
+    }
+  }
+
+  async function loadProfile() {
+    try {
+      const profile = await profileService.get()
+      applyProfile(profile)
+      profileLoaded.value = true
+      return profile
+    } catch (error) {
+      console.error('[profile] failed to load public profile', error)
+      profileLoaded.value = false
+      return null
+    }
+  }
 
   function openSearch() {
     searchOpen.value = true
@@ -49,5 +153,14 @@ export const useAppStore = defineStore('app', () => {
     contactOpen.value = v ?? !contactOpen.value
   }
 
-  return { searchOpen, contactOpen, siteConfig, openSearch, closeSearch, toggleContact }
+  return {
+    searchOpen,
+    contactOpen,
+    profileLoaded,
+    siteConfig,
+    loadProfile,
+    openSearch,
+    closeSearch,
+    toggleContact,
+  }
 })

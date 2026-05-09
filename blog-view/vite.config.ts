@@ -7,6 +7,9 @@ import path from 'node:path'
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const backendOrigin = env.VITE_API_BASE_URL?.startsWith('http')
+    ? new URL(env.VITE_API_BASE_URL).origin
+    : 'http://localhost:8000'
 
   return {
     plugins: [
@@ -45,6 +48,10 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_API_BASE_URL || 'http://localhost:8000',
           changeOrigin: true,
           rewrite: (p) => p.replace(/^\/api/, '/api'),
+        },
+        '/static': {
+          target: env.VITE_STATIC_BASE_URL || backendOrigin,
+          changeOrigin: true,
         },
       },
     },

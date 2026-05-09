@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useTranslation } from 'i18next-vue'
 
 import BaseTag from '@/components/common/BaseTag.vue'
@@ -9,8 +9,15 @@ const { t } = useTranslation()
 const app = useAppStore()
 
 const skills = computed(() => app.siteConfig.skills)
+const profileMeta = computed(() =>
+  [
+    { key: 'location', value: app.siteConfig.location },
+    { key: 'mbti', value: app.siteConfig.mbti },
+    { key: 'job', value: app.siteConfig.job },
+  ].filter((item) => item.value),
+)
 
-onMounted(() => {
+watchEffect(() => {
   document.title = `${app.siteConfig.siteName} · ${t('nav.readme')}`
 })
 </script>
@@ -24,9 +31,7 @@ onMounted(() => {
     class="mx-auto flex min-h-[calc(100vh-4rem)] max-w-3xl flex-col items-center justify-center px-6 py-12"
   >
     <!-- Avatar -->
-    <div
-      class="relative h-28 w-28 overflow-hidden rounded-full ring-1 ring-border md:h-32 md:w-32"
-    >
+    <div class="relative h-28 w-28 overflow-hidden rounded-full ring-1 ring-border md:h-32 md:w-32">
       <img
         :src="app.siteConfig.authorAvatar"
         :alt="app.siteConfig.authorName"
@@ -35,9 +40,7 @@ onMounted(() => {
     </div>
 
     <!-- Name -->
-    <h1
-      class="mt-7 text-center text-3xl font-semibold tracking-tight text-fg md:text-4xl"
-    >
+    <h1 class="mt-7 text-center text-3xl font-semibold tracking-tight text-fg md:text-4xl">
       {{ app.siteConfig.authorName }}
     </h1>
 
@@ -50,19 +53,17 @@ onMounted(() => {
     <div
       class="mx-auto mt-9 max-w-2xl space-y-4 text-center text-[13px] leading-relaxed text-fg-muted md:text-sm"
     >
-      <p>{{ t('readme.description') }}</p>
-      <p>
-        {{ t('readme.belief1') }}<br />
-        {{ t('readme.belief2') }}
-      </p>
+      <p>{{ app.siteConfig.description }}</p>
     </div>
 
     <!-- Meta row -->
     <ul
+      v-if="profileMeta.length > 0"
       class="mt-9 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-fg-muted"
     >
-      <li class="inline-flex items-center gap-1.5">
+      <li v-for="item in profileMeta" :key="item.key" class="inline-flex items-center gap-1.5">
         <svg
+          v-if="item.key === 'location'"
           width="16"
           height="16"
           viewBox="0 0 24 24"
@@ -75,10 +76,8 @@ onMounted(() => {
           <path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z" />
           <circle cx="12" cy="10" r="2.5" />
         </svg>
-        {{ t('readme.location') }}
-      </li>
-      <li class="inline-flex items-center gap-1.5">
         <svg
+          v-else-if="item.key === 'mbti'"
           width="16"
           height="16"
           viewBox="0 0 24 24"
@@ -91,10 +90,8 @@ onMounted(() => {
           <circle cx="12" cy="12" r="9" />
           <path d="M12 7v5l3 2" />
         </svg>
-        {{ t('readme.mbti') }}
-      </li>
-      <li class="inline-flex items-center gap-1.5">
         <svg
+          v-else
           width="16"
           height="16"
           viewBox="0 0 24 24"
@@ -106,7 +103,7 @@ onMounted(() => {
         >
           <path d="M9 8l-4 4 4 4M15 8l4 4-4 4" />
         </svg>
-        {{ t('readme.role') }}
+        {{ item.value }}
       </li>
     </ul>
 

@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { useTranslation } from 'i18next-vue'
 
 import { useAppStore } from '@/stores/app.store'
+import type { SocialLink } from '@/stores/app.store'
 
 import githubIcon from '@/assets/icons/github.svg?raw'
 import twitterIcon from '@/assets/icons/twitter.svg?raw'
@@ -27,9 +28,22 @@ const iconMap: Record<string, string> = {
   steam: steamIcon,
 }
 
-const socialItems = computed(() =>
-  app.siteConfig.socials.filter((item) => iconMap[item.key]),
+interface RenderSocialLink extends SocialLink {
+  fallbackIcon?: string
+}
+
+const socialItems = computed<RenderSocialLink[]>(() =>
+  app.siteConfig.socials
+    .map((item) => ({ ...item, fallbackIcon: iconMap[item.key] }))
+    .filter((item) => item.icon || item.fallbackIcon),
 )
+
+function iconMaskStyle(icon: string) {
+  return {
+    mask: `url("${icon}") center / contain no-repeat`,
+    WebkitMask: `url("${icon}") center / contain no-repeat`,
+  }
+}
 
 const year = new Date().getFullYear()
 </script>
@@ -51,7 +65,7 @@ const year = new Date().getFullYear()
             </span>
           </div>
           <p class="mt-4 max-w-[15rem] text-xs leading-relaxed text-fg-muted">
-            {{ t('footer.bio') }}
+            {{ app.siteConfig.signature }}
           </p>
         </div>
 
@@ -60,10 +74,7 @@ const year = new Date().getFullYear()
           <h4 class="text-sm font-semibold text-fg">{{ t('footer.nav') }}</h4>
           <ul class="mt-4 space-y-2 text-sm">
             <li v-for="item in navItems" :key="item.to">
-              <RouterLink
-                :to="item.to"
-                class="text-fg-muted transition-colors hover:text-fg"
-              >
+              <RouterLink :to="item.to" class="text-fg-muted transition-colors hover:text-fg">
                 {{ item.label }}
               </RouterLink>
             </li>
@@ -81,8 +92,15 @@ const year = new Date().getFullYear()
                 rel="noopener noreferrer"
                 class="inline-flex h-6 w-6 items-center justify-center text-fg-muted transition-colors hover:text-fg [&_svg]:h-full [&_svg]:w-full"
                 :aria-label="item.key"
-                v-html="iconMap[item.key]"
-              />
+              >
+                <span
+                  v-if="item.icon"
+                  class="h-full w-full bg-current"
+                  :style="iconMaskStyle(item.icon)"
+                  aria-hidden="true"
+                />
+                <span v-else class="h-full w-full" aria-hidden="true" v-html="item.fallbackIcon" />
+              </a>
             </li>
           </ul>
         </div>
