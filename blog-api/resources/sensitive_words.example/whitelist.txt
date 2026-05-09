@@ -1,0 +1,3 @@
+# Whitelist template for false positives.
+# Words listed here are removed from the loaded sensitive-word set.
+# 白名单

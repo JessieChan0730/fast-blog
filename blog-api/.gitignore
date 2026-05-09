@@ -54,3 +54,7 @@ static/uploads/
 # Alembic versions are committed; ignore stray pyc only
 prompt/*
 .env.dev
+
+# Sensitive-word lists are deployment-local.
+resources/sensitive_words.local/
+resources/sensitive_words/*.txt

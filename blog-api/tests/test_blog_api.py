@@ -111,7 +111,21 @@ async def seed_blog_data(db_session: AsyncSession) -> dict[str, int]:
         content="Pending",
         status=CommentStatus.PENDING,
     )
-    db_session.add_all([approved, pending])
+    rejected = Comment(
+        blog_id=published_primary.id,
+        nickname="Mallory",
+        email="mallory@example.com",
+        content="Rejected",
+        status=CommentStatus.REJECTED,
+    )
+    spam = Comment(
+        blog_id=published_primary.id,
+        nickname="Spambot",
+        email="spam@example.com",
+        content="Spam",
+        status=CommentStatus.SPAM,
+    )
+    db_session.add_all([approved, pending, rejected, spam])
     await db_session.commit()
 
     return {
@@ -149,7 +163,7 @@ async def test_list_blogs_paginates_and_filters(
     ]
     assert body["data"]["list"][0]["views"] == 123
     assert body["data"]["list"][0]["likes"] == 7
-    assert body["data"]["list"][0]["comments"] == 1
+    assert body["data"]["list"][0]["comments"] == 2
 
 
 async def test_list_blogs_filters_by_tag(
@@ -221,7 +235,7 @@ async def test_blog_detail_returns_mapped_fields(
     assert data["category"]["slug"] == "tech"
     assert sorted(tag["slug"] for tag in data["tags"]) == ["fastapi", "python"]
     assert data["readingMinutes"] == 12
-    assert data["comments"] == 1
+    assert data["comments"] == 2
 
 # 测试异常结构是否正常
 async def test_blog_detail_hides_draft_and_deleted_posts(

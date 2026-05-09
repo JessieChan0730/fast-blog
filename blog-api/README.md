@@ -58,6 +58,19 @@ DB_PASSWORD=blogpass
 DB_NAME=blog_dev
 ```
 
+敏感词词库不随仓库提交。需要启用评论内容过滤时，在本地准备词库目录，并在 `.env.dev` 里配置路径：
+
+```bash
+cp -r resources/sensitive_words.example resources/sensitive_words.local
+```
+
+```bash
+# blog-api/.env.dev
+SENSITIVE_WORDS_DIR=resources/sensitive_words.local
+```
+
+词库目录下支持三个文件：`base.txt`、`custom.txt`、`whitelist.txt`。每行一个词，空行和 `#` 开头的注释会被忽略；`whitelist.txt` 用来移除误伤词。
+
 > 想完全用 Docker 跑 MySQL，跳到下面「Docker 一键起开发库」一节。
 
 ### 3. 建库 + 跑迁移

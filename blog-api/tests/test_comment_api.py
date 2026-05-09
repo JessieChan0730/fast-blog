@@ -66,6 +66,7 @@ async def seed_comment_data(
     #   c_top2 (approved)
     #   c_top_pending (pending)
     #   c_top_rejected (rejected)
+    #   c_top_spam (spam)
     c_top1 = Comment(
         blog_id=primary.id,
         nickname="Alice",
@@ -94,6 +95,13 @@ async def seed_comment_data(
         content="Rejected top-level",
         status=CommentStatus.REJECTED,
     )
+    c_top_spam = Comment(
+        blog_id=primary.id,
+        nickname="Spambot",
+        email="spam@example.com",
+        content="Spam top-level",
+        status=CommentStatus.SPAM,
+    )
     c_other = Comment(
         blog_id=other.id,
         nickname="Eve",
@@ -101,11 +109,13 @@ async def seed_comment_data(
         content="Other blog top-level",
         status=CommentStatus.APPROVED,
     )
-    db_session.add_all([c_top1, c_top2, c_top_pending, c_top_rejected, c_other])
+    db_session.add_all(
+        [c_top1, c_top2, c_top_pending, c_top_rejected, c_top_spam, c_other]
+    )
     await db_session.flush()
 
     # Set root_id for top-level rows (per the model's docstring).
-    for top in (c_top1, c_top2, c_top_pending, c_top_rejected, c_other):
+    for top in (c_top1, c_top2, c_top_pending, c_top_rejected, c_top_spam, c_other):
         top.root_id = top.id
 
     c_reply1 = Comment(
@@ -137,13 +147,14 @@ async def seed_comment_data(
         "top2": c_top2.id,
         "top_pending": c_top_pending.id,
         "top_rejected": c_top_rejected.id,
+        "top_spam": c_top_spam.id,
         "other_top": c_other.id,
         "reply1": c_reply1.id,
         "reply_pending": c_reply_pending.id,
     }
 
 
-async def test_list_comments_returns_only_approved_threaded(
+async def test_list_comments_returns_publicly_visible_threaded(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     ids = await seed_comment_data(db_session)
@@ -154,14 +165,15 @@ async def test_list_comments_returns_only_approved_threaded(
     body = response.json()
     assert body["code"] == 0
     data = body["data"]
-    # Only approved top-level comments count toward total.
-    assert data["total"] == 2
+    # Approved and pending top-level comments count toward total.
+    assert data["total"] == 3
     assert data["page"] == 1
     assert data["pageSize"] == 10
 
     returned_ids = [item["id"] for item in data["list"]]
-    assert ids["top_pending"] not in returned_ids
+    assert ids["top_pending"] in returned_ids
     assert ids["top_rejected"] not in returned_ids
+    assert ids["top_spam"] not in returned_ids
     assert ids["other_top"] not in returned_ids
 
     top1 = next(item for item in data["list"] if item["id"] == ids["top1"])
@@ -169,7 +181,7 @@ async def test_list_comments_returns_only_approved_threaded(
     assert top1["postId"] == ids["primary"]
     assert top1["parentId"] is None
     child_ids = [child["id"] for child in top1["children"]]
-    assert child_ids == [ids["reply1"]]
+    assert child_ids == [ids["reply1"], ids["reply_pending"]]
     assert "email" not in top1["author"]
 
 
@@ -184,7 +196,7 @@ async def test_list_comments_paginates_top_level(
     )
     assert response.status_code == 200
     body = response.json()
-    assert body["data"]["total"] == 2
+    assert body["data"]["total"] == 3
     assert body["data"]["page"] == 1
     assert body["data"]["pageSize"] == 1
     assert len(body["data"]["list"]) == 1
@@ -243,6 +255,34 @@ async def test_create_top_level_comment_persists_pending_with_self_root(
     assert db_row.subscribe_reply is True
     assert db_row.root_id == db_row.id
 
+    list_response = await client.get(f"/api/v1/blogs/{ids['primary']}/comments")
+    assert list_response.status_code == 200
+    returned_ids = [item["id"] for item in list_response.json()["data"]["list"]]
+    assert payload["id"] in returned_ids
+
+
+async def test_create_comment_filters_sensitive_words(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "authorName": "Filtered",
+            "authorEmail": "filtered@example.com",
+            "content": "This BadWord and 敏感词 should be hidden",
+        },
+    )
+
+    assert response.status_code == 201
+    payload = response.json()["data"]
+    assert payload["content"] == "This ******* and *** should be hidden"
+
+    db_row = await db_session.get(Comment, payload["id"])
+    assert db_row is not None
+    assert db_row.content == payload["content"]
+
 
 async def test_create_reply_inherits_parent_root_id(
     client: AsyncClient, db_session: AsyncSession
@@ -269,6 +309,26 @@ async def test_create_reply_inherits_parent_root_id(
     assert db_row.status == CommentStatus.PENDING
 
 
+async def test_create_reply_allows_pending_parent(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+
+    response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "parentId": ids["top_pending"],
+            "authorName": "Replier",
+            "authorEmail": "replier@example.com",
+            "content": "Replying to visible pending comment",
+        },
+    )
+
+    assert response.status_code == 201
+    payload = response.json()["data"]
+    assert payload["parentId"] == ids["top_pending"]
+
+
 async def test_create_reply_rejects_parent_from_other_blog(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
@@ -286,7 +346,7 @@ async def test_create_reply_rejects_parent_from_other_blog(
     assert response.status_code == 400
 
 
-async def test_create_reply_rejects_unapproved_parent(
+async def test_create_reply_rejects_hidden_parent(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     ids = await seed_comment_data(db_session)
@@ -294,13 +354,24 @@ async def test_create_reply_rejects_unapproved_parent(
     response = await client.post(
         f"/api/v1/blogs/{ids['primary']}/comments",
         json={
-            "parentId": ids["top_pending"],
+            "parentId": ids["top_rejected"],
             "authorName": "X",
             "authorEmail": "x@example.com",
-            "content": "Replying to a pending comment",
+            "content": "Replying to a rejected comment",
         },
     )
     assert response.status_code == 400
+
+    spam_response = await client.post(
+        f"/api/v1/blogs/{ids['primary']}/comments",
+        json={
+            "parentId": ids["top_spam"],
+            "authorName": "X",
+            "authorEmail": "x@example.com",
+            "content": "Replying to a spam comment",
+        },
+    )
+    assert spam_response.status_code == 400
 
 
 async def test_create_reply_rejects_missing_parent(

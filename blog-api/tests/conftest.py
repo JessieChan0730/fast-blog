@@ -9,6 +9,7 @@ SQLite without changes to the model code.
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 # IMPORTANT: must run BEFORE any `from src.*` import — pydantic-settings
 # captures the env file at module load time.
@@ -16,6 +17,7 @@ os.environ.setdefault("APP_ENV", "test")
 
 from collections.abc import AsyncGenerator  # noqa: E402
 
+import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy.ext.asyncio import (  # noqa: E402
@@ -25,10 +27,30 @@ from sqlalchemy.ext.asyncio import (  # noqa: E402
 )
 
 import src.registry  # noqa: F401, E402
+from src.core.config import settings  # noqa: E402
 from src.core.database import Base, get_db  # noqa: E402
+from src.core.sensitive_words import get_sensitive_word_filter  # noqa: E402
 from src.main import app  # noqa: E402
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+
+
+@pytest.fixture(autouse=True)
+def sensitive_words_dir(tmp_path: Path):
+    words_dir = tmp_path / "sensitive_words"
+    words_dir.mkdir()
+    (words_dir / "base.txt").write_text("BadWord\n", encoding="utf-8")
+    (words_dir / "custom.txt").write_text("敏感词\n", encoding="utf-8")
+    (words_dir / "whitelist.txt").write_text("", encoding="utf-8")
+
+    original_dir = settings.SENSITIVE_WORDS_DIR
+    settings.SENSITIVE_WORDS_DIR = str(words_dir)
+    get_sensitive_word_filter.cache_clear()
+    try:
+        yield words_dir
+    finally:
+        settings.SENSITIVE_WORDS_DIR = original_dir
+        get_sensitive_word_filter.cache_clear()
 
 
 @pytest_asyncio.fixture

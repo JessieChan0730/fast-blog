@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     STATIC_DIR: str = "static"
     STATIC_URL: str = "/static"
 
+    # --- Sensitive words ---------------------------------------------------
+    SENSITIVE_WORDS_DIR: str = "resources/sensitive_words.local"
+
     @property
     def database_url(self) -> str:
         return (

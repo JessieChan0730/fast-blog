@@ -11,8 +11,8 @@ from src.apps.blog.schemas import (
     RelatedBlogRead,
 )
 from src.apps.blog.services import (
-    get_approved_comment_counts,
     get_public_blog_by_id,
+    get_visible_comment_counts,
     list_blogs,
     list_related_blogs,
     search_blogs,
@@ -41,7 +41,7 @@ async def list_blogs_endpoint(
         category_id=category_id,
         tag=tag,
     )
-    comment_counts = await get_approved_comment_counts(
+    comment_counts = await get_visible_comment_counts(
         db, (blog.id for blog in items)
     )
     return success(
@@ -78,7 +78,7 @@ async def get_blog_detail_endpoint(
     if blog is None:
         raise HTTPException(status_code=404, detail="Blog not found")
 
-    comment_counts = await get_approved_comment_counts(db, [blog.id])
+    comment_counts = await get_visible_comment_counts(db, [blog.id])
     return success(
         to_blog_post_read(blog, comment_count=comment_counts.get(blog.id, 0))
     )

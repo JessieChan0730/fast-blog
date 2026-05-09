@@ -18,6 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.apps.comment.models import Comment
 from src.apps.comment.schemas import CommentAuthorRead, CommentCreate, CommentRead
 from src.core.constants import CommentStatus
+from src.core.sensitive_words import get_sensitive_word_filter
+
+PUBLIC_COMMENT_STATUSES = (CommentStatus.APPROVED, CommentStatus.PENDING)
 
 
 async def list_blog_comments(
@@ -27,7 +30,7 @@ async def list_blog_comments(
     page: int = 1,
     page_size: int = 10,
 ) -> tuple[list[CommentRead], int]:
-    """Return a paginated thread of approved comments for a blog.
+    """Return a paginated thread of publicly visible comments for a blog.
 
     `total` is the count of top-level comments only — replies expand
     inline under their root and shouldn't inflate the page count.
@@ -37,7 +40,7 @@ async def list_blog_comments(
 
     top_filters = (
         Comment.blog_id == blog_id,
-        Comment.status == CommentStatus.APPROVED,
+        Comment.status.in_(PUBLIC_COMMENT_STATUSES),
         Comment.parent_id.is_(None),
     )
 
@@ -62,7 +65,7 @@ async def list_blog_comments(
         select(Comment)
         .where(
             Comment.blog_id == blog_id,
-            Comment.status == CommentStatus.APPROVED,
+            Comment.status.in_(PUBLIC_COMMENT_STATUSES),
             Comment.parent_id.is_not(None),
             Comment.root_id.in_(top_ids),
         )
@@ -93,8 +96,7 @@ async def create_comment(
     """Insert a comment for `blog_id`. Resolves `root_id` correctly.
 
     For replies, the parent must (a) exist, (b) belong to the same blog,
-    and (c) be currently approved — pending/rejected parents aren't
-    publicly visible, so replying to one would leak moderation state.
+    and (c) be publicly visible. Rejected/spam parents stay hidden.
     """
     parent: Comment | None = None
     if payload.parent_id is not None:
@@ -108,7 +110,7 @@ async def create_comment(
                 status_code=400,
                 detail="Parent comment does not belong to this post",
             )
-        if parent.status != CommentStatus.APPROVED:
+        if parent.status not in PUBLIC_COMMENT_STATUSES:
             raise HTTPException(
                 status_code=400, detail="Parent comment is not available"
             )
@@ -119,7 +121,7 @@ async def create_comment(
         nickname=payload.author_name,
         email=payload.author_email,
         avatar=payload.avatar,
-        content=payload.content,
+        content=get_sensitive_word_filter().filter(payload.content)["filtered_content"],
         subscribe_reply=payload.subscribe_reply,
         is_admin=False,
         status=CommentStatus.PENDING,

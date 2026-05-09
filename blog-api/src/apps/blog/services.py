@@ -21,6 +21,8 @@ from src.apps.comment.models import Comment
 from src.apps.tag.models import Tag
 from src.core.constants import BlogStatus, CommentStatus
 
+PUBLIC_COMMENT_STATUSES = (CommentStatus.APPROVED, CommentStatus.PENDING)
+
 
 def _public_blog_base_query() -> Select[tuple[Blog]]:
     return (
@@ -120,7 +122,7 @@ async def list_related_blogs(
     return list((await db.execute(stmt)).scalars().all())
 
 
-async def get_approved_comment_counts(
+async def get_visible_comment_counts(
     db: AsyncSession, blog_ids: Iterable[int]
 ) -> dict[int, int]:
     ids = list(dict.fromkeys(blog_ids))
@@ -131,7 +133,7 @@ async def get_approved_comment_counts(
         select(Comment.blog_id, func.count(Comment.id))
         .where(
             Comment.blog_id.in_(ids),
-            Comment.status == CommentStatus.APPROVED,
+            Comment.status.in_(PUBLIC_COMMENT_STATUSES),
         )
         .group_by(Comment.blog_id)
     )
