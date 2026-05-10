@@ -266,7 +266,7 @@ onUnmounted(() => {
       <button
         v-if="tocItems.length"
         type="button"
-        class="inline-flex h-8 w-8 items-center justify-center rounded-full text-fg-muted ring-1 ring-border/60 transition-colors hover:bg-bg-subtle hover:text-fg hover:ring-border lg:hidden"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-full text-fg-muted ring-1 ring-border/60 transition-colors hover:bg-bg-subtle hover:text-fg hover:ring-border md:hidden"
         :aria-label="t('blog.tocTitle')"
         @click="tocDrawerOpen = true"
       >
@@ -297,7 +297,15 @@ onUnmounted(() => {
     >
       <!-- Left: related articles -->
       <aside class="hidden md:block">
-        <div class="sticky top-24">
+        <div
+          class="sticky top-24 max-h-[calc(100vh-7rem)] space-y-8 overflow-y-auto pr-2 lg:max-h-none lg:overflow-visible lg:pr-0"
+        >
+          <BlogToc
+            class="lg:hidden [&_h3]:text-sm"
+            :items="tocItems"
+            :active-id="tocActiveId"
+            :title="t('blog.tocTitle')"
+          />
           <RelatedArticleList :list="relatedPosts" :title="t('blog.relatedTitle')" />
         </div>
       </aside>
