@@ -95,8 +95,8 @@ onMounted(() => {
 
 <template>
   <section class="mx-auto w-full max-w-7xl px-6 py-12 md:py-14">
-    <header class="flex items-start justify-between gap-4">
-      <div class="min-w-0">
+    <header class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
+      <div class="min-w-0 w-full lg:w-auto">
         <h1 class="text-3xl font-bold tracking-tight text-fg md:text-4xl">
           {{ t('friends.title') }}
         </h1>
@@ -108,7 +108,7 @@ onMounted(() => {
       <BaseButton
         variant="primary"
         size="md"
-        class="shrink-0 !rounded"
+        class="w-full shrink-0 self-stretch !rounded sm:w-auto sm:self-start"
         :aria-label="t('friends.apply')"
         @click="onApplyOpen"
       >
