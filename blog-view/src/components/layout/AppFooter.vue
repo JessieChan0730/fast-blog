@@ -55,7 +55,7 @@ const copyrightText = computed(
     <div class="mx-auto max-w-7xl px-4 pb-5 pt-10 sm:px-6 sm:pt-12 lg:pt-14">
       <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-10">
         <!-- About -->
-        <div class="sm:col-span-2 lg:col-span-1">
+        <div>
           <div class="flex items-center gap-2">
             <img
               :src="app.siteConfig.authorAvatar"
@@ -72,7 +72,7 @@ const copyrightText = computed(
         </div>
 
         <!-- Nav -->
-        <div class="hidden sm:block">
+        <div class="hidden lg:block">
           <h4 class="text-sm font-semibold text-fg">{{ t('footer.nav') }}</h4>
           <ul class="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:block sm:space-y-2 lg:mt-4">
             <li v-for="item in navItems" :key="item.to">
