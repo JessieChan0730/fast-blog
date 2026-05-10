@@ -9,13 +9,53 @@ const { t } = useTranslation()
 const app = useAppStore()
 
 const skills = computed(() => app.siteConfig.skills)
-const profileMeta = computed(() =>
-  [
+const fullRowMetaTextLimit = 16
+
+function getMetaTextLength(value: string) {
+  return Array.from(value).reduce((total, char) => {
+    return total + (/[^\x00-\xff]/.test(char) ? 2 : 1)
+  }, 0)
+}
+
+function usesFullMobileRow(value: string) {
+  return getMetaTextLength(value) >= fullRowMetaTextLimit
+}
+
+const profileMeta = computed(() => {
+  const visibleMeta = [
     { key: 'location', value: app.siteConfig.location },
     { key: 'mbti', value: app.siteConfig.mbti },
     { key: 'job', value: app.siteConfig.job },
-  ].filter((item) => item.value),
-)
+  ]
+    .map((item) => ({ ...item, value: item.value?.trim() }))
+    .filter((item): item is { key: string; value: string } => Boolean(item.value))
+    .map((item) => ({
+      ...item,
+      fullMobileRow: usesFullMobileRow(item.value),
+    }))
+
+  const compactCount = visibleMeta.filter((item) => !item.fullMobileRow).length
+  let compactIndex = 0
+
+  return visibleMeta.map((item) => {
+    if (item.fullMobileRow) {
+      return {
+        ...item,
+        compactIndex: -1,
+        compactTail: false,
+      }
+    }
+
+    const currentCompactIndex = compactIndex
+    compactIndex += 1
+
+    return {
+      ...item,
+      compactIndex: currentCompactIndex,
+      compactTail: compactCount % 2 === 1 && currentCompactIndex === compactCount - 1,
+    }
+  })
+})
 
 watchEffect(() => {
   document.title = `${app.siteConfig.siteName} · ${t('nav.readme')}`
@@ -59,11 +99,23 @@ watchEffect(() => {
     <!-- Meta row -->
     <ul
       v-if="profileMeta.length > 0"
-      class="mt-9 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-fg-muted"
+      class="mt-9 grid w-full max-w-sm grid-cols-[minmax(0,auto)_minmax(0,auto)] items-center justify-center gap-x-6 gap-y-3 text-sm text-fg-muted sm:flex sm:w-auto sm:max-w-none sm:flex-wrap sm:justify-center sm:gap-x-8"
     >
-      <li v-for="item in profileMeta" :key="item.key" class="inline-flex items-center gap-1.5">
+      <li
+        v-for="item in profileMeta"
+        :key="item.key"
+        class="inline-flex min-w-0 items-center gap-1.5 sm:col-auto sm:max-w-none sm:justify-center sm:justify-self-auto sm:text-left"
+        :class="
+          item.fullMobileRow || item.compactTail
+            ? 'col-span-2 max-w-full justify-center justify-self-center text-center'
+            : item.compactIndex % 2 === 0
+              ? 'max-w-[42vw] justify-start justify-self-start text-left'
+              : 'max-w-[42vw] justify-end justify-self-end text-right'
+        "
+      >
         <svg
           v-if="item.key === 'location'"
+          class="shrink-0"
           width="16"
           height="16"
           viewBox="0 0 24 24"
@@ -78,6 +130,7 @@ watchEffect(() => {
         </svg>
         <svg
           v-else-if="item.key === 'mbti'"
+          class="shrink-0"
           width="16"
           height="16"
           viewBox="0 0 24 24"
@@ -92,6 +145,7 @@ watchEffect(() => {
         </svg>
         <svg
           v-else
+          class="shrink-0"
           width="16"
           height="16"
           viewBox="0 0 24 24"
@@ -103,7 +157,9 @@ watchEffect(() => {
         >
           <path d="M9 8l-4 4 4 4M15 8l4 4-4 4" />
         </svg>
-        {{ item.value }}
+        <span class="min-w-0 max-w-full break-words leading-relaxed">
+          {{ item.value }}
+        </span>
       </li>
     </ul>
 

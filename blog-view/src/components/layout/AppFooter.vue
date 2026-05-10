@@ -52,10 +52,10 @@ const copyrightText = computed(
 
 <template>
   <footer class="bg-bg-subtle hairline-b border-b-0 border-t border-border-subtle">
-    <div class="mx-auto max-w-7xl px-6 pt-14 pb-6">
-      <div class="grid gap-10 md:grid-cols-3">
+    <div class="mx-auto max-w-7xl px-4 pb-5 pt-10 sm:px-6 sm:pt-12 lg:pt-14">
+      <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-10">
         <!-- About -->
-        <div>
+        <div class="sm:col-span-2 lg:col-span-1">
           <div class="flex items-center gap-2">
             <img
               :src="app.siteConfig.authorAvatar"
@@ -66,15 +66,15 @@ const copyrightText = computed(
               {{ app.siteConfig.siteName }}
             </span>
           </div>
-          <p class="mt-4 max-w-[15rem] text-xs leading-relaxed text-fg-muted">
+          <p class="mt-3 max-w-xl text-xs leading-relaxed text-fg-muted lg:mt-4 lg:max-w-[15rem]">
             {{ app.siteConfig.signature }}
           </p>
         </div>
 
         <!-- Nav -->
-        <div>
+        <div class="hidden sm:block">
           <h4 class="text-sm font-semibold text-fg">{{ t('footer.nav') }}</h4>
-          <ul class="mt-4 space-y-2 text-sm">
+          <ul class="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:block sm:space-y-2 lg:mt-4">
             <li v-for="item in navItems" :key="item.to">
               <RouterLink :to="item.to" class="text-fg-muted transition-colors hover:text-fg">
                 {{ item.label }}
@@ -84,9 +84,9 @@ const copyrightText = computed(
         </div>
 
         <!-- Contacts -->
-        <div>
+        <div class="hidden sm:block">
           <h4 class="text-sm font-semibold text-fg">{{ t('footer.contact') }}</h4>
-          <ul class="mt-4 flex flex-wrap items-center gap-8">
+          <ul class="mt-3 flex flex-wrap items-center gap-5 sm:gap-6 lg:mt-4 lg:gap-8">
             <li v-for="item in socialItems" :key="item.key">
               <a
                 :href="item.url"
@@ -110,7 +110,7 @@ const copyrightText = computed(
 
       <!-- Copyright -->
       <div
-        class="mt-12 flex flex-col items-center justify-between gap-2 border-t border-border-subtle pt-6 text-xs text-fg-subtle md:flex-row"
+        class="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-border-subtle pt-5 text-center text-xs text-fg-subtle sm:mt-10 lg:mt-12 lg:justify-between lg:pt-6"
       >
         <span>{{ copyrightText }}</span>
         <span v-if="app.siteConfig.icpRecord">{{ app.siteConfig.icpRecord }}</span>
