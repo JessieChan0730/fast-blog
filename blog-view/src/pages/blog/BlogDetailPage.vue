@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, type CSSProperties } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTranslation } from 'i18next-vue'
 
@@ -10,10 +10,11 @@ import CommentSection from '@/components/blog/CommentSection.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import BaseTooltip from '@/components/common/BaseTooltip.vue'
 import BaseDrawer from '@/components/common/BaseDrawer.vue'
-import FloatButton from '@/components/common/FloatButton.vue'
-import arrowUpIcon from '@/assets/icons/arrow-up.svg?raw'
+import arrowUpIcon from '@/assets/icons/arrow-up.svg'
+import commentIcon from '@/assets/icons/comment.svg'
 import linkIcon from '@/assets/icons/link.svg'
 import linuxdoIcon from '@/assets/icons/linuxdo.svg'
+import quickActionsIcon from '@/assets/icons/quick-actions.svg'
 import redbookIcon from '@/assets/icons/redbook.svg'
 import tocIcon from '@/assets/icons/toc.svg?raw'
 import type { BlogPost } from '@/types/blog'
@@ -48,12 +49,18 @@ const submittingComment = ref(false)
 const error = ref<string | null>(null)
 const commentError = ref<string | null>(null)
 const commentSectionRef = ref<CommentSectionExpose | null>(null)
+const commentsAnchorRef = ref<HTMLElement | null>(null)
 const copyToastVisible = ref(false)
 const tocDrawerOpen = ref(false)
-const showBackToTop = ref(false)
+const quickToolbarOpen = ref(false)
+const showQuickToolbar = ref(false)
 let copyToastTimer: number | undefined
 
 const postId = computed(() => String(route.params.id ?? ''))
+
+function iconMaskStyle(icon: string): CSSProperties {
+  return { '--quick-toolbar-icon': `url("${icon}")` } as CSSProperties
+}
 
 function getArticleUrl() {
   if (typeof window === 'undefined') return ''
@@ -118,12 +125,21 @@ function onSharePlatform(platform: 'linuxdo' | 'x' | 'xiaohongshu') {
   window.open(getShareUrl(platform), '_blank', 'noopener,noreferrer')
 }
 
-function updateBackToTopVisibility() {
-  showBackToTop.value = window.scrollY > 360
+function updateQuickToolbarVisibility() {
+  showQuickToolbar.value = window.scrollY > 360
+  if (!showQuickToolbar.value) {
+    quickToolbarOpen.value = false
+  }
 }
 
 function scrollToTop() {
+  quickToolbarOpen.value = false
   window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+function scrollToComments() {
+  quickToolbarOpen.value = false
+  commentsAnchorRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 async function loadComments(page = commentPage.value) {
@@ -156,7 +172,8 @@ async function loadDetail() {
   totalComments.value = 0
   commentPage.value = 1
   tocDrawerOpen.value = false
-  showBackToTop.value = false
+  quickToolbarOpen.value = false
+  showQuickToolbar.value = false
   clearToc()
   try {
     const [detail, related] = await Promise.all([
@@ -215,13 +232,13 @@ watch(
 
 onMounted(() => {
   document.title = `${app.siteConfig.siteName} - ${t('nav.blog')}`
-  updateBackToTopVisibility()
-  window.addEventListener('scroll', updateBackToTopVisibility, { passive: true })
+  updateQuickToolbarVisibility()
+  window.addEventListener('scroll', updateQuickToolbarVisibility, { passive: true })
   void loadDetail()
 })
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', updateBackToTopVisibility)
+  window.removeEventListener('scroll', updateQuickToolbarVisibility)
   if (copyToastTimer != null) {
     window.clearTimeout(copyToastTimer)
   }
@@ -367,7 +384,6 @@ onUnmounted(() => {
               {{ t('blog.readingMinutes', { minutes: post.readingMinutes }) }}
             </span>
           </div>
-
         </header>
 
         <!-- Body -->
@@ -459,19 +475,21 @@ onUnmounted(() => {
         </div>
 
         <!-- Comments -->
-        <CommentSection
-          ref="commentSectionRef"
-          :post-id="post.id"
-          :comments="comments"
-          :total="totalComments"
-          :page="commentPage"
-          :page-size="commentPageSize"
-          :loading="commentsLoading"
-          :submitting="submittingComment"
-          :error="commentError"
-          @update:page="onCommentPageChange"
-          @submit="onSubmitComment"
-        />
+        <div ref="commentsAnchorRef" class="scroll-mt-24">
+          <CommentSection
+            ref="commentSectionRef"
+            :post-id="post.id"
+            :comments="comments"
+            :total="totalComments"
+            :page="commentPage"
+            :page-size="commentPageSize"
+            :loading="commentsLoading"
+            :submitting="submittingComment"
+            :error="commentError"
+            @update:page="onCommentPageChange"
+            @submit="onSubmitComment"
+          />
+        </div>
       </article>
 
       <!-- Right: TOC -->
@@ -492,18 +510,62 @@ onUnmounted(() => {
       />
     </BaseDrawer>
 
-    <FloatButton
-      :show="showBackToTop"
-      label="Back to top"
-      button-class="lg:hidden"
-      @click="scrollToTop"
-    >
-      <span
-        class="h-[17px] w-[17px] [&_svg]:h-full [&_svg]:w-full"
-        aria-hidden="true"
-        v-html="arrowUpIcon"
-      />
-    </FloatButton>
+    <Teleport to="body">
+      <Transition name="quick-toolbar">
+        <div
+          v-if="showQuickToolbar"
+          class="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-6 z-40 flex flex-col items-end gap-2 lg:hidden"
+        >
+          <Transition name="quick-toolbar-actions">
+            <div
+              v-if="quickToolbarOpen"
+              id="blog-detail-quick-toolbar"
+              class="flex flex-col items-center gap-1.5 rounded-full bg-bg-elevated/95 p-1.5 shadow-soft ring-1 ring-border backdrop-blur-island"
+            >
+              <button
+                type="button"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+                aria-label="Back to top"
+                @click="scrollToTop"
+              >
+                <span
+                  class="quick-toolbar-icon h-[17px] w-[17px]"
+                  :style="iconMaskStyle(arrowUpIcon)"
+                  aria-hidden="true"
+                />
+              </button>
+              <button
+                type="button"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+                :aria-label="t('blog.detail.commentsTitle')"
+                @click="scrollToComments"
+              >
+                <span
+                  class="quick-toolbar-icon h-[18px] w-[18px]"
+                  :style="iconMaskStyle(commentIcon)"
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+          </Transition>
+
+          <button
+            type="button"
+            class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-bg-elevated text-fg-muted shadow-soft ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
+            aria-controls="blog-detail-quick-toolbar"
+            aria-label="Quick actions"
+            :aria-expanded="quickToolbarOpen"
+            @click="quickToolbarOpen = !quickToolbarOpen"
+          >
+            <span
+              class="quick-toolbar-icon h-[19px] w-[19px]"
+              :style="iconMaskStyle(quickActionsIcon)"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </Transition>
+    </Teleport>
   </section>
 </template>
 
@@ -519,5 +581,29 @@ onUnmounted(() => {
 .copy-toast-leave-to {
   opacity: 0;
   transform: translate(-50%, -8px);
+}
+
+.quick-toolbar-enter-active,
+.quick-toolbar-leave-active,
+.quick-toolbar-actions-enter-active,
+.quick-toolbar-actions-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.quick-toolbar-enter-from,
+.quick-toolbar-leave-to,
+.quick-toolbar-actions-enter-from,
+.quick-toolbar-actions-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.quick-toolbar-icon {
+  display: inline-block;
+  background-color: currentColor;
+  mask: var(--quick-toolbar-icon) center / contain no-repeat;
+  -webkit-mask: var(--quick-toolbar-icon) center / contain no-repeat;
 }
 </style>
