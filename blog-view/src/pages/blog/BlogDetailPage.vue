@@ -9,13 +9,18 @@ import MarkdownRenderer from '@/components/blog/MarkdownRenderer.vue'
 import CommentSection from '@/components/blog/CommentSection.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import BaseTooltip from '@/components/common/BaseTooltip.vue'
+import BaseDrawer from '@/components/common/BaseDrawer.vue'
+import FloatButton from '@/components/common/FloatButton.vue'
+import arrowUpIcon from '@/assets/icons/arrow-up.svg?raw'
 import linkIcon from '@/assets/icons/link.svg'
 import linuxdoIcon from '@/assets/icons/linuxdo.svg'
 import redbookIcon from '@/assets/icons/redbook.svg'
+import tocIcon from '@/assets/icons/toc.svg?raw'
 import type { BlogPost } from '@/types/blog'
 import type { Comment, CommentCreatePayload } from '@/types/comment'
 import { blogService } from '@/services/blog.service'
 import { commentService } from '@/services/comment.service'
+import { useToc } from '@/composables/useToc'
 import { formatDate } from '@/utils/date'
 import { useAppStore } from '@/stores/app.store'
 
@@ -25,15 +30,11 @@ type CommentSectionExpose = {
   closeReply: () => void
 }
 
-type BlogTocExpose = {
-  build: () => void
-  clear: () => void
-}
-
 const { t } = useTranslation()
 const app = useAppStore()
 const route = useRoute()
 const router = useRouter()
+const { items: tocItems, activeId: tocActiveId, build: buildToc, clear: clearToc } = useToc()
 
 const post = ref<BlogPost | null>(null)
 const relatedPosts = ref<BlogPost[]>([])
@@ -47,8 +48,9 @@ const submittingComment = ref(false)
 const error = ref<string | null>(null)
 const commentError = ref<string | null>(null)
 const commentSectionRef = ref<CommentSectionExpose | null>(null)
-const tocRef = ref<BlogTocExpose | null>(null)
 const copyToastVisible = ref(false)
+const tocDrawerOpen = ref(false)
+const showBackToTop = ref(false)
 let copyToastTimer: number | undefined
 
 const postId = computed(() => String(route.params.id ?? ''))
@@ -116,6 +118,14 @@ function onSharePlatform(platform: 'linuxdo' | 'x' | 'xiaohongshu') {
   window.open(getShareUrl(platform), '_blank', 'noopener,noreferrer')
 }
 
+function updateBackToTopVisibility() {
+  showBackToTop.value = window.scrollY > 360
+}
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
 async function loadComments(page = commentPage.value) {
   if (!postId.value) return
   commentsLoading.value = true
@@ -145,6 +155,9 @@ async function loadDetail() {
   comments.value = []
   totalComments.value = 0
   commentPage.value = 1
+  tocDrawerOpen.value = false
+  showBackToTop.value = false
+  clearToc()
   try {
     const [detail, related] = await Promise.all([
       blogService.detail(postId.value),
@@ -154,14 +167,14 @@ async function loadDetail() {
     relatedPosts.value = related
     document.title = `${detail.title} - ${app.siteConfig.siteName}`
     await nextTick()
-    tocRef.value?.build()
+    buildToc()
     await loadComments(1)
   } catch (e) {
     const message = (e as Error).message || 'Failed to load post'
     error.value = message
     post.value = null
     relatedPosts.value = []
-    tocRef.value?.clear()
+    clearToc()
   } finally {
     loading.value = false
   }
@@ -202,10 +215,13 @@ watch(
 
 onMounted(() => {
   document.title = `${app.siteConfig.siteName} - ${t('nav.blog')}`
+  updateBackToTopVisibility()
+  window.addEventListener('scroll', updateBackToTopVisibility, { passive: true })
   void loadDetail()
 })
 
 onUnmounted(() => {
+  window.removeEventListener('scroll', updateBackToTopVisibility)
   if (copyToastTimer != null) {
     window.clearTimeout(copyToastTimer)
   }
@@ -226,7 +242,7 @@ onUnmounted(() => {
     </Transition>
 
     <!-- Back to list -->
-    <div>
+    <div class="flex items-center justify-between gap-4">
       <RouterLink
         to="/blog"
         class="inline-flex items-center gap-1.5 text-sm text-fg-muted transition-colors hover:text-fg"
@@ -246,6 +262,20 @@ onUnmounted(() => {
         </svg>
         {{ t('blog.backToList') }}
       </RouterLink>
+
+      <button
+        v-if="tocItems.length"
+        type="button"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-full text-fg-muted ring-1 ring-border/60 transition-colors hover:bg-bg-subtle hover:text-fg hover:ring-border lg:hidden"
+        :aria-label="t('blog.tocTitle')"
+        @click="tocDrawerOpen = true"
+      >
+        <span
+          class="h-[15px] w-[15px] [&_svg]:h-full [&_svg]:w-full"
+          aria-hidden="true"
+          v-html="tocIcon"
+        />
+      </button>
     </div>
 
     <LoadingState v-if="loading && !post" :text="t('common.loading')" />
@@ -329,6 +359,7 @@ onUnmounted(() => {
               {{ t('blog.readingMinutes', { minutes: post.readingMinutes }) }}
             </span>
           </div>
+
         </header>
 
         <!-- Body -->
@@ -414,6 +445,11 @@ onUnmounted(() => {
           </div>
         </footer>
 
+        <!-- Mobile related articles -->
+        <div v-if="relatedPosts.length" class="mt-10 border-t border-border-subtle pt-8 md:hidden">
+          <RelatedArticleList :list="relatedPosts" :title="t('blog.relatedTitle')" />
+        </div>
+
         <!-- Comments -->
         <CommentSection
           ref="commentSectionRef"
@@ -433,10 +469,33 @@ onUnmounted(() => {
       <!-- Right: TOC -->
       <aside class="hidden lg:block">
         <div class="sticky top-24">
-          <BlogToc ref="tocRef" :title="t('blog.tocTitle')" />
+          <BlogToc :items="tocItems" :active-id="tocActiveId" :title="t('blog.tocTitle')" />
         </div>
       </aside>
     </div>
+
+    <BaseDrawer v-model="tocDrawerOpen" :title="t('blog.tocTitle')" panel-class="max-w-[22rem]">
+      <BlogToc
+        :items="tocItems"
+        :active-id="tocActiveId"
+        :title="t('blog.tocTitle')"
+        :show-title="false"
+        @navigate="tocDrawerOpen = false"
+      />
+    </BaseDrawer>
+
+    <FloatButton
+      :show="showBackToTop"
+      label="Back to top"
+      button-class="lg:hidden"
+      @click="scrollToTop"
+    >
+      <span
+        class="h-[17px] w-[17px] [&_svg]:h-full [&_svg]:w-full"
+        aria-hidden="true"
+        v-html="arrowUpIcon"
+      />
+    </FloatButton>
   </section>
 </template>
 

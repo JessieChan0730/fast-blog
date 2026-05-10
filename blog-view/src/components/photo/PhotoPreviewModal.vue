@@ -39,28 +39,17 @@ watch(
     <Transition name="photo-preview">
       <div
         v-if="modelValue && photo"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm"
+        class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/85 p-4 backdrop-blur-sm xl:p-0"
         @click.self="close"
       >
-        <button
-          type="button"
-          class="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white/90 transition hover:bg-white/20 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/40"
-          :aria-label="t('photo.closePreview')"
-          @click="close"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M6 6l12 12M6 18L18 6" stroke-linecap="round" />
-          </svg>
-        </button>
-
         <figure
-          class="relative flex max-h-[90vh] max-w-[95vw] flex-col items-center"
+          class="relative flex max-h-[calc(100svh-7rem)] max-w-[95vw] flex-col items-center xl:max-h-[90vh]"
           @click.stop
         >
           <img
             :src="photo.src"
             :alt="photo.title ?? ''"
-            class="max-h-[90vh] max-w-[95vw] rounded-xl object-contain shadow-2xl"
+            class="max-h-[calc(100svh-7rem)] max-w-[95vw] rounded-xl object-contain shadow-2xl xl:max-h-[90vh]"
           />
 
           <figcaption
@@ -86,6 +75,17 @@ watch(
             </p>
           </figcaption>
         </figure>
+
+        <button
+          type="button"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/90 transition hover:bg-white/20 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/40 xl:absolute xl:right-4 xl:top-4"
+          :aria-label="t('photo.closePreview')"
+          @click="close"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 6l12 12M6 18L18 6" stroke-linecap="round" />
+          </svg>
+        </button>
       </div>
     </Transition>
   </Teleport>

@@ -83,7 +83,7 @@ onMounted(() => {
     </header>
 
     <!-- Category filter -->
-    <div class="mt-10 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div class="mt-10 flex min-w-0 items-center gap-3">
       <span class="shrink-0 text-sm text-fg-muted">{{ t('blog.category') }}:</span>
       <BlogCategoryTabs
         :categories="categories"

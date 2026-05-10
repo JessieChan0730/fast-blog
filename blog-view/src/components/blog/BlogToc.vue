@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import { useToc } from '@/composables/useToc'
+import type { TocItem } from '@/composables/useToc'
 
 withDefaults(
   defineProps<{
+    items: TocItem[]
+    activeId: string
     title?: string
+    showTitle?: boolean
   }>(),
-  { title: '文章目录' },
+  { title: 'Table of contents', showTitle: true },
 )
 
-const { items, activeId, build, clear } = useToc()
-
-defineExpose({ build, clear })
+defineEmits<{ navigate: [] }>()
 </script>
 
 <template>
   <nav v-if="items.length" class="text-sm">
-    <h3 class="mb-4 text-xs font-bold text-fg">
+    <h3 v-if="showTitle" class="mb-4 text-xs font-bold text-fg">
       {{ title }}
     </h3>
     <ul class="space-y-1.5">
@@ -25,10 +26,9 @@ defineExpose({ build, clear })
           class="block rounded-md py-1 pr-2 text-sm transition-colors"
           :class="[
             i.level === 3 ? 'pl-7' : 'pl-3',
-            activeId === i.id
-              ? 'font-semibold text-fg'
-              : 'text-fg-muted hover:text-fg',
+            activeId === i.id ? 'font-semibold text-fg' : 'text-fg-muted hover:text-fg',
           ]"
+          @click="$emit('navigate')"
         >
           {{ i.text }}
         </a>

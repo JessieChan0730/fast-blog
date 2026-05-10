@@ -10,7 +10,7 @@ defineProps<{
 
 <template>
   <section v-if="list.length">
-    <h3 class="mb-4 text-xs font-bold text-fg">
+    <h3 class="mb-4 text-sm font-bold text-fg">
       {{ title ?? '同类文章' }}
     </h3>
     <ul class="space-y-1.5">

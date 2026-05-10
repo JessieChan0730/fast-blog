@@ -9,10 +9,10 @@ const { t } = useTranslation()
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto py-px">
     <button
       type="button"
-      class="h-8 rounded-full px-4 text-xs transition-colors"
+      class="h-8 shrink-0 whitespace-nowrap rounded-full px-4 text-xs transition-colors"
       :class="
         modelValue === null
           ? 'bg-fg text-bg ring-1 ring-fg'
@@ -26,7 +26,7 @@ const { t } = useTranslation()
       v-for="c in categories"
       :key="c.id"
       type="button"
-      class="h-8 rounded-full px-4 text-xs transition-colors"
+      class="h-8 shrink-0 whitespace-nowrap rounded-full px-4 text-xs transition-colors"
       :class="
         modelValue === c.id
           ? 'bg-fg text-bg ring-1 ring-fg'
