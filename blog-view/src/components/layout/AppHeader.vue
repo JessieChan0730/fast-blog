@@ -198,9 +198,6 @@ function openMobileSearch() {
           </nav>
 
           <div v-if="mobileContactItems.length > 0" class="mt-4 border-t border-border-subtle pt-4">
-            <div class="mb-2 px-3 text-xs font-medium uppercase text-fg-subtle">
-              {{ t('footer.contact') }}
-            </div>
             <div class="grid gap-1">
               <a
                 v-for="item in mobileContactItems"

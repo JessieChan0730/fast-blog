@@ -53,10 +53,10 @@ const copyrightText = computed(
 <template>
   <footer class="bg-bg-subtle hairline-b border-b-0 border-t border-border-subtle">
     <div class="mx-auto max-w-7xl px-4 pb-5 pt-10 sm:px-6 sm:pt-12 lg:pt-14">
-      <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-10">
+      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-10">
         <!-- About -->
-        <div>
-          <div class="flex items-center gap-2">
+        <div class="text-center sm:text-left">
+          <div class="flex items-center justify-center gap-2 sm:justify-start">
             <img
               :src="app.siteConfig.authorAvatar"
               :alt="app.siteConfig.siteName"
@@ -66,7 +66,9 @@ const copyrightText = computed(
               {{ app.siteConfig.siteName }}
             </span>
           </div>
-          <p class="mt-3 max-w-xl text-xs leading-relaxed text-fg-muted lg:mt-4 lg:max-w-[15rem]">
+          <p
+            class="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-fg-muted sm:mx-0 lg:mt-4 lg:max-w-[15rem]"
+          >
             {{ app.siteConfig.signature }}
           </p>
         </div>
@@ -84,15 +86,19 @@ const copyrightText = computed(
         </div>
 
         <!-- Contacts -->
-        <div class="hidden sm:block">
-          <h4 class="text-sm font-semibold text-fg">{{ t('footer.contact') }}</h4>
-          <ul class="mt-3 flex flex-wrap items-center gap-5 sm:gap-6 lg:mt-4 lg:gap-8">
+        <div
+          class="text-center sm:self-center sm:text-left sm:justify-self-end lg:self-auto lg:justify-self-auto"
+        >
+          <h4 class="hidden text-sm font-semibold text-fg lg:block">{{ t('footer.contact') }}</h4>
+          <ul
+            class="flex flex-wrap items-center justify-center gap-5 sm:justify-end sm:gap-6 lg:mt-4 lg:justify-start lg:gap-8"
+          >
             <li v-for="item in socialItems" :key="item.key">
               <a
                 :href="item.url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex h-6 w-6 items-center justify-center text-fg-muted transition-colors hover:text-fg [&_svg]:h-full [&_svg]:w-full"
+                class="inline-flex h-5 w-5 items-center justify-center text-fg-muted transition-colors hover:text-fg sm:h-6 sm:w-6 [&_svg]:h-full [&_svg]:w-full"
                 :aria-label="item.key"
               >
                 <span
