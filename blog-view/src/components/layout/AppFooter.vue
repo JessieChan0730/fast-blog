@@ -75,7 +75,9 @@ const copyrightText = computed(
 
         <!-- Nav -->
         <div class="hidden lg:block">
-          <h4 class="text-sm font-semibold text-fg">{{ t('footer.nav') }}</h4>
+          <h4 class="text-sm font-semibold text-fg">
+            {{ t('footer.nav') }}
+          </h4>
           <ul class="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:block sm:space-y-2 lg:mt-4">
             <li v-for="item in navItems" :key="item.to">
               <RouterLink :to="item.to" class="text-fg-muted transition-colors hover:text-fg">
@@ -89,7 +91,9 @@ const copyrightText = computed(
         <div
           class="text-center sm:self-center sm:text-left sm:justify-self-end lg:self-auto lg:justify-self-auto"
         >
-          <h4 class="hidden text-sm font-semibold text-fg lg:block">{{ t('footer.contact') }}</h4>
+          <h4 class="hidden text-sm font-semibold text-fg lg:block">
+            {{ t('footer.contact') }}
+          </h4>
           <ul
             class="flex flex-wrap items-center justify-center gap-5 sm:justify-end sm:gap-6 lg:mt-4 lg:justify-start lg:gap-8"
           >

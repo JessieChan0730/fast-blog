@@ -100,10 +100,7 @@ onMounted(() => {
     </div>
 
     <!-- Blog list -->
-    <LoadingState
-      v-if="loading && !posts.length"
-      :text="t('common.loading')"
-    />
+    <LoadingState v-if="loading && !posts.length" :text="t('common.loading')" />
 
     <ul v-else-if="posts.length" class="mt-8 space-y-4">
       <li v-for="post in posts" :key="post.id">
@@ -120,10 +117,7 @@ onMounted(() => {
     </div>
 
     <!-- Pagination -->
-    <div
-      v-if="total > pageSize"
-      class="mt-12 flex justify-center"
-    >
+    <div v-if="total > pageSize" class="mt-12 flex justify-center">
       <BasePagination
         :model-value="currentPage"
         :total="total"

@@ -59,16 +59,10 @@ watch(
             <h3 v-if="photo.title" class="text-lg font-semibold text-white">
               {{ photo.title }}
             </h3>
-            <p
-              v-if="photo.description"
-              class="mt-1 text-sm text-white/80"
-            >
+            <p v-if="photo.description" class="mt-1 text-sm text-white/80">
               {{ photo.description }}
             </p>
-            <p
-              v-if="photo.takenAt || photo.location"
-              class="mt-2 text-xs text-white/60"
-            >
+            <p v-if="photo.takenAt || photo.location" class="mt-2 text-xs text-white/60">
               <span v-if="photo.takenAt">{{ formatDate(photo.takenAt) }}</span>
               <span v-if="photo.takenAt && photo.location" class="px-1.5">·</span>
               <span v-if="photo.location">{{ photo.location }}</span>
@@ -82,7 +76,14 @@ watch(
           :aria-label="t('photo.closePreview')"
           @click="close"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
             <path d="M6 6l12 12M6 18L18 6" stroke-linecap="round" />
           </svg>
         </button>

@@ -31,11 +31,9 @@ const classes = computed(() => {
 
   const variants = {
     primary: 'bg-fg text-bg hover:bg-fg/85 active:bg-fg/95 shadow-soft',
-    secondary:
-      'bg-bg-elevated text-fg ring-1 ring-border hover:bg-bg-subtle hover:ring-border/80',
+    secondary: 'bg-bg-elevated text-fg ring-1 ring-border hover:bg-bg-subtle hover:ring-border/80',
     ghost: 'text-fg hover:bg-bg-subtle',
-    pill:
-      'bg-bg-subtle text-fg ring-1 ring-border/60 hover:ring-border hover:bg-bg-elevated',
+    pill: 'bg-bg-subtle text-fg ring-1 ring-border/60 hover:ring-border hover:bg-bg-elevated',
   }[props.variant]
 
   return [base, sizes, variants, props.block ? 'w-full' : ''].join(' ')

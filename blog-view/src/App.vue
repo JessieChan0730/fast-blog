@@ -38,10 +38,7 @@ onMounted(() => {
             while same-name param navigation (e.g. /blog/1 → /blog/2) reuses
             the instance and lets the page handle params via watchers.
           -->
-          <div
-            :key="route.name?.toString() ?? route.path"
-            class="block w-full"
-          >
+          <div :key="route.name?.toString() ?? route.path" class="block w-full">
             <component :is="Component" />
           </div>
         </transition>

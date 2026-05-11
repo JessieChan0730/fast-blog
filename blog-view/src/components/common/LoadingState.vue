@@ -17,6 +17,8 @@ withDefaults(defineProps<Props>(), { text: '加载中...', size: 'md' })
       }"
       aria-hidden="true"
     />
-    <p class="mt-3 text-xs">{{ text }}</p>
+    <p class="mt-3 text-xs">
+      {{ text }}
+    </p>
   </div>
 </template>

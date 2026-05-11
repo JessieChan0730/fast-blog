@@ -19,10 +19,7 @@ defineProps<{ post: BlogPost }>()
         </h3>
 
         <!-- Excerpt -->
-        <p
-          v-if="post.excerpt"
-          class="mt-2 line-clamp-2 text-sm leading-relaxed text-fg-muted"
-        >
+        <p v-if="post.excerpt" class="mt-2 line-clamp-2 text-sm leading-relaxed text-fg-muted">
           {{ post.excerpt }}
         </p>
 
@@ -49,10 +46,7 @@ defineProps<{ post: BlogPost }>()
             {{ formatDate(post.publishedAt) }}
           </span>
 
-          <ul
-            v-if="post.tags && post.tags.length"
-            class="flex flex-wrap items-center gap-2"
-          >
+          <ul v-if="post.tags && post.tags.length" class="flex flex-wrap items-center gap-2">
             <li
               v-for="tag in post.tags"
               :key="tag.id"

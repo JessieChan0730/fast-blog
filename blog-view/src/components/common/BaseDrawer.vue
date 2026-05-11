@@ -48,7 +48,9 @@ watch(
         >
           <div class="hairline-b flex items-center justify-between px-5 py-4">
             <slot name="header">
-              <h3 class="text-sm font-semibold text-fg">{{ title }}</h3>
+              <h3 class="text-sm font-semibold text-fg">
+                {{ title }}
+              </h3>
             </slot>
             <button
               type="button"

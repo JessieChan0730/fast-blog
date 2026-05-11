@@ -60,19 +60,12 @@ function go(p: number) {
       <button
         v-if="typeof p === 'number'"
         class="inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 transition-colors"
-        :class="
-          p === modelValue
-            ? 'bg-fg text-bg font-medium'
-            : 'text-fg hover:bg-bg-subtle'
-        "
+        :class="p === modelValue ? 'bg-fg text-bg font-medium' : 'text-fg hover:bg-bg-subtle'"
         @click="go(p)"
       >
         {{ p }}
       </button>
-      <span
-        v-else
-        class="inline-flex h-9 min-w-9 items-center justify-center px-1 text-fg-subtle"
-      >
+      <span v-else class="inline-flex h-9 min-w-9 items-center justify-center px-1 text-fg-subtle">
         {{ p }}
       </span>
     </template>

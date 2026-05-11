@@ -21,6 +21,9 @@ pnpm-debug.log*
 src/types/auto-imports.d.ts
 src/types/components.d.ts
 .eslintrc-auto-import.json
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
 
 # Test
 coverage

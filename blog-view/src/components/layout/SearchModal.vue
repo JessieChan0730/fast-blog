@@ -115,7 +115,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <BaseDialog v-model="open" title="搜索博客" size="md" mobile-variant="fullscreen" panel-class="md:!rounded-lg">
+  <BaseDialog
+    v-model="open"
+    title="搜索博客"
+    size="md"
+    mobile-variant="fullscreen"
+    panel-class="md:!rounded-lg"
+  >
     <div class="flex flex-col h-full md:h-auto">
       <div
         class="shrink-0 flex items-center rounded-md bg-bg-subtle pl-3 focus-within:ring-2 focus-within:ring-fg/20"
@@ -177,9 +183,9 @@ onUnmounted(() => {
         </p>
 
         <ul
+          v-else
           id="search-result-list"
           ref="resultListRef"
-          v-else
           role="listbox"
           class="search-result-list flex-1 min-h-0 overflow-y-auto rounded-md border border-border/70 md:flex-none md:max-h-80"
           :class="{ 'is-scrolling': isScrolling }"

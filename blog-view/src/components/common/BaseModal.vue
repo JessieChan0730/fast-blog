@@ -50,7 +50,8 @@ const wrapperClass = computed(() => {
   }
 })
 
-const desktopPanel = 'md:rounded-2xl md:bg-bg-elevated md:ring-1 md:ring-border/70 md:shadow-soft md:h-auto md:w-full'
+const desktopPanel =
+  'md:rounded-2xl md:bg-bg-elevated md:ring-1 md:ring-border/70 md:shadow-soft md:h-auto md:w-full'
 
 const desktopSize = computed(() => {
   switch (props.size) {
@@ -75,8 +76,7 @@ const panelLayoutClass = computed(() => {
 })
 
 const computedCenterPanel = computed(() => {
-  const size =
-    props.size === 'sm' ? 'max-w-md' : props.size === 'lg' ? 'max-w-3xl' : 'max-w-xl'
+  const size = props.size === 'sm' ? 'max-w-md' : props.size === 'lg' ? 'max-w-3xl' : 'max-w-xl'
   return `w-full ${size} card-surface`
 })
 
@@ -95,11 +95,7 @@ const transitionName = computed(() => {
 <template>
   <Teleport to="body">
     <Transition :name="transitionName">
-      <div
-        v-if="modelValue"
-        class="fixed inset-0 z-50 flex"
-        :class="wrapperClass"
-      >
+      <div v-if="modelValue" class="fixed inset-0 z-50 flex" :class="wrapperClass">
         <div
           class="absolute inset-0 bg-fg/30 backdrop-blur-sm"
           @click="closeOnBackdrop && close()"
@@ -118,18 +114,29 @@ const transitionName = computed(() => {
             class="hairline-b flex items-center justify-between px-5 py-3 shrink-0"
           >
             <slot name="header">
-              <h3 class="text-sm font-medium text-fg">{{ title }}</h3>
+              <h3 class="text-sm font-medium text-fg">
+                {{ title }}
+              </h3>
             </slot>
             <button
               class="-mr-1 rounded-full p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg"
               @click="close"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <path d="M6 6l12 12M6 18L18 6" stroke-linecap="round" />
               </svg>
             </button>
           </div>
-          <div class="p-5 flex-1 min-h-0 overflow-y-auto"><slot /></div>
+          <div class="p-5 flex-1 min-h-0 overflow-y-auto">
+            <slot />
+          </div>
           <div v-if="$slots.footer" class="hairline-b border-t-0 px-5 py-3 shrink-0">
             <slot name="footer" />
           </div>

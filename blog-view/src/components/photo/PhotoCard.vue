@@ -31,16 +31,10 @@ defineEmits<{ click: [photo: PhotoItem] }>()
       <h3 v-if="photo.title" class="text-base font-semibold text-white">
         {{ photo.title }}
       </h3>
-      <p
-        v-if="photo.description"
-        class="mt-1 line-clamp-2 text-sm text-white/80"
-      >
+      <p v-if="photo.description" class="mt-1 line-clamp-2 text-sm text-white/80">
         {{ photo.description }}
       </p>
-      <p
-        v-if="photo.takenAt || photo.location"
-        class="mt-2 text-xs text-white/60"
-      >
+      <p v-if="photo.takenAt || photo.location" class="mt-2 text-xs text-white/60">
         <span v-if="photo.takenAt">{{ formatDate(photo.takenAt) }}</span>
         <span v-if="photo.takenAt && photo.location" class="px-1.5">·</span>
         <span v-if="photo.location">{{ photo.location }}</span>

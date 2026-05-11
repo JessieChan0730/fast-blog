@@ -131,7 +131,9 @@ watch(
           :placeholder="t('friends.applyModal.name')"
           class="w-full rounded-md bg-bg-subtle px-3 py-2 text-sm ring-1 ring-border focus:outline-none focus:ring-fg/30 disabled:cursor-not-allowed disabled:opacity-60"
         />
-        <p v-if="errors.name" class="mt-1 text-xs text-red-600">{{ errors.name }}</p>
+        <p v-if="errors.name" class="mt-1 text-xs text-red-600">
+          {{ errors.name }}
+        </p>
       </div>
       <div>
         <input
@@ -140,7 +142,9 @@ watch(
           :placeholder="t('friends.applyModal.url')"
           class="w-full rounded-md bg-bg-subtle px-3 py-2 text-sm ring-1 ring-border focus:outline-none focus:ring-fg/30 disabled:cursor-not-allowed disabled:opacity-60"
         />
-        <p v-if="errors.url" class="mt-1 text-xs text-red-600">{{ errors.url }}</p>
+        <p v-if="errors.url" class="mt-1 text-xs text-red-600">
+          {{ errors.url }}
+        </p>
       </div>
       <div>
         <input
@@ -149,7 +153,9 @@ watch(
           :placeholder="t('friends.applyModal.avatar')"
           class="w-full rounded-md bg-bg-subtle px-3 py-2 text-sm ring-1 ring-border focus:outline-none focus:ring-fg/30 disabled:cursor-not-allowed disabled:opacity-60"
         />
-        <p v-if="errors.avatar" class="mt-1 text-xs text-red-600">{{ errors.avatar }}</p>
+        <p v-if="errors.avatar" class="mt-1 text-xs text-red-600">
+          {{ errors.avatar }}
+        </p>
       </div>
       <textarea
         v-model="form.description"
@@ -164,7 +170,9 @@ watch(
         :placeholder="t('friends.applyModal.email')"
         class="w-full rounded-md bg-bg-subtle px-3 py-2 text-sm ring-1 ring-border focus:outline-none focus:ring-fg/30 disabled:cursor-not-allowed disabled:opacity-60"
       />
-      <p v-if="errors.email" class="mt-1 text-xs text-red-600">{{ errors.email }}</p>
+      <p v-if="errors.email" class="mt-1 text-xs text-red-600">
+        {{ errors.email }}
+      </p>
 
       <p v-if="props.error" class="rounded-md bg-red-500/5 px-3 py-2 text-xs text-red-600">
         {{ props.error }}

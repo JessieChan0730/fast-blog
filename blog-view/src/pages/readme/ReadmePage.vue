@@ -13,7 +13,7 @@ const fullRowMetaTextLimit = 16
 
 function getMetaTextLength(value: string) {
   return Array.from(value).reduce((total, char) => {
-    return total + (/[^\x00-\xff]/.test(char) ? 2 : 1)
+    return total + (char.charCodeAt(0) > 0xff ? 2 : 1)
   }, 0)
 }
 
@@ -166,7 +166,9 @@ watchEffect(() => {
     <!-- Skill tags (smaller) -->
     <ul class="mt-7 flex flex-wrap items-center justify-center gap-2">
       <li v-for="skill in skills" :key="skill">
-        <BaseTag size="sm">{{ skill }}</BaseTag>
+        <BaseTag size="sm">
+          {{ skill }}
+        </BaseTag>
       </li>
     </ul>
   </section>

@@ -9,7 +9,9 @@ const { t } = useTranslation()
 </script>
 
 <template>
-  <div class="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto py-px">
+  <div
+    class="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto py-px"
+  >
     <button
       type="button"
       class="h-8 shrink-0 whitespace-nowrap rounded-full px-4 text-xs transition-colors"
