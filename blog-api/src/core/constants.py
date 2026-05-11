@@ -77,11 +77,7 @@ class Permissions:
     @classmethod
     def all(cls) -> list[str]:
         """Every defined permission code, in declaration order."""
-        return [
-            v
-            for k, v in vars(cls).items()
-            if not k.startswith("_") and isinstance(v, str)
-        ]
+        return [v for k, v in vars(cls).items() if not k.startswith("_") and isinstance(v, str)]
 
 
 # Friendly UI label per code. Optional — sync_rbac falls back to the

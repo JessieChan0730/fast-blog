@@ -28,9 +28,7 @@ def _debug_data(
         "path": str(request.url),
     }
     if include_traceback:
-        data["traceback"] = "".join(
-            traceback.format_exception(type(exc), exc, exc.__traceback__)
-        )
+        data["traceback"] = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
     return data
 
 
@@ -47,9 +45,7 @@ def _error_response(
     return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
-async def http_exception_handler(
-    request: Request, exc: HTTPException
-) -> JSONResponse:
+async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
     return _error_response(
         status_code=exc.status_code,
         err=exc.detail,
@@ -57,9 +53,7 @@ async def http_exception_handler(
     )
 
 
-async def integrity_error_handler(
-    request: Request, exc: IntegrityError
-) -> JSONResponse:
+async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
     error_msg = str(exc.orig) if exc.orig is not None else str(exc)
 
     if "Duplicate entry" in error_msg:
@@ -76,9 +70,7 @@ async def integrity_error_handler(
     )
 
 
-async def sqlalchemy_error_handler(
-    request: Request, exc: SQLAlchemyError
-) -> JSONResponse:
+async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
     return _error_response(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         err="Database operation failed; please try again later",
@@ -86,9 +78,7 @@ async def sqlalchemy_error_handler(
     )
 
 
-async def general_exception_handler(
-    request: Request, exc: Exception
-) -> JSONResponse:
+async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     return _error_response(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         err="Internal server error",

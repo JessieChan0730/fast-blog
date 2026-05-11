@@ -95,9 +95,7 @@ async def _unique_tag_slug(db: AsyncSession, name: str) -> str:
 
 
 async def _get_or_create_tag(db: AsyncSession, name: str) -> Tag:
-    tag = (
-        await db.execute(select(Tag).where(Tag.name == name))
-    ).scalar_one_or_none()
+    tag = (await db.execute(select(Tag).where(Tag.name == name))).scalar_one_or_none()
     if tag is not None:
         return tag
 
@@ -122,8 +120,7 @@ async def _init_rbac(db: AsyncSession) -> None:
 
     if result["added_roles"]:
         print(
-            f"+ inserted {len(result['added_roles'])} role(s): "
-            f"{', '.join(result['added_roles'])}"
+            f"+ inserted {len(result['added_roles'])} role(s): {', '.join(result['added_roles'])}"
         )
     else:
         print("= no new roles to insert")
@@ -142,9 +139,7 @@ async def _init_profile(db: AsyncSession) -> None:
 
     nickname = _clean(settings.PROFILE_NICKNAME)
     profile = (
-        await db.execute(
-            select(Profile).where(Profile.id == PROFILE_SINGLETON_ID)
-        )
+        await db.execute(select(Profile).where(Profile.id == PROFILE_SINGLETON_ID))
     ).scalar_one_or_none()
 
     if profile is None and nickname is None:
@@ -181,9 +176,7 @@ async def _init_profile(db: AsyncSession) -> None:
     existing_contacts = {
         contact.platform_key: contact
         for contact in (
-            await db.execute(
-                select(ProfileContact).where(ProfileContact.profile_id == profile.id)
-            )
+            await db.execute(select(ProfileContact).where(ProfileContact.profile_id == profile.id))
         ).scalars()
     }
     added_contacts: list[str] = []
@@ -224,9 +217,7 @@ async def _init_profile(db: AsyncSession) -> None:
 
     existing_profile_tag_ids = set(
         (
-            await db.execute(
-                select(ProfileTag.tag_id).where(ProfileTag.profile_id == profile.id)
-            )
+            await db.execute(select(ProfileTag.tag_id).where(ProfileTag.profile_id == profile.id))
         ).scalars()
     )
     added_tags: list[str] = []

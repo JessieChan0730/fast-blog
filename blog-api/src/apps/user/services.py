@@ -18,7 +18,7 @@ Conventions:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -28,7 +28,6 @@ from sqlalchemy.orm import selectinload
 from src.apps.user.models import Permission, Role, User
 from src.core.constants import PERMISSION_LABELS, ROLE_DEFINITIONS, Permissions, UserStatus
 from src.core.security import hash_password, verify_password
-
 
 # ---------------------------------------------------------------------------
 # Errors
@@ -57,9 +56,7 @@ class AuthError(ServiceError):
 
 
 def _user_query(*, include_deleted: bool = False):
-    stmt = select(User).options(
-        selectinload(User.roles).selectinload(Role.permissions)
-    )
+    stmt = select(User).options(selectinload(User.roles).selectinload(Role.permissions))
     if not include_deleted:
         stmt = stmt.where(User.deleted_at.is_(None))
     return stmt
@@ -123,9 +120,7 @@ async def list_users(
 async def _load_roles(db: AsyncSession, role_ids: list[int]) -> list[Role]:
     if not role_ids:
         return []
-    stmt = select(Role).where(Role.id.in_(role_ids)).options(
-        selectinload(Role.permissions)
-    )
+    stmt = select(Role).where(Role.id.in_(role_ids)).options(selectinload(Role.permissions))
     roles = list((await db.execute(stmt)).scalars().all())
     if len(roles) != len(set(role_ids)):
         missing = set(role_ids) - {r.id for r in roles}
@@ -147,9 +142,7 @@ async def create_user(
     if await get_user_by_username(db, username, include_deleted=True):
         raise ConflictError(f"username already taken: {username!r}")
     if email:
-        existing = (
-            await db.execute(select(User).where(User.email == email))
-        ).scalar_one_or_none()
+        existing = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
         if existing:
             raise ConflictError(f"email already taken: {email!r}")
 
@@ -185,9 +178,7 @@ async def update_user(
 ) -> User:
     if email is not None and email != user.email:
         existing = (
-            await db.execute(
-                select(User).where(User.email == email, User.id != user.id)
-            )
+            await db.execute(select(User).where(User.email == email, User.id != user.id))
         ).scalar_one_or_none()
         if existing:
             raise ConflictError(f"email already taken: {email!r}")
@@ -208,14 +199,12 @@ async def update_user(
 
 
 async def soft_delete_user(db: AsyncSession, user: User) -> None:
-    user.deleted_at = datetime.now(timezone.utc)
+    user.deleted_at = datetime.now(UTC)
     user.status = UserStatus.DISABLED
     await db.commit()
 
 
-async def admin_reset_password(
-    db: AsyncSession, user: User, new_password: str
-) -> None:
+async def admin_reset_password(db: AsyncSession, user: User, new_password: str) -> None:
     user.password_hash = hash_password(new_password)
     user.failed_login_count = 0
     user.locked_until = None
@@ -231,9 +220,7 @@ async def change_password(
     await db.commit()
 
 
-async def assign_user_roles(
-    db: AsyncSession, user: User, role_ids: list[int]
-) -> User:
+async def assign_user_roles(db: AsyncSession, user: User, role_ids: list[int]) -> User:
     user.roles = await _load_roles(db, role_ids)
     await db.commit()
     refreshed = await get_user_by_id(db, user.id)
@@ -246,9 +233,7 @@ async def assign_user_roles(
 # ---------------------------------------------------------------------------
 
 
-async def authenticate(
-    db: AsyncSession, *, username: str, password: str
-) -> User:
+async def authenticate(db: AsyncSession, *, username: str, password: str) -> User:
     """Verify credentials, enforce status/lockout, raise AuthError on
     any failure. Returns the loaded User on success.
     """
@@ -275,9 +260,7 @@ async def authenticate(
     return user
 
 
-async def record_login(
-    db: AsyncSession, user: User, *, ip: str | None = None
-) -> None:
+async def record_login(db: AsyncSession, user: User, *, ip: str | None = None) -> None:
     user.last_login_at = datetime.utcnow()
     user.last_login_ip = ip
     user.failed_login_count = 0
@@ -296,17 +279,13 @@ async def get_user_permission_codes(db: AsyncSession, user_id: int) -> set[str]:
     return {p.code for r in user.roles for p in r.permissions}
 
 
-async def check_user_permission(
-    db: AsyncSession, *, user_id: int, permission_code: str
-) -> bool:
+async def check_user_permission(db: AsyncSession, *, user_id: int, permission_code: str) -> bool:
     user = await get_user_by_id(db, user_id)
     if user is None or user.status != UserStatus.NORMAL:
         return False
     if user.is_super:
         return True
-    return any(
-        p.code == permission_code for r in user.roles for p in r.permissions
-    )
+    return any(p.code == permission_code for r in user.roles for p in r.permissions)
 
 
 # ---------------------------------------------------------------------------
@@ -315,33 +294,21 @@ async def check_user_permission(
 
 
 async def get_role_by_id(db: AsyncSession, role_id: int) -> Role | None:
-    stmt = (
-        select(Role)
-        .where(Role.id == role_id)
-        .options(selectinload(Role.permissions))
-    )
+    stmt = select(Role).where(Role.id == role_id).options(selectinload(Role.permissions))
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
 async def get_role_by_code(db: AsyncSession, code: str) -> Role | None:
-    stmt = (
-        select(Role)
-        .where(Role.code == code)
-        .options(selectinload(Role.permissions))
-    )
+    stmt = select(Role).where(Role.code == code).options(selectinload(Role.permissions))
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
 async def list_roles(db: AsyncSession) -> list[Role]:
-    stmt = (
-        select(Role).order_by(Role.id.asc()).options(selectinload(Role.permissions))
-    )
+    stmt = select(Role).order_by(Role.id.asc()).options(selectinload(Role.permissions))
     return list((await db.execute(stmt)).scalars().all())
 
 
-async def _load_permissions(
-    db: AsyncSession, permission_ids: list[int]
-) -> list[Permission]:
+async def _load_permissions(db: AsyncSession, permission_ids: list[int]) -> list[Permission]:
     if not permission_ids:
         return []
     stmt = select(Permission).where(Permission.id.in_(permission_ids))
@@ -391,9 +358,7 @@ async def update_role(
     return refreshed
 
 
-async def set_role_permissions(
-    db: AsyncSession, role: Role, permission_ids: list[int]
-) -> Role:
+async def set_role_permissions(db: AsyncSession, role: Role, permission_ids: list[int]) -> Role:
     role.permissions = await _load_permissions(db, permission_ids)
     await db.commit()
     refreshed = await get_role_by_id(db, role.id)
@@ -411,23 +376,17 @@ async def delete_role(db: AsyncSession, role: Role) -> None:
 # ---------------------------------------------------------------------------
 
 
-async def get_permission_by_id(
-    db: AsyncSession, permission_id: int
-) -> Permission | None:
+async def get_permission_by_id(db: AsyncSession, permission_id: int) -> Permission | None:
     stmt = select(Permission).where(Permission.id == permission_id)
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
-async def get_permission_by_code(
-    db: AsyncSession, code: str
-) -> Permission | None:
+async def get_permission_by_code(db: AsyncSession, code: str) -> Permission | None:
     stmt = select(Permission).where(Permission.code == code)
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
-async def list_permissions(
-    db: AsyncSession, *, group: str | None = None
-) -> list[Permission]:
+async def list_permissions(db: AsyncSession, *, group: str | None = None) -> list[Permission]:
     stmt = select(Permission).order_by(Permission.group, Permission.code)
     if group:
         stmt = stmt.where(Permission.group == group)
@@ -512,9 +471,7 @@ async def sync_rbac(
         }
     """
     # 1. Permissions
-    existing_perm_codes = set(
-        (await db.execute(select(Permission.code))).scalars().all()
-    )
+    existing_perm_codes = set((await db.execute(select(Permission.code))).scalars().all())
     added_permissions: list[str] = []
     for code in Permissions.all():
         if code in existing_perm_codes:
@@ -533,9 +490,7 @@ async def sync_rbac(
         await db.flush()  # populate IDs so the binding step sees them
 
     # 2. Roles
-    existing_role_codes = set(
-        (await db.execute(select(Role.code))).scalars().all()
-    )
+    existing_role_codes = set((await db.execute(select(Role.code))).scalars().all())
     added_roles: list[str] = []
     for definition in ROLE_DEFINITIONS:
         code = definition["code"]
@@ -553,9 +508,7 @@ async def sync_rbac(
         await db.flush()
 
     # 3. Bindings
-    all_perms = list(
-        (await db.execute(select(Permission))).scalars().all()
-    )
+    all_perms = list((await db.execute(select(Permission))).scalars().all())
     perm_by_code = {p.code: p for p in all_perms}
 
     added_bindings: list[tuple[str, str]] = []
@@ -566,9 +519,7 @@ async def sync_rbac(
             continue
         wanted = definition["permissions"]
         target = (
-            all_perms
-            if wanted == "*"
-            else [perm_by_code[c] for c in wanted if c in perm_by_code]
+            all_perms if wanted == "*" else [perm_by_code[c] for c in wanted if c in perm_by_code]
         )
         current_codes = {p.code for p in role.permissions}
         missing = [p for p in target if p.code not in current_codes]
@@ -591,9 +542,7 @@ async def sync_rbac(
 # ---------------------------------------------------------------------------
 
 
-async def update_attributes(
-    db: AsyncSession, instance: Any, **fields: Any
-) -> None:
+async def update_attributes(db: AsyncSession, instance: Any, **fields: Any) -> None:
     """Set arbitrary scalar attributes and commit. Tiny helper, mostly
     for bootstrap scripts and tests; avoid in routes (use the explicit
     update_* helpers above).

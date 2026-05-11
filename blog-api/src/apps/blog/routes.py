@@ -41,9 +41,7 @@ async def list_blogs_endpoint(
         category_id=category_id,
         tag=tag,
     )
-    comment_counts = await get_visible_comment_counts(
-        db, (blog.id for blog in items)
-    )
+    comment_counts = await get_visible_comment_counts(db, (blog.id for blog in items))
     return success(
         PaginatedBlogs(
             list=[
@@ -71,17 +69,13 @@ async def search_blogs_endpoint(
 
 
 @router.get("/{blog_id}", response_model=ApiResponse[BlogPostRead])
-async def get_blog_detail_endpoint(
-    db: DBSession, blog_id: int
-) -> ApiResponse[BlogPostRead]:
+async def get_blog_detail_endpoint(db: DBSession, blog_id: int) -> ApiResponse[BlogPostRead]:
     blog = await get_public_blog_by_id(db, blog_id)
     if blog is None:
         raise HTTPException(status_code=404, detail="Blog not found")
 
     comment_counts = await get_visible_comment_counts(db, [blog.id])
-    return success(
-        to_blog_post_read(blog, comment_count=comment_counts.get(blog.id, 0))
-    )
+    return success(to_blog_post_read(blog, comment_count=comment_counts.get(blog.id, 0)))
 
 
 @router.get("/{blog_id}/related", response_model=ApiResponse[list[RelatedBlogRead]])

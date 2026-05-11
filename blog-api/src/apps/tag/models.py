@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, String
+from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.core.database import Base, big_int_pk
@@ -23,9 +23,5 @@ class Tag(Base, CreatedAtMixin):
     slug: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     color: Mapped[str | None] = mapped_column(String(16))
 
-    blogs: Mapped[list["Blog"]] = relationship(
-        secondary="blog_tag", back_populates="tags"
-    )
-    photos: Mapped[list["Photo"]] = relationship(
-        secondary="photo_tag", back_populates="tags"
-    )
+    blogs: Mapped[list[Blog]] = relationship(secondary="blog_tag", back_populates="tags")
+    photos: Mapped[list[Photo]] = relationship(secondary="photo_tag", back_populates="tags")

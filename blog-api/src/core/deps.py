@@ -10,7 +10,8 @@ that and 403s when the user lacks the named permission. Super-users
 
 from __future__ import annotations
 
-from typing import Annotated, Callable
+from collections.abc import Callable
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -60,9 +61,7 @@ async def get_current_user(
     if user is None:
         raise credentials_exc
     if user.status != UserStatus.NORMAL:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled"
-        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
     return user
 
 

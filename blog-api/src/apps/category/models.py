@@ -17,9 +17,7 @@ if TYPE_CHECKING:
 
 class Category(Base, TimestampMixin):
     __tablename__ = "category"
-    __table_args__ = (
-        UniqueConstraint("type", "slug", name="uk_type_slug"),
-    )
+    __table_args__ = (UniqueConstraint("type", "slug", name="uk_type_slug"),)
 
     id: Mapped[int] = mapped_column(big_int_pk(), primary_key=True, autoincrement=True)
     type: Mapped[str] = mapped_column(String(16), nullable=False)

@@ -39,7 +39,6 @@ import sys
 # when the User mapper initializes. Without this, the first ORM query
 # raises `InvalidRequestError: expression 'Blog' failed to locate a name`.
 import src.registry  # noqa: F401
-
 from src.apps.user import services
 from src.core.constants import Roles, UserStatus
 from src.core.database import AsyncSessionLocal
@@ -59,9 +58,7 @@ async def _run(args: argparse.Namespace) -> int:
             return 2
 
         # Create or update the super-user.
-        existing = await services.get_user_by_username(
-            db, args.username, include_deleted=True
-        )
+        existing = await services.get_user_by_username(db, args.username, include_deleted=True)
 
         if existing is not None and not args.force:
             print(

@@ -5,7 +5,39 @@ from metadata instead of running migrations.
 Add a line here whenever a new app's models.py is created.
 """
 
-from src.core.database import Base  # noqa: F401
+# Blog
+from src.apps.blog.models import Blog, BlogStat, blog_tag  # noqa: F401
+
+# Category (blog / photo)
+from src.apps.category.models import Category  # noqa: F401
+
+# Comment
+from src.apps.comment.models import Comment  # noqa: F401
+
+# Friend link
+from src.apps.friend_link.models import FriendLink  # noqa: F401
+
+# Media
+from src.apps.media.models import Media  # noqa: F401
+
+# Operation log
+from src.apps.operation_log.models import OperationLog  # noqa: F401
+
+# Photo
+from src.apps.photo.models import Photo, photo_tag  # noqa: F401
+
+# Profile (site facade)
+from src.apps.profile.models import (  # noqa: F401
+    Profile,
+    ProfileContact,
+    ProfileTag,
+)
+
+# Site config
+from src.apps.site_config.models import SiteConfig  # noqa: F401
+
+# Tag (shared by blog / photo / profile)
+from src.apps.tag.models import Tag  # noqa: F401
 
 # RBAC
 from src.apps.user.models import (  # noqa: F401
@@ -15,39 +47,6 @@ from src.apps.user.models import (  # noqa: F401
     role_permission,
     user_role,
 )
-
-# Tag (shared by blog / photo / profile)
-from src.apps.tag.models import Tag  # noqa: F401
-
-# Profile (site facade)
-from src.apps.profile.models import (  # noqa: F401
-    Profile,
-    ProfileContact,
-    ProfileTag,
-)
-
-# Category (blog / photo)
-from src.apps.category.models import Category  # noqa: F401
-
-# Blog
-from src.apps.blog.models import Blog, BlogStat, blog_tag  # noqa: F401
-
-# Comment
-from src.apps.comment.models import Comment  # noqa: F401
-
-# Photo
-from src.apps.photo.models import Photo, photo_tag  # noqa: F401
-
-# Friend link
-from src.apps.friend_link.models import FriendLink  # noqa: F401
-
-# Site config
-from src.apps.site_config.models import SiteConfig  # noqa: F401
-
-# Media
-from src.apps.media.models import Media  # noqa: F401
-
-# Operation log
-from src.apps.operation_log.models import OperationLog  # noqa: F401
+from src.core.database import Base  # noqa: F401
 
 __all__ = ["Base"]

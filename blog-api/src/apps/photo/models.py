@@ -70,7 +70,7 @@ class Photo(Base, TimestampMixin, SoftDeleteMixin):
     is_visible: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     sort: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    category: Mapped["Category | None"] = relationship(back_populates="photos")
-    tags: Mapped[list["Tag"]] = relationship(
+    category: Mapped[Category | None] = relationship(back_populates="photos")
+    tags: Mapped[list[Tag]] = relationship(
         secondary=photo_tag, back_populates="photos", lazy="selectin"
     )

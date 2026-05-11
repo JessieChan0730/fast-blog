@@ -60,15 +60,11 @@ def _client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-async def _login_and_issue(
-    db, *, username: str, password: str, ip: str | None
-) -> TokenResponse:
+async def _login_and_issue(db, *, username: str, password: str, ip: str | None) -> TokenResponse:
     try:
         user = await services.authenticate(db, username=username, password=password)
     except services.AuthError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
     await services.record_login(db, user, ip=ip)
     return TokenResponse(
@@ -97,9 +93,7 @@ async def login_form(
     response_model=TokenResponse,
     summary="Login with a JSON body (preferred from the CMS frontend)",
 )
-async def login_json(
-    db: DBSession, request: Request, payload: LoginRequest
-) -> TokenResponse:
+async def login_json(db: DBSession, request: Request, payload: LoginRequest) -> TokenResponse:
     return await _login_and_issue(
         db,
         username=payload.username,
@@ -109,9 +103,7 @@ async def login_json(
 
 
 @auth_router.post("/refresh", response_model=AccessTokenResponse)
-async def refresh_token(
-    db: DBSession, payload: RefreshRequest
-) -> AccessTokenResponse:
+async def refresh_token(db: DBSession, payload: RefreshRequest) -> AccessTokenResponse:
     try:
         decoded = decode_token(payload.refresh_token, expected_type=TOKEN_TYPE_REFRESH)
     except TokenError as exc:
@@ -122,9 +114,7 @@ async def refresh_token(
     user_id = int(decoded["sub"])
     user = await services.get_user_by_id(db, user_id)
     if user is None or user.status != "normal":
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="User unavailable"
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User unavailable")
     return AccessTokenResponse(access_token=create_access_token(user.id))
 
 
@@ -149,9 +139,7 @@ async def change_my_password(
             new_password=payload.new_password,
         )
     except services.AuthError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -169,9 +157,7 @@ async def list_users_endpoint(
     size: int = Query(20, ge=1, le=100),
     keyword: str | None = Query(None, description="match against username/email/nickname"),
 ) -> PaginatedUsers:
-    items, total = await services.list_users(
-        db, page=page, size=size, keyword=keyword
-    )
+    items, total = await services.list_users(db, page=page, size=size, keyword=keyword)
     return PaginatedUsers(
         total=total,
         page=page,
@@ -276,14 +262,10 @@ async def assign_roles_endpoint(
 async def delete_user_endpoint(
     user_id: int,
     db: DBSession,
-    current_user: Annotated[
-        User, Depends(require_permission(Permissions.USER_DELETE))
-    ],
+    current_user: Annotated[User, Depends(require_permission(Permissions.USER_DELETE))],
 ) -> None:
     if current_user.id == user_id:
-        raise HTTPException(
-            status_code=400, detail="Cannot delete your own account"
-        )
+        raise HTTPException(status_code=400, detail="Cannot delete your own account")
     user = await services.get_user_by_id(db, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -317,9 +299,7 @@ async def get_role_endpoint(
     return role
 
 
-@role_router.post(
-    "", response_model=RoleRead, status_code=status.HTTP_201_CREATED
-)
+@role_router.post("", response_model=RoleRead, status_code=status.HTTP_201_CREATED)
 async def create_role_endpoint(
     payload: RoleCreate,
     db: DBSession,
@@ -349,9 +329,7 @@ async def update_role_endpoint(
     role = await services.get_role_by_id(db, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
-    return await services.update_role(
-        db, role, name=payload.name, description=payload.description
-    )
+    return await services.update_role(db, role, name=payload.name, description=payload.description)
 
 
 @role_router.put("/{role_id}/permissions", response_model=RoleRead)
@@ -410,9 +388,7 @@ async def get_permission_endpoint(
     return perm
 
 
-@permission_router.post(
-    "", response_model=PermissionRead, status_code=status.HTTP_201_CREATED
-)
+@permission_router.post("", response_model=PermissionRead, status_code=status.HTTP_201_CREATED)
 async def create_permission_endpoint(
     payload: PermissionCreate,
     db: DBSession,
@@ -449,9 +425,7 @@ async def update_permission_endpoint(
     )
 
 
-@permission_router.delete(
-    "/{permission_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@permission_router.delete("/{permission_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_permission_endpoint(
     permission_id: int,
     db: DBSession,

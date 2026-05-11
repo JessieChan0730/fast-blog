@@ -6,6 +6,7 @@ from enum import Enum
 
 from pydantic import BaseModel
 
+
 # code 和 message 的枚举
 class ApiStatus(Enum):
     SUCCESS = (0, "success")

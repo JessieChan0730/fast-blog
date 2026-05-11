@@ -166,9 +166,7 @@ async def test_list_blogs_paginates_and_filters(
     assert body["data"]["list"][0]["comments"] == 2
 
 
-async def test_list_blogs_filters_by_tag(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_list_blogs_filters_by_tag(client: AsyncClient, db_session: AsyncSession) -> None:
     await seed_blog_data(db_session)
 
     tag_response = await client.get("/api/v1/blogs", params={"tag": "docker"})
@@ -200,9 +198,7 @@ async def test_search_blogs_hides_unpublished_posts_and_respects_limit(
 ) -> None:
     await seed_blog_data(db_session)
 
-    limited_response = await client.get(
-        "/api/v1/blogs/search", params={"q": "FastAPI", "limit": 1}
-    )
+    limited_response = await client.get("/api/v1/blogs/search", params={"q": "FastAPI", "limit": 1})
     assert limited_response.status_code == 200
     limited_items = limited_response.json()["data"]
     assert len(limited_items) == 1
@@ -236,6 +232,7 @@ async def test_blog_detail_returns_mapped_fields(
     assert sorted(tag["slug"] for tag in data["tags"]) == ["fastapi", "python"]
     assert data["readingMinutes"] == 12
     assert data["comments"] == 2
+
 
 # 测试异常结构是否正常
 async def test_blog_detail_hides_draft_and_deleted_posts(

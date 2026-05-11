@@ -62,19 +62,13 @@ class Blog(Base, TimestampMixin, SoftDeleteMixin):
     )
 
     id: Mapped[int] = mapped_column(big_int_pk(), primary_key=True, autoincrement=True)
-    category_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("category.id"), nullable=False
-    )
-    author_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("user.id"), nullable=False
-    )
+    category_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("category.id"), nullable=False)
+    author_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("user.id"), nullable=False)
 
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     summary: Mapped[str | None] = mapped_column(String(512))
-    content: Mapped[str] = mapped_column(
-        Text().with_variant(LONGTEXT(), "mysql"), nullable=False
-    )
+    content: Mapped[str] = mapped_column(Text().with_variant(LONGTEXT(), "mysql"), nullable=False)
 
     status: Mapped[str] = mapped_column(String(16), default="draft", nullable=False)
     is_pinned: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

@@ -34,3 +34,14 @@ if echo "$CHANGED" | grep -q '^blog-view/'; then
   echo "[pre-push] blog-view build"
   (cd blog-view && pnpm run build) || exit 1
 fi
+
+if echo "$CHANGED" | grep -q '^blog-api/'; then
+  echo "[pre-push] blog-api ruff check"
+  (cd blog-api && uv run ruff check .) || exit 1
+
+  echo "[pre-push] blog-api ruff format check"
+  (cd blog-api && uv run ruff format --check .) || exit 1
+
+  echo "[pre-push] blog-api unit tests"
+  (cd blog-api && APP_ENV=test uv run pytest) || exit 1
+fi

@@ -4,3 +4,17 @@ if echo "$STAGED" | grep -q '^blog-view/'; then
   echo "[pre-commit] blog-view lint-staged"
   (cd blog-view && pnpm exec lint-staged) || exit 1
 fi
+
+BLOG_API_PY=$(printf '%s\n' "$STAGED" | grep '^blog-api/.*\.py$' || true)
+
+if [ -n "$BLOG_API_PY" ]; then
+  BLOG_API_LOCAL_PY=$(printf '%s\n' "$BLOG_API_PY" | sed 's#^blog-api/##')
+
+  echo "[pre-commit] blog-api ruff check"
+  (cd blog-api && printf '%s\n' "$BLOG_API_LOCAL_PY" | xargs uv run ruff check --fix) || exit 1
+
+  echo "[pre-commit] blog-api ruff format"
+  (cd blog-api && printf '%s\n' "$BLOG_API_LOCAL_PY" | xargs uv run ruff format) || exit 1
+
+  printf '%s\n' "$BLOG_API_PY" | xargs git add --
+fi

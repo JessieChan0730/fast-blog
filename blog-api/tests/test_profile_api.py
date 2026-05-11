@@ -122,15 +122,9 @@ async def test_get_profile_orders_contacts_and_tags_by_sort(
         id=1,
         nickname="Solo",
         contacts=[
-            ProfileContact(
-                platform_key="steam", url="https://steam.example/u/1", sort=2
-            ),
-            ProfileContact(
-                platform_key="github", url="https://github.com/solo", sort=0
-            ),
-            ProfileContact(
-                platform_key="twitter", url="https://twitter.com/solo", sort=1
-            ),
+            ProfileContact(platform_key="steam", url="https://steam.example/u/1", sort=2),
+            ProfileContact(platform_key="github", url="https://github.com/solo", sort=0),
+            ProfileContact(platform_key="twitter", url="https://twitter.com/solo", sort=1),
         ],
     )
     profile.tag_associations = [

@@ -6,7 +6,7 @@ free of FastAPI imports so it can be reused in scripts and tests.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from jose import JWTError, jwt
@@ -35,7 +35,7 @@ def _create_token(
     expires_delta: timedelta,
     extra: dict[str, Any] | None = None,
 ) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": str(subject),
         "iat": now,
@@ -47,9 +47,7 @@ def _create_token(
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
-def create_access_token(
-    subject: str | int, extra: dict[str, Any] | None = None
-) -> str:
+def create_access_token(subject: str | int, extra: dict[str, Any] | None = None) -> str:
     return _create_token(
         subject,
         token_type=TOKEN_TYPE_ACCESS,

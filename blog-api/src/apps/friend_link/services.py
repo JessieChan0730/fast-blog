@@ -23,9 +23,7 @@ async def list_public_friend_links(db: AsyncSession) -> list[FriendLink]:
     return list((await db.execute(stmt)).scalars().all())
 
 
-async def create_friend_link_application(
-    db: AsyncSession, payload: FriendLinkApply
-) -> FriendLink:
+async def create_friend_link_application(db: AsyncSession, payload: FriendLinkApply) -> FriendLink:
     friend_link = FriendLink(
         name=payload.name,
         url=payload.url,

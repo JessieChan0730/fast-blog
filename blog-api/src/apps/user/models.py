@@ -78,13 +78,13 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime)
 
-    roles: Mapped[list["Role"]] = relationship(
+    roles: Mapped[list[Role]] = relationship(
         secondary=user_role,
         back_populates="users",
         lazy="selectin",
     )
-    blogs: Mapped[list["Blog"]] = relationship(back_populates="author")
-    media_uploads: Mapped[list["Media"]] = relationship(back_populates="uploader")
+    blogs: Mapped[list[Blog]] = relationship(back_populates="author")
+    media_uploads: Mapped[list[Media]] = relationship(back_populates="uploader")
 
 
 class Role(Base, TimestampMixin):
@@ -95,10 +95,8 @@ class Role(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     description: Mapped[str | None] = mapped_column(String(255))
 
-    users: Mapped[list["User"]] = relationship(
-        secondary=user_role, back_populates="roles"
-    )
-    permissions: Mapped[list["Permission"]] = relationship(
+    users: Mapped[list[User]] = relationship(secondary=user_role, back_populates="roles")
+    permissions: Mapped[list[Permission]] = relationship(
         secondary=role_permission,
         back_populates="roles",
         lazy="selectin",
@@ -115,6 +113,6 @@ class Permission(Base, CreatedAtMixin):
     group: Mapped[str] = mapped_column(String(32), nullable=False)
     description: Mapped[str | None] = mapped_column(String(255))
 
-    roles: Mapped[list["Role"]] = relationship(
+    roles: Mapped[list[Role]] = relationship(
         secondary=role_permission, back_populates="permissions"
     )

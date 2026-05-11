@@ -112,9 +112,7 @@ async def test_apply_friend_link_creates_pending_application(
     created_id = body["data"]["id"]
 
     row = (
-        await db_session.execute(
-            select(FriendLink).where(FriendLink.id == created_id)
-        )
+        await db_session.execute(select(FriendLink).where(FriendLink.id == created_id))
     ).scalar_one()
     assert row.name == "Applicant"
     assert row.url == "https://applicant.example.com"
@@ -140,9 +138,7 @@ async def test_apply_friend_link_accepts_empty_optional_email(
     assert response.status_code == 201
     created_id = response.json()["data"]["id"]
     row = (
-        await db_session.execute(
-            select(FriendLink).where(FriendLink.id == created_id)
-        )
+        await db_session.execute(select(FriendLink).where(FriendLink.id == created_id))
     ).scalar_one()
     assert row.email is None
 

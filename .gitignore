@@ -1,1 +1,8 @@
 .husky/_/
+prompt/*
+notice/*
+trash/*
+
+# Node tooling
+node_modules/
+.pnpm-store/

@@ -56,7 +56,7 @@ pnpm check        # 一键跑 lint + type-check + i18n + test:run
 
 ### 2.2 提交信息（Conventional Commits）
 
-提交信息由 [commitlint](https://commitlint.js.org) 强制校验，必须遵循 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：
+提交信息由仓库根目录的 `commit-msg` 钩子直接校验，必须遵循 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)：
 
 ```
 <type>(<scope>): <subject>
@@ -110,7 +110,7 @@ chore(ci): add github actions workflow
 
 ### 3.2 commit-msg（提交信息校验）
 
-`commitlint` 校验提交信息格式，规则见 §2.2。
+仓库根目录的 `commit-msg` 钩子直接校验提交信息格式，规则见 §2.2，不再依赖外部 Node 提交校验包。
 
 ### 3.3 pre-push（推送前，全量检查）
 

@@ -30,20 +30,18 @@ class Profile(Base, TimestampMixin):
     nickname: Mapped[str] = mapped_column(String(64), nullable=False)
     avatar: Mapped[str | None] = mapped_column(String(512))
     signature: Mapped[str | None] = mapped_column(String(255))
-    bio: Mapped[str | None] = mapped_column(
-        Text().with_variant(MEDIUMTEXT(), "mysql")
-    )
+    bio: Mapped[str | None] = mapped_column(Text().with_variant(MEDIUMTEXT(), "mysql"))
     location: Mapped[str | None] = mapped_column(String(128))
     mbti: Mapped[str | None] = mapped_column(String(8))
     job: Mapped[str | None] = mapped_column(String(64))
 
-    contacts: Mapped[list["ProfileContact"]] = relationship(
+    contacts: Mapped[list[ProfileContact]] = relationship(
         back_populates="profile",
         cascade="all, delete-orphan",
         order_by="ProfileContact.sort",
         lazy="selectin",
     )
-    tag_associations: Mapped[list["ProfileTag"]] = relationship(
+    tag_associations: Mapped[list[ProfileTag]] = relationship(
         back_populates="profile",
         cascade="all, delete-orphan",
         order_by="ProfileTag.sort",
@@ -66,7 +64,7 @@ class ProfileContact(Base):
     url: Mapped[str] = mapped_column(String(512), nullable=False)
     sort: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    profile: Mapped["Profile"] = relationship(back_populates="contacts")
+    profile: Mapped[Profile] = relationship(back_populates="contacts")
 
 
 class ProfileTag(Base):
@@ -84,5 +82,5 @@ class ProfileTag(Base):
     )
     sort: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    profile: Mapped["Profile"] = relationship(back_populates="tag_associations")
-    tag: Mapped["Tag"] = relationship(lazy="joined")
+    profile: Mapped[Profile] = relationship(back_populates="tag_associations")
+    tag: Mapped[Tag] = relationship(lazy="joined")

@@ -27,19 +27,13 @@ api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth", tags=["auth"])
 api_router.include_router(user_router, prefix="/users", tags=["users"])
 api_router.include_router(role_router, prefix="/roles", tags=["roles"])
-api_router.include_router(
-    permission_router, prefix="/permissions", tags=["permissions"]
-)
+api_router.include_router(permission_router, prefix="/permissions", tags=["permissions"])
 api_router.include_router(blog_router, prefix="/blogs", tags=["blogs"])
 api_router.include_router(category_router, prefix="/categories", tags=["categories"])
 api_router.include_router(photo_router, prefix="/photos", tags=["photos"])
 api_router.include_router(profile_router, prefix="/profile", tags=["profile"])
-api_router.include_router(
-    site_config_router, prefix="/site-config", tags=["site-config"]
-)
-api_router.include_router(
-    friend_link_router, prefix="/friend-links", tags=["friend-links"]
-)
+api_router.include_router(site_config_router, prefix="/site-config", tags=["site-config"])
+api_router.include_router(friend_link_router, prefix="/friend-links", tags=["friend-links"])
 # Comment routes are nested under /blogs/{blog_id}/comments — declared on
 # each handler, so the router is mounted at the api root without a prefix.
 api_router.include_router(comment_router, tags=["comments"])

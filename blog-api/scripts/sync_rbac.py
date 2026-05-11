@@ -17,7 +17,6 @@ import asyncio
 # strings can resolve when mappers initialize. See create_superuser.py
 # for the same comment.
 import src.registry  # noqa: F401
-
 from src.apps.user import services
 from src.core.database import AsyncSessionLocal
 
@@ -36,8 +35,7 @@ async def _run() -> int:
 
     if result["added_roles"]:
         print(
-            f"+ inserted {len(result['added_roles'])} role(s): "
-            f"{', '.join(result['added_roles'])}"
+            f"+ inserted {len(result['added_roles'])} role(s): {', '.join(result['added_roles'])}"
         )
     else:
         print("= no new roles to insert")

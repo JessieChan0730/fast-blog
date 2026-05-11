@@ -8,9 +8,6 @@ __pycache__/
 venv/
 env/
 
-# uv
-uv.lock
-
 # Distribution / packaging
 build/
 dist/

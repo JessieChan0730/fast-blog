@@ -101,9 +101,7 @@ async def test_sqlalchemy_error_handler_hides_debug_data_when_disabled(
 ) -> None:
     monkeypatch.setattr(settings, "APP_DEBUG", False)
 
-    response = await sqlalchemy_error_handler(
-        _request(), SQLAlchemyError("database unavailable")
-    )
+    response = await sqlalchemy_error_handler(_request(), SQLAlchemyError("database unavailable"))
 
     assert response.status_code == 500
     assert _body(response) == {

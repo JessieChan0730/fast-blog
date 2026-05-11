@@ -1,0 +1,49 @@
+name: blog-api CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'blog-api/**'
+      - '.github/workflows/blog-api-ci.yml'
+  pull_request:
+    paths:
+      - 'blog-api/**'
+      - '.github/workflows/blog-api-ci.yml'
+
+defaults:
+  run:
+    working-directory: blog-api
+
+jobs:
+  quality:
+    name: lint / format / test
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: blog-api/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --locked --all-groups
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Unit tests
+        run: uv run pytest --cov=src --cov-report=term-missing

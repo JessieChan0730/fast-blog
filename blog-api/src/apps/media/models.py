@@ -38,4 +38,4 @@ class Media(Base, CreatedAtMixin):
     hash: Mapped[str | None] = mapped_column(String(64))
     ref_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
-    uploader: Mapped["User | None"] = relationship(back_populates="media_uploads")
+    uploader: Mapped[User | None] = relationship(back_populates="media_uploads")

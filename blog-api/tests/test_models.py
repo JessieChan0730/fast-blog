@@ -25,9 +25,7 @@ async def test_create_user_defaults(db_session: AsyncSession) -> None:
     db_session.add(user)
     await db_session.commit()
 
-    fetched = (
-        await db_session.execute(select(User).where(User.username == "alice"))
-    ).scalar_one()
+    fetched = (await db_session.execute(select(User).where(User.username == "alice"))).scalar_one()
     assert fetched.id is not None
     assert fetched.is_super is False
     assert fetched.status == "normal"
@@ -93,9 +91,7 @@ async def test_comment_self_reference(db_session: AsyncSession) -> None:
     db_session.add(blog)
     await db_session.flush()
 
-    parent = Comment(
-        blog_id=blog.id, nickname="A", email="a@x.com", content="hi"
-    )
+    parent = Comment(blog_id=blog.id, nickname="A", email="a@x.com", content="hi")
     db_session.add(parent)
     await db_session.flush()
     parent.root_id = parent.id
@@ -112,8 +108,10 @@ async def test_comment_self_reference(db_session: AsyncSession) -> None:
     await db_session.commit()
 
     children = (
-        await db_session.execute(select(Comment).where(Comment.parent_id == parent.id))
-    ).scalars().all()
+        (await db_session.execute(select(Comment).where(Comment.parent_id == parent.id)))
+        .scalars()
+        .all()
+    )
     assert len(children) == 1
     assert children[0].content == "reply"
 

@@ -25,12 +25,9 @@ PUBLIC_COMMENT_STATUSES = (CommentStatus.APPROVED, CommentStatus.PENDING)
 
 
 def _public_blog_base_query() -> Select[tuple[Blog]]:
-    return (
-        select(Blog)
-        .where(
-            Blog.status == BlogStatus.PUBLISHED,
-            Blog.deleted_at.is_(None),
-        )
+    return select(Blog).where(
+        Blog.status == BlogStatus.PUBLISHED,
+        Blog.deleted_at.is_(None),
     )
 
 
@@ -63,11 +60,15 @@ async def list_blogs(
     count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
     total = (await db.execute(count_stmt)).scalar_one()
 
-    stmt = stmt.order_by(
-        Blog.is_pinned.desc(),
-        Blog.published_at.desc(),
-        Blog.id.desc(),
-    ).offset((page - 1) * page_size).limit(page_size)
+    stmt = (
+        stmt.order_by(
+            Blog.is_pinned.desc(),
+            Blog.published_at.desc(),
+            Blog.id.desc(),
+        )
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
     items = list((await db.execute(stmt)).scalars().all())
     return items, total
 
@@ -122,9 +123,7 @@ async def list_related_blogs(
     return list((await db.execute(stmt)).scalars().all())
 
 
-async def get_visible_comment_counts(
-    db: AsyncSession, blog_ids: Iterable[int]
-) -> dict[int, int]:
+async def get_visible_comment_counts(db: AsyncSession, blog_ids: Iterable[int]) -> dict[int, int]:
     ids = list(dict.fromkeys(blog_ids))
     if not ids:
         return {}
@@ -169,10 +168,7 @@ def to_blog_post_read(blog: Blog, *, comment_count: int = 0) -> BlogPostRead:
             count=None,
         )
 
-    tags = [
-        BlogTagRead(id=tag.id, name=tag.name, slug=tag.slug, count=None)
-        for tag in blog.tags
-    ]
+    tags = [BlogTagRead(id=tag.id, name=tag.name, slug=tag.slug, count=None) for tag in blog.tags]
 
     stat = blog.stat or BlogStat(view_count=0, like_count=0)
     return BlogPostRead(

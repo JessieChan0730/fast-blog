@@ -50,8 +50,8 @@ class Comment(Base, TimestampMixin):
     ip: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(255))
 
-    blog: Mapped["Blog"] = relationship(back_populates="comments")
-    parent: Mapped["Comment | None"] = relationship(
+    blog: Mapped[Blog] = relationship(back_populates="comments")
+    parent: Mapped[Comment | None] = relationship(
         "Comment",
         remote_side="Comment.id",
         foreign_keys="Comment.parent_id",

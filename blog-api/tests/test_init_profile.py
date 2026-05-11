@@ -75,9 +75,7 @@ async def test_init_profile_creates_full_payload(
     await init_script._init_profile(db_session)
 
     profile = (
-        await db_session.execute(
-            select(Profile).where(Profile.id == PROFILE_SINGLETON_ID)
-        )
+        await db_session.execute(select(Profile).where(Profile.id == PROFILE_SINGLETON_ID))
     ).scalar_one()
     assert profile.nickname == "Neo"
     assert profile.avatar == "/static/avatar.png"
@@ -88,10 +86,10 @@ async def test_init_profile_creates_full_payload(
     assert profile.job == "Operator"
 
     contacts = (
-        await db_session.execute(
-            select(ProfileContact).order_by(ProfileContact.sort.asc())
-        )
-    ).scalars().all()
+        (await db_session.execute(select(ProfileContact).order_by(ProfileContact.sort.asc())))
+        .scalars()
+        .all()
+    )
     assert [contact.platform_key for contact in contacts] == [
         "x",
         "ins",
@@ -118,8 +116,10 @@ async def test_init_profile_creates_full_payload(
     ]
 
     links = (
-        await db_session.execute(select(ProfileTag).order_by(ProfileTag.sort.asc()))
-    ).scalars().all()
+        (await db_session.execute(select(ProfileTag).order_by(ProfileTag.sort.asc())))
+        .scalars()
+        .all()
+    )
     assert [(link.profile_id, link.tag_id, link.sort) for link in links] == [
         (PROFILE_SINGLETON_ID, tags[0].id, 0),
         (PROFILE_SINGLETON_ID, tags[1].id, 1),
@@ -180,9 +180,7 @@ async def test_init_profile_fills_only_missing_existing_values(
     await init_script._init_profile(db_session)
 
     profile = (
-        await db_session.execute(
-            select(Profile).where(Profile.id == PROFILE_SINGLETON_ID)
-        )
+        await db_session.execute(select(Profile).where(Profile.id == PROFILE_SINGLETON_ID))
     ).scalar_one()
     assert profile.nickname == "Existing"
     assert profile.signature == "keep me"
@@ -190,9 +188,7 @@ async def test_init_profile_fills_only_missing_existing_values(
 
     contacts = {
         contact.platform_key: contact
-        for contact in (
-            await db_session.execute(select(ProfileContact))
-        ).scalars().all()
+        for contact in (await db_session.execute(select(ProfileContact))).scalars().all()
     }
     assert contacts["github"].label == "custom"
     assert contacts["github"].icon == "/custom.svg"

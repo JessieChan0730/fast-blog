@@ -41,9 +41,7 @@ async def list_blog_comments_endpoint(
     if blog is None:
         raise HTTPException(status_code=404, detail="Blog not found")
 
-    items, total = await list_blog_comments(
-        db, blog_id=blog_id, page=page, page_size=page_size
-    )
+    items, total = await list_blog_comments(db, blog_id=blog_id, page=page, page_size=page_size)
     return success(
         PaginatedComments(
             list=items,
@@ -69,9 +67,7 @@ async def create_blog_comment_endpoint(
     if blog is None:
         raise HTTPException(status_code=404, detail="Blog not found")
     if not blog.allow_comment:
-        raise HTTPException(
-            status_code=403, detail="Comments are disabled for this post"
-        )
+        raise HTTPException(status_code=403, detail="Comments are disabled for this post")
 
     ip = request.client.host if request.client else None
     user_agent = request.headers.get("user-agent")

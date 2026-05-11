@@ -44,9 +44,7 @@ async def list_blog_comments(
         Comment.parent_id.is_(None),
     )
 
-    total_stmt = select(func.count()).select_from(
-        select(Comment.id).where(*top_filters).subquery()
-    )
+    total_stmt = select(func.count()).select_from(select(Comment.id).where(*top_filters).subquery())
     total = (await db.execute(total_stmt)).scalar_one()
 
     top_stmt = (
@@ -111,9 +109,7 @@ async def create_comment(
                 detail="Parent comment does not belong to this post",
             )
         if parent.status not in PUBLIC_COMMENT_STATUSES:
-            raise HTTPException(
-                status_code=400, detail="Parent comment is not available"
-            )
+            raise HTTPException(status_code=400, detail="Parent comment is not available")
 
     comment = Comment(
         blog_id=blog_id,
@@ -139,9 +135,7 @@ async def create_comment(
     return comment
 
 
-def to_comment_read(
-    comment: Comment, *, children: list[Comment] | None = None
-) -> CommentRead:
+def to_comment_read(comment: Comment, *, children: list[Comment] | None = None) -> CommentRead:
     return CommentRead(
         id=comment.id,
         post_id=comment.blog_id,

@@ -109,9 +109,7 @@ async def seed_comment_data(
         content="Other blog top-level",
         status=CommentStatus.APPROVED,
     )
-    db_session.add_all(
-        [c_top1, c_top2, c_top_pending, c_top_rejected, c_top_spam, c_other]
-    )
+    db_session.add_all([c_top1, c_top2, c_top_pending, c_top_rejected, c_top_spam, c_other])
     await db_session.flush()
 
     # Set root_id for top-level rows (per the model's docstring).
