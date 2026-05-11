@@ -29,4 +29,4 @@ Recent history uses Conventional Commit prefixes such as `feat:` and `fix:` with
 Do not create a new Alembic revision unless you changed models. For config, use `.env.example` as the reference, keep secrets out of version control, and set `APP_ENV` explicitly (`dev`, `test`, or `prod`) before running commands.
 
 ## Quality Gates
-Shared Husky hooks live at the repository root and dispatch by changed path. `blog-api/**` changes run Ruff and pytest; `blog-view/**` changes run the frontend checks; `commit-msg` is global and enforces Conventional Commits. See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the exact local and CI commands.
+Shared Husky hooks live at the repository root and dispatch by changed path. `blog-api/**` changes run Ruff and pytest; `blog-view/**` changes run the frontend checks; `commit-msg` is global and enforces Conventional Commits. See [`CONTRIBUTING.md`](../CONTRIBUTING.md) for the exact local and CI commands.
