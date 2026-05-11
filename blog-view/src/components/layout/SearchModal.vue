@@ -115,102 +115,107 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <BaseDialog v-model="open" title="搜索博客" size="md" panel-class="!rounded-lg">
-    <div
-      class="flex items-center rounded-md bg-bg-subtle pl-3 focus-within:ring-2 focus-within:ring-fg/20"
-    >
-      <svg
-        class="shrink-0 text-fg-subtle"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-      >
-        <circle cx="11" cy="11" r="7" />
-        <path d="M20 20l-3-3" stroke-linecap="round" />
-      </svg>
-      <input
-        ref="inputRef"
-        v-model="keyword"
-        type="text"
-        role="combobox"
-        aria-controls="search-result-list"
-        :aria-expanded="posts.length > 0"
-        :aria-activedescendant="activeResultId"
-        placeholder="输入关键词..."
-        class="flex-1 bg-transparent py-3 pl-[5px] pr-4 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
-        @keydown="onSearchKeydown"
-      />
-    </div>
-
-    <div class="mt-3" :class="{ 'min-h-24': keyword.trim() }">
-      <p v-if="!keyword.trim()" class="px-1 text-xs text-fg-subtle">
-        输入博客标题或摘要关键词，下面会实时显示搜索结果。
-      </p>
-
+  <BaseDialog v-model="open" title="搜索博客" size="md" mobile-variant="fullscreen" panel-class="md:!rounded-lg">
+    <div class="flex flex-col h-full md:h-auto">
       <div
-        v-else-if="error"
-        class="rounded-md border border-red-500/25 bg-red-500/5 px-3 py-2 text-xs text-red-600"
+        class="shrink-0 flex items-center rounded-md bg-bg-subtle pl-3 focus-within:ring-2 focus-within:ring-fg/20"
       >
-        {{ error }}
-      </div>
-
-      <div
-        v-else-if="loading && !posts.length"
-        class="flex items-center gap-2 px-1 py-4 text-xs text-fg-subtle"
-      >
-        <span
-          class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
-          aria-hidden="true"
-        />
-        正在搜索...
-      </div>
-
-      <p v-else-if="result && !posts.length" class="px-1 py-4 text-xs text-fg-subtle">
-        没有找到匹配的博客。
-      </p>
-
-      <ul
-        id="search-result-list"
-        ref="resultListRef"
-        v-else
-        role="listbox"
-        class="search-result-list max-h-80 overflow-y-auto rounded-md border border-border/70"
-        :class="{ 'is-scrolling': isScrolling }"
-        @scroll="onResultScroll"
-      >
-        <li
-          v-for="(post, index) in posts"
-          :key="post.id"
-          class="border-b border-border/60 last:border-b-0"
+        <svg
+          class="shrink-0 text-fg-subtle"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
         >
-          <button
-            :id="`search-result-option-${index}`"
-            type="button"
-            role="option"
-            :aria-selected="activeIndex === index"
-            :data-search-result-index="index"
-            class="block w-full px-3 py-3 text-left transition-colors focus:outline-none"
-            :class="
-              activeIndex === index
-                ? 'bg-bg-subtle ring-1 ring-inset ring-fg/10'
-                : 'hover:bg-bg-subtle focus:bg-bg-subtle'
-            "
-            @mouseenter="activeIndex = index"
-            @click="goToPost(post)"
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3-3" stroke-linecap="round" />
+        </svg>
+        <input
+          ref="inputRef"
+          v-model="keyword"
+          type="text"
+          role="combobox"
+          aria-controls="search-result-list"
+          :aria-expanded="posts.length > 0"
+          :aria-activedescendant="activeResultId"
+          placeholder="输入关键词..."
+          class="flex-1 bg-transparent py-3 pl-[5px] pr-4 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
+          @keydown="onSearchKeydown"
+        />
+      </div>
+
+      <div
+        class="mt-3 flex-1 min-h-0 flex flex-col md:block md:flex-none"
+        :class="{ 'min-h-24': keyword.trim() }"
+      >
+        <p v-if="!keyword.trim()" class="px-1 text-xs text-fg-subtle">
+          输入博客标题或摘要关键词，下面会实时显示搜索结果。
+        </p>
+
+        <div
+          v-else-if="error"
+          class="rounded-md border border-red-500/25 bg-red-500/5 px-3 py-2 text-xs text-red-600"
+        >
+          {{ error }}
+        </div>
+
+        <div
+          v-else-if="loading && !posts.length"
+          class="flex items-center gap-2 px-1 py-4 text-xs text-fg-subtle"
+        >
+          <span
+            class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+            aria-hidden="true"
+          />
+          正在搜索...
+        </div>
+
+        <p v-else-if="result && !posts.length" class="px-1 py-4 text-xs text-fg-subtle">
+          没有找到匹配的博客。
+        </p>
+
+        <ul
+          id="search-result-list"
+          ref="resultListRef"
+          v-else
+          role="listbox"
+          class="search-result-list flex-1 min-h-0 overflow-y-auto rounded-md border border-border/70 md:flex-none md:max-h-80"
+          :class="{ 'is-scrolling': isScrolling }"
+          @scroll="onResultScroll"
+        >
+          <li
+            v-for="(post, index) in posts"
+            :key="post.id"
+            class="border-b border-border/60 last:border-b-0"
           >
-            <span class="block text-sm font-medium text-fg">{{ post.title }}</span>
-            <span
-              v-if="post.excerpt"
-              class="mt-1 line-clamp-2 block text-xs leading-5 text-fg-muted"
+            <button
+              :id="`search-result-option-${index}`"
+              type="button"
+              role="option"
+              :aria-selected="activeIndex === index"
+              :data-search-result-index="index"
+              class="block w-full px-3 py-3 text-left transition-colors focus:outline-none"
+              :class="
+                activeIndex === index
+                  ? 'bg-bg-subtle ring-1 ring-inset ring-fg/10'
+                  : 'hover:bg-bg-subtle focus:bg-bg-subtle'
+              "
+              @mouseenter="activeIndex = index"
+              @click="goToPost(post)"
             >
-              {{ post.excerpt }}
-            </span>
-          </button>
-        </li>
-      </ul>
+              <span class="block text-sm font-medium text-fg">{{ post.title }}</span>
+              <span
+                v-if="post.excerpt"
+                class="mt-1 line-clamp-2 block text-xs leading-5 text-fg-muted"
+              >
+                {{ post.excerpt }}
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
     </div>
   </BaseDialog>
 </template>

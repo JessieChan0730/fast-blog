@@ -119,7 +119,8 @@ watch(
   <BaseDialog
     :model-value="props.modelValue"
     :title="t('friends.applyModal.title')"
-    panel-class="!rounded-lg"
+    mobile-variant="bottom-sheet"
+    panel-class="md:!rounded-lg"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <form id="friend-link-apply-form" class="space-y-3" @submit.prevent="onSubmit">

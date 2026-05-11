@@ -10,11 +10,13 @@ interface Props {
   size?: 'sm' | 'md' | 'lg'
   closeOnBackdrop?: boolean
   panelClass?: string
+  mobileVariant?: 'fullscreen' | 'bottom-sheet' | 'center'
 }
 
 withDefaults(defineProps<Props>(), {
   size: 'md',
   closeOnBackdrop: true,
+  mobileVariant: 'center',
 })
 
 const emit = defineEmits<{
@@ -28,6 +30,7 @@ const emit = defineEmits<{
     :size="size"
     :close-on-backdrop="closeOnBackdrop"
     :panel-class="panelClass"
+    :mobile-variant="mobileVariant"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <template v-if="title || description || $slots.header" #header>
