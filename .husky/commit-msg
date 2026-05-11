@@ -1,0 +1,7 @@
+COMMIT_MSG_FILE=$1
+case "$COMMIT_MSG_FILE" in
+  /*) ;;
+  *) COMMIT_MSG_FILE="$(pwd)/$COMMIT_MSG_FILE" ;;
+esac
+
+(cd blog-view && pnpm exec commitlint --edit "$COMMIT_MSG_FILE")

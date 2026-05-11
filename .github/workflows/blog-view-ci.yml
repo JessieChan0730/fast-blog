@@ -1,0 +1,54 @@
+name: blog-view CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'blog-view/**'
+      - '.github/workflows/blog-view-ci.yml'
+  pull_request:
+    paths:
+      - 'blog-view/**'
+      - '.github/workflows/blog-view-ci.yml'
+
+defaults:
+  run:
+    working-directory: blog-view
+
+jobs:
+  quality:
+    name: lint / typecheck / i18n / test / build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+          cache-dependency-path: blog-view/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type check
+        run: pnpm type-check
+
+      - name: i18n check
+        run: pnpm check:i18n
+
+      - name: Unit tests
+        run: pnpm test:run
+
+      - name: Build
+        run: pnpm build

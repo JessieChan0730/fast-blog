@@ -1,0 +1,6 @@
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+
+if echo "$STAGED" | grep -q '^blog-view/'; then
+  echo "[pre-commit] blog-view lint-staged"
+  (cd blog-view && pnpm exec lint-staged) || exit 1
+fi

@@ -1,0 +1,20 @@
+# 已知遗留的中文硬编码文件（i18n 检查豁免清单）。
+#
+# 新增代码不允许硬编码中文，必须走 src/locales/{zh-CN,en-US}.ts + t('key')。
+# 本清单中的文件是历史遗留，临时豁免以保证当前 CI 可绿。
+#
+# TODO: 逐步将这些文件中的字面量迁移到 src/locales/{zh-CN,en-US}.ts，
+#       迁移完成后从本文件中删除对应行。
+#
+# 规则：
+#   - 每行一个相对仓库根（blog-view/）的 posix 路径
+#   - # 开头为注释行
+#   - 空行被忽略
+
+src/components/common/LoadingState.vue
+src/components/common/EmptyState.vue
+src/components/blog/RelatedArticleList.vue
+src/components/layout/SearchModal.vue
+src/components/friend-link/FriendLinkCard.vue
+src/pages/blog/BlogDetailPage.vue
+src/stores/app.store.ts

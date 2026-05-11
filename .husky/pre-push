@@ -1,0 +1,36 @@
+CHANGED=""
+EMPTY_TREE=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then
+    continue
+  fi
+
+  if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+    RANGE="$EMPTY_TREE..$local_sha"
+  else
+    RANGE="$remote_sha..$local_sha"
+  fi
+
+  CHANGED="$CHANGED
+$(git diff --name-only "$RANGE")"
+done
+
+if [ -z "$CHANGED" ]; then
+  if git rev-parse --verify @{push} >/dev/null 2>&1; then
+    CHANGED=$(git diff --name-only @{push}..HEAD)
+  else
+    CHANGED=$(git diff --name-only HEAD~1..HEAD 2>/dev/null || git diff --name-only --cached)
+  fi
+fi
+
+if echo "$CHANGED" | grep -q '^blog-view/'; then
+  echo "[pre-push] blog-view type-check"
+  (cd blog-view && pnpm run type-check) || exit 1
+
+  echo "[pre-push] blog-view unit tests"
+  (cd blog-view && pnpm exec vitest run --passWithNoTests) || exit 1
+
+  echo "[pre-push] blog-view build"
+  (cd blog-view && pnpm run build) || exit 1
+fi
