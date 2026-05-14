@@ -12,5 +12,28 @@
     "title": "Dashboard",
     "analytics": "Analytics",
     "workspace": "Workspace"
+  },
+  "content": {
+    "title": "Content",
+    "articles": "Articles",
+    "categories": "Categories",
+    "comments": "Comments"
+  },
+  "photos": {
+    "title": "Photo Wall"
+  },
+  "friendLinks": {
+    "title": "Friend Links"
+  },
+  "site": {
+    "title": "Site",
+    "profile": "Owner Profile",
+    "config": "Site Config"
+  },
+  "system": {
+    "title": "System",
+    "users": "Users",
+    "roles": "Roles",
+    "permissions": "Permissions"
   }
 }

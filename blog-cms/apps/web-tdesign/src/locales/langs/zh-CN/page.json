@@ -12,5 +12,28 @@
     "title": "概览",
     "analytics": "分析页",
     "workspace": "工作台"
+  },
+  "content": {
+    "title": "内容管理",
+    "articles": "文章管理",
+    "categories": "分类管理",
+    "comments": "评论管理"
+  },
+  "photos": {
+    "title": "照片墙"
+  },
+  "friendLinks": {
+    "title": "友情链接"
+  },
+  "site": {
+    "title": "站点设置",
+    "profile": "主理人资料",
+    "config": "站点配置"
+  },
+  "system": {
+    "title": "系统管理",
+    "users": "用户管理",
+    "roles": "角色管理",
+    "permissions": "权限管理"
   }
 }
