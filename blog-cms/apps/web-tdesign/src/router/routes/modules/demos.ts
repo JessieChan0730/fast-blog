@@ -5,6 +5,7 @@ import { $t } from '#/locales';
 const routes: RouteRecordRaw[] = [
   {
     meta: {
+      authority: ['admin'],
       icon: 'ic:baseline-view-in-ar',
       keepAlive: true,
       order: 1000,
@@ -15,6 +16,7 @@ const routes: RouteRecordRaw[] = [
     children: [
       {
         meta: {
+          authority: ['admin'],
           title: $t('demos.tdesign'),
         },
         name: 'TDesignDemos',

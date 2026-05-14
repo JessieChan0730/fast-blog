@@ -107,6 +107,13 @@ function setupAccessGuard(router: Router) {
     accessStore.setAccessMenus(accessibleMenus);
     accessStore.setAccessRoutes(accessibleRoutes);
     accessStore.setIsAccessChecked(true);
+
+    // 无任何可访问路由（用户未分配角色或角色未授权任何业务模块），
+    // 兜底跳转到 /no-permission，避免落到 defaultHomePath 出现白屏。
+    if (accessibleRoutes.length === 0) {
+      return { path: '/no-permission', replace: true };
+    }
+
     const redirectPath = (from.query.redirect ??
       (to.path === preferences.app.defaultHomePath
         ? userInfo.homePath || preferences.app.defaultHomePath

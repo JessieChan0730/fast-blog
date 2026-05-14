@@ -17,6 +17,7 @@ import { $t } from '#/locales';
 const routes: RouteRecordRaw[] = [
   {
     meta: {
+      authority: ['admin'],
       badgeType: 'dot',
       icon: VBEN_LOGO_URL,
       order: 9998,
@@ -30,6 +31,7 @@ const routes: RouteRecordRaw[] = [
         path: '/vben-admin/document',
         component: IFrameView,
         meta: {
+          authority: ['admin'],
           icon: 'lucide:book-open-text',
           link: VBEN_DOC_URL,
           title: $t('demos.vben.document'),
@@ -40,6 +42,7 @@ const routes: RouteRecordRaw[] = [
         path: '/vben-admin/github',
         component: IFrameView,
         meta: {
+          authority: ['admin'],
           icon: 'mdi:github',
           link: VBEN_GITHUB_URL,
           title: 'Github',
@@ -50,6 +53,7 @@ const routes: RouteRecordRaw[] = [
         path: '/vben-admin/naive',
         component: IFrameView,
         meta: {
+          authority: ['admin'],
           badgeType: 'dot',
           icon: 'logos:naiveui',
           link: VBEN_NAIVE_PREVIEW_URL,
@@ -61,6 +65,7 @@ const routes: RouteRecordRaw[] = [
         path: '/vben-admin/antdv',
         component: IFrameView,
         meta: {
+          authority: ['admin'],
           badgeType: 'dot',
           icon: SvgAntdvLogoIcon,
           link: VBEN_ANT_PREVIEW_URL,
@@ -72,6 +77,7 @@ const routes: RouteRecordRaw[] = [
         path: '/vben-admin/antdv-next',
         component: IFrameView,
         meta: {
+          authority: ['admin'],
           badgeType: 'dot',
           icon: SvgAntdvNextLogoIcon,
           link: VBEN_ANTDV_NEXT_PREVIEW_URL,
@@ -83,6 +89,7 @@ const routes: RouteRecordRaw[] = [
         path: '/vben-admin/ele',
         component: IFrameView,
         meta: {
+          authority: ['admin'],
           badgeType: 'dot',
           icon: 'logos:element',
           link: VBEN_ELE_PREVIEW_URL,
@@ -96,6 +103,7 @@ const routes: RouteRecordRaw[] = [
     path: '/vben-admin/about',
     component: () => import('#/views/_core/about/index.vue'),
     meta: {
+      authority: ['admin'],
       icon: 'lucide:copyright',
       title: $t('demos.vben.about'),
       order: 9999,
@@ -106,6 +114,7 @@ const routes: RouteRecordRaw[] = [
     path: '/profile',
     component: () => import('#/views/_core/profile/index.vue'),
     meta: {
+      authority: ['admin', 'normal_user'],
       icon: 'lucide:user',
       hideInMenu: true,
       title: $t('page.auth.profile'),
