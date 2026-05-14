@@ -7,6 +7,7 @@ import { useAppConfig } from '@vben/hooks';
 import { preferences } from '@vben/preferences';
 import {
   authenticateResponseInterceptor,
+  defaultResponseInterceptor,
   errorMessageResponseInterceptor,
   RequestClient,
 } from '@vben/request';
@@ -72,6 +73,16 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
       return config;
     },
   });
+
+  // 按 responseReturn 解包响应体。blog-api 不使用 { code, data } 包裹，
+  // 客户端默认 responseReturn: 'body'，所以这里 codeField/successCode 形同摆设。
+  client.addResponseInterceptor(
+    defaultResponseInterceptor({
+      codeField: 'code',
+      dataField: 'data',
+      successCode: 0,
+    }),
+  );
 
   // token过期的处理
   client.addResponseInterceptor(
