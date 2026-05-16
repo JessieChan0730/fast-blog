@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import type { VbenFormSchema } from '#/adapter/form';
 
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import { ProfilePasswordSetting, z } from '@vben/common-ui';
 
 import { message } from '#/adapter/tdesign';
+import { changeMyPasswordApi } from '#/api';
+import { useAuthStore } from '#/store';
+
+const authStore = useAuthStore();
+const profilePasswordSettingRef = ref();
+const submitting = ref(false);
 
 const formSchema = computed((): VbenFormSchema[] => {
   return [
@@ -16,6 +22,9 @@ const formSchema = computed((): VbenFormSchema[] => {
       componentProps: {
         placeholder: '请输入旧密码',
       },
+      rules: z
+        .string({ required_error: '请输入旧密码' })
+        .min(1, { message: '请输入旧密码' }),
     },
     {
       fieldName: 'newPassword',
@@ -25,6 +34,10 @@ const formSchema = computed((): VbenFormSchema[] => {
         passwordStrength: true,
         placeholder: '请输入新密码',
       },
+      rules: z
+        .string({ required_error: '请输入新密码' })
+        .min(6, { message: '密码至少 6 位' })
+        .max(128, { message: '密码不能超过 128 位' }),
     },
     {
       fieldName: 'confirmPassword',
@@ -50,13 +63,28 @@ const formSchema = computed((): VbenFormSchema[] => {
   ];
 });
 
-function handleSubmit() {
-  message.success('密码修改成功');
+async function handleSubmit(values: Record<string, any>) {
+  if (submitting.value) return;
+  submitting.value = true;
+  try {
+    await changeMyPasswordApi({
+      new_password: values.newPassword,
+      old_password: values.oldPassword,
+    });
+    message.success('密码已修改，请重新登录');
+    await authStore.logout();
+  } catch (error: any) {
+    const detail =
+      error?.response?.data?.detail ?? error?.message ?? '密码修改失败';
+    message.error(detail);
+  } finally {
+    submitting.value = false;
+  }
 }
 </script>
 <template>
   <ProfilePasswordSetting
-    class="w-1/3"
+    ref="profilePasswordSettingRef"
     :form-schema="formSchema"
     @submit="handleSubmit"
   />

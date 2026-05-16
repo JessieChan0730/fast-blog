@@ -1,43 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-
-import { ProfileSecuritySetting } from '@vben/common-ui';
-
-const formSchema = computed(() => {
-  return [
-    {
-      value: true,
-      fieldName: 'accountPassword',
-      label: '账户密码',
-      description: '当前密码强度：强',
-    },
-    {
-      value: true,
-      fieldName: 'securityPhone',
-      label: '密保手机',
-      description: '已绑定手机：138****8293',
-    },
-    {
-      value: true,
-      fieldName: 'securityQuestion',
-      label: '密保问题',
-      description: '未设置密保问题，密保问题可有效保护账户安全',
-    },
-    {
-      value: true,
-      fieldName: 'securityEmail',
-      label: '备用邮箱',
-      description: '已绑定邮箱：ant***sign.com',
-    },
-    {
-      value: false,
-      fieldName: 'securityMfa',
-      label: 'MFA 设备',
-      description: '未绑定 MFA 设备，绑定后，可以进行二次确认',
-    },
-  ];
-});
+//
+// 该 Tab 依赖的字段（密保手机、密保问题、MFA 等）在 blog-api 尚未实现，
+// 等后端补齐相应模型与接口后再恢复真实表单。
+//
 </script>
 <template>
-  <ProfileSecuritySetting :form-schema="formSchema" />
+  <div
+    class="flex h-60 flex-col items-center justify-center gap-2 text-muted-foreground"
+  >
+    <span class="text-base font-medium">安全设置 · 即将推出</span>
+    <span class="text-xs">
+      后端尚未实现密保手机 / 密保问题 / MFA 等字段，将在后续版本中接入
+    </span>
+  </div>
 </template>

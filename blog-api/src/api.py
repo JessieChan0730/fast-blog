@@ -11,6 +11,7 @@ from src.apps.blog.routes import router as blog_router
 from src.apps.category.routes import router as category_router
 from src.apps.comment.routes import router as comment_router
 from src.apps.friend_link.routes import router as friend_link_router
+from src.apps.media.routes import router as media_router
 from src.apps.photo.routes import router as photo_router
 from src.apps.profile.routes import router as profile_router
 from src.apps.site_config.routes import router as site_config_router
@@ -34,6 +35,7 @@ api_router.include_router(photo_router, prefix="/photos", tags=["photos"])
 api_router.include_router(profile_router, prefix="/profile", tags=["profile"])
 api_router.include_router(site_config_router, prefix="/site-config", tags=["site-config"])
 api_router.include_router(friend_link_router, prefix="/friend-links", tags=["friend-links"])
+api_router.include_router(media_router, prefix="/media", tags=["media"])
 # Comment routes are nested under /blogs/{blog_id}/comments — declared on
 # each handler, so the router is mounted at the api root without a prefix.
 api_router.include_router(comment_router, tags=["comments"])

@@ -170,12 +170,20 @@ async def update_user(
     db: AsyncSession,
     user: User,
     *,
+    username: str | None = None,
     email: str | None = None,
     nickname: str | None = None,
     avatar: str | None = None,
     status: str | None = None,
     is_super: bool | None = None,
 ) -> User:
+    if username is not None and username != user.username:
+        existing = (
+            await db.execute(select(User).where(User.username == username, User.id != user.id))
+        ).scalar_one_or_none()
+        if existing:
+            raise ConflictError(f"username already taken: {username!r}")
+        user.username = username
     if email is not None and email != user.email:
         existing = (
             await db.execute(select(User).where(User.email == email, User.id != user.id))

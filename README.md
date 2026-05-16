@@ -161,4 +161,4 @@ pnpm dev
 
 仓库根目录统一维护 Husky hooks 和 Conventional Commits 校验。`commit-msg` 对全仓生效；`pre-commit`、`pre-push` 会按路径智能分发：`blog-api/**` 只运行后端 Ruff/pytest 检查，`blog-view/**` 只运行前端 lint/type-check/test/build 检查。
 
-后端 CI 位于 `.github/workflows/blog-api-ci.yml`，仅在 `blog-api/**` 或该 workflow 自身变更时触发；前端 CI 位于 `.github/workflows/blog-view-ci.yml`，仅在 `blog-view/**` 或该 workflow 自身变更时触发。后端本地流程见 [`blog-api/CONTRIBUTING.md`](./blog-api/CONTRIBUTING.md)，前端流程见 [`blog-view/CONTRIBUTING.md`](./blog-view/CONTRIBUTING.md)。
+后端 CI 位于 `.github/workflows/blog-api-ci.yml`，仅在 `blog-api/**` 或该 workflow 自身变更时触发；前端 CI 位于 `.github/workflows/blog-view-ci.yml`，仅在 `blog-view/**` 或该 workflow 自身变更时触发。统一贡献流程见 [`CONTRIBUTING.md`](./CONTRIBUTING.md)。

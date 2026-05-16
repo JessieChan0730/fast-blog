@@ -37,6 +37,7 @@ from src.apps.user.schemas import (
     UserCreate,
     UserRead,
     UserRolesUpdate,
+    UserSelfUpdate,
     UserUpdate,
 )
 from src.core.constants import Permissions
@@ -121,6 +122,29 @@ async def refresh_token(db: DBSession, payload: RefreshRequest) -> AccessTokenRe
 @auth_router.get("/me", response_model=UserRead)
 async def whoami(current_user: CurrentUser) -> User:
     return current_user
+
+
+@auth_router.patch(
+    "/me",
+    response_model=UserRead,
+    summary="Update my own profile (username / nickname / email / avatar)",
+)
+async def update_me(
+    db: DBSession,
+    current_user: CurrentUser,
+    payload: UserSelfUpdate,
+) -> User:
+    try:
+        return await services.update_user(
+            db,
+            current_user,
+            username=payload.username,
+            email=payload.email,
+            nickname=payload.nickname,
+            avatar=payload.avatar,
+        )
+    except services.ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @auth_router.post(

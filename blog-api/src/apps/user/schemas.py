@@ -108,6 +108,22 @@ class UserUpdate(BaseModel):
     is_super: bool | None = None
 
 
+class UserSelfUpdate(BaseModel):
+    """Self-service profile update — restricted to fields a user may
+    change on themselves. `status`, `is_super`, and roles are NOT here
+    on purpose; those only move through admin endpoints.
+
+    `username` IS allowed here (re-login is enforced on the client) but
+    it stays out of admin `UserUpdate` — admin user management is a
+    separate flow.
+    """
+
+    username: str | None = Field(default=None, min_length=3, max_length=64)
+    email: str | None = Field(default=None, max_length=128)
+    nickname: str | None = Field(default=None, max_length=64)
+    avatar: str | None = Field(default=None, max_length=512)
+
+
 class UserRolesUpdate(BaseModel):
     role_ids: list[int]
 
