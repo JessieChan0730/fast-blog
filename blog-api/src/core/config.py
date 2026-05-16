@@ -55,6 +55,26 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    # Reset link in the password-recovery email is single-use and short-lived.
+    JWT_PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+
+    # --- Mail (SMTP) -------------------------------------------------------
+    # Django-style settings; consumed by `src/core/email.py`. Leave blank in
+    # `.env.dev` and the password-reset endpoint will silently no-op the send
+    # (route still returns 204 to avoid account enumeration).
+    MAIL_USERNAME: str = ""
+    MAIL_PASSWORD: str = ""
+    MAIL_FROM: str = ""
+    MAIL_FROM_NAME: str = "Blog"
+    MAIL_SERVER: str = ""
+    MAIL_PORT: int = 587
+    MAIL_STARTTLS: bool = True
+    MAIL_SSL_TLS: bool = False
+    MAIL_TIMEOUT: int = 30
+
+    # --- Frontend (used to build links emailed to users) -------------------
+    FRONTEND_BASE_URL: str = "http://localhost:5999"
+    PASSWORD_RESET_PATH: str = "/auth/reset-password"
 
     # --- Static ------------------------------------------------------------
     STATIC_DIR: str = "static"

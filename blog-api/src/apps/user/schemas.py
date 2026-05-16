@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 # ---------------------------------------------------------------------------
 # Permission
@@ -185,3 +185,16 @@ class RefreshRequest(BaseModel):
 class AccessTokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class PasswordResetRequest(BaseModel):
+    """Body of POST /auth/password/forgot — only the email is needed."""
+
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    """Body of POST /auth/password/reset — token from email + new password."""
+
+    token: str
+    new_password: str = Field(..., min_length=6, max_length=128)

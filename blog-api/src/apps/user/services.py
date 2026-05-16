@@ -27,7 +27,14 @@ from sqlalchemy.orm import selectinload
 
 from src.apps.user.models import Permission, Role, User
 from src.core.constants import PERMISSION_LABELS, ROLE_DEFINITIONS, Permissions, UserStatus
-from src.core.security import hash_password, verify_password
+from src.core.security import (
+    TOKEN_TYPE_PASSWORD_RESET,
+    TokenError,
+    create_password_reset_token,
+    decode_token,
+    hash_password,
+    verify_password,
+)
 
 # ---------------------------------------------------------------------------
 # Errors
@@ -74,6 +81,14 @@ async def get_user_by_username(
     db: AsyncSession, username: str, *, include_deleted: bool = False
 ) -> User | None:
     stmt = _user_query(include_deleted=include_deleted).where(User.username == username)
+    result = await db.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+async def get_user_by_email(
+    db: AsyncSession, email: str, *, include_deleted: bool = False
+) -> User | None:
+    stmt = _user_query(include_deleted=include_deleted).where(User.email == email)
     result = await db.execute(stmt)
     return result.scalar_one_or_none()
 
@@ -273,6 +288,58 @@ async def record_login(db: AsyncSession, user: User, *, ip: str | None = None) -
     user.last_login_ip = ip
     user.failed_login_count = 0
     await db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Password reset (forgot-password flow)
+# ---------------------------------------------------------------------------
+
+
+async def issue_password_reset(db: AsyncSession, *, email: str) -> tuple[User, str] | None:
+    """Look up the user by email and mint a single-use reset token.
+
+    Returns `(user, token)` when an active user with the given email
+    exists; `None` otherwise. Callers should still respond 204 either
+    way to avoid leaking which email addresses are registered.
+    """
+    user = await get_user_by_email(db, email)
+    if user is None:
+        return None
+    if user.status != UserStatus.NORMAL:
+        return None
+    token = create_password_reset_token(user.id)
+    return user, token
+
+
+async def reset_password_with_token(db: AsyncSession, *, token: str, new_password: str) -> User:
+    """Verify a password-reset JWT and replace the user's password.
+
+    Raises `AuthError` for any failure mode (bad/expired/wrong-type
+    token, missing user, disabled account) so routes can map all of
+    them to a single 401.
+    """
+    try:
+        payload = decode_token(token, expected_type=TOKEN_TYPE_PASSWORD_RESET)
+    except TokenError as exc:
+        raise AuthError("invalid or expired reset token") from exc
+
+    sub = payload.get("sub")
+    if sub is None:
+        raise AuthError("invalid or expired reset token")
+    try:
+        user_id = int(sub)
+    except (TypeError, ValueError) as exc:
+        raise AuthError("invalid or expired reset token") from exc
+
+    user = await get_user_by_id(db, user_id)
+    if user is None or user.status != UserStatus.NORMAL:
+        raise AuthError("invalid or expired reset token")
+
+    user.password_hash = hash_password(new_password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    await db.commit()
+    return user
 
 
 # ---------------------------------------------------------------------------

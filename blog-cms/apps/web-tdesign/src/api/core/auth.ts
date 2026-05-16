@@ -65,3 +65,24 @@ export async function refreshTokenApi(
 export async function logoutApi() {
   return Promise.resolve();
 }
+
+/**
+ * 请求发送密码重置邮件
+ * 后端无论邮箱是否存在都返回 204，以避免账号探测
+ */
+export async function requestPasswordResetApi(email: string): Promise<void> {
+  await requestClient.post<void>('/auth/password/forgot', { email });
+}
+
+/**
+ * 使用邮件中的 token + 新密码完成重置
+ */
+export async function resetPasswordApi(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  await requestClient.post<void>('/auth/password/reset', {
+    token,
+    new_password: newPassword,
+  });
+}

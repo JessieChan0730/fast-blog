@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from src.apps.user import services
@@ -25,6 +25,8 @@ from src.apps.user.schemas import (
     LoginRequest,
     PaginatedUsers,
     PasswordChange,
+    PasswordResetConfirm,
+    PasswordResetRequest,
     PermissionCreate,
     PermissionRead,
     PermissionUpdate,
@@ -40,8 +42,10 @@ from src.apps.user.schemas import (
     UserSelfUpdate,
     UserUpdate,
 )
+from src.core.config import settings
 from src.core.constants import Permissions
 from src.core.deps import CurrentUser, DBSession, require_permission
+from src.core.email import send_password_reset_email
 from src.core.security import (
     TOKEN_TYPE_REFRESH,
     TokenError,
@@ -117,6 +121,51 @@ async def refresh_token(db: DBSession, payload: RefreshRequest) -> AccessTokenRe
     if user is None or user.status != "normal":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User unavailable")
     return AccessTokenResponse(access_token=create_access_token(user.id))
+
+
+@auth_router.post(
+    "/password/forgot",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Request a password-reset link to be emailed",
+)
+async def forgot_password(
+    db: DBSession,
+    payload: PasswordResetRequest,
+    background: BackgroundTasks,
+) -> None:
+    """Always responds 204 — whether or not the email matches a user — so
+    the endpoint cannot be used to enumerate registered accounts."""
+    result = await services.issue_password_reset(db, email=payload.email)
+    if result is None:
+        return
+    user, token = result
+    # `user.email` is the same value the caller submitted, but read from
+    # the DB row so we send to the canonical (case-preserved) address.
+    if not user.email:
+        return
+    reset_url = (
+        f"{settings.FRONTEND_BASE_URL.rstrip('/')}{settings.PASSWORD_RESET_PATH}?token={token}"
+    )
+    background.add_task(
+        send_password_reset_email,
+        to=user.email,
+        reset_url=reset_url,
+        username=user.username,
+    )
+
+
+@auth_router.post(
+    "/password/reset",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Set a new password using the token from the reset email",
+)
+async def reset_password(db: DBSession, payload: PasswordResetConfirm) -> None:
+    try:
+        await services.reset_password_with_token(
+            db, token=payload.token, new_password=payload.new_password
+        )
+    except services.AuthError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
 
 @auth_router.get("/me", response_model=UserRead)

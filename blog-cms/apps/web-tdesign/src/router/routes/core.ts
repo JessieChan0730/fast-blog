@@ -77,6 +77,16 @@ const coreRoutes: RouteRecordRaw[] = [
           title: $t('page.auth.forgetPassword'),
         },
       },
+      {
+        name: 'ResetPassword',
+        path: 'reset-password',
+        component: () =>
+          import('#/views/_core/authentication/reset-password.vue'),
+        meta: {
+          hideInMenu: true,
+          title: $t('page.auth.resetPassword'),
+        },
+      },
     ],
   },
 ];
