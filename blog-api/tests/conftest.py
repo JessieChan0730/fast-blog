@@ -19,6 +19,7 @@ from collections.abc import AsyncGenerator  # noqa: E402
 
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
+from fakeredis.aioredis import FakeRedis  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy.ext.asyncio import (  # noqa: E402
     AsyncSession,
@@ -29,6 +30,7 @@ from sqlalchemy.ext.asyncio import (  # noqa: E402
 import src.registry  # noqa: F401, E402
 from src.core.config import settings  # noqa: E402
 from src.core.database import Base, get_db  # noqa: E402
+from src.core.redis import get_redis  # noqa: E402
 from src.core.sensitive_words import get_sensitive_word_filter  # noqa: E402
 from src.main import app  # noqa: E402
 
@@ -74,11 +76,28 @@ async def db_session(engine) -> AsyncGenerator[AsyncSession, None]:
 
 
 @pytest_asyncio.fixture
-async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+async def fake_redis() -> AsyncGenerator[FakeRedis, None]:
+    """Per-test in-memory Redis. Decoded responses match production settings."""
+    client = FakeRedis(decode_responses=True)
+    try:
+        yield client
+    finally:
+        await client.flushall()
+        await client.aclose()
+
+
+@pytest_asyncio.fixture
+async def client(
+    db_session: AsyncSession, fake_redis: FakeRedis
+) -> AsyncGenerator[AsyncClient, None]:
     async def _override_get_db() -> AsyncGenerator[AsyncSession, None]:
         yield db_session
 
+    async def _override_get_redis() -> FakeRedis:
+        return fake_redis
+
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_redis] = _override_get_redis
     transport = ASGITransport(app=app)
     try:
         async with AsyncClient(transport=transport, base_url="http://test") as ac:

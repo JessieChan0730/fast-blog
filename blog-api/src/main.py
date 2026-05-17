@@ -13,6 +13,7 @@ import src.registry  # noqa: F401  -- load every models module so cross-app rela
 from src.api import api_router
 from src.core.config import settings
 from src.core.exception_handlers import register_exception_handlers
+from src.core.redis import close_redis, init_redis
 from src.core.sensitive_words import get_sensitive_word_filter
 
 
@@ -21,7 +22,11 @@ async def lifespan(app: FastAPI):
     # Build the sensitive-word trie up front so the first comment isn't
     # the request that pays for file IO + trie construction.
     get_sensitive_word_filter()
-    yield
+    await init_redis(app)
+    try:
+        yield
+    finally:
+        await close_redis(app)
 
 
 app = FastAPI(

@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { NotificationItem } from './types';
 
-import { Bell, CircleCheckBig, CircleX, MailCheck } from '@vben/icons';
+import { Bell, CircleCheckBig, MailCheck } from '@vben/icons';
 import { $t } from '@vben/locales';
 
 import {
@@ -29,11 +29,9 @@ withDefaults(
 );
 
 const emit = defineEmits<{
-  clear: [];
   makeAll: [];
   onClick: [NotificationItem];
   read: [NotificationItem];
-  remove: [NotificationItem];
   viewAll: [];
 }>();
 
@@ -52,9 +50,6 @@ const handleMakeAll = () => {
   emit('makeAll');
 };
 
-const handleClear = () => {
-  emit('clear');
-};
 </script>
 <template>
   <VbenPopover v-model:open="open" content-class="relative right-2 w-90 p-0">
@@ -85,7 +80,7 @@ const handleClear = () => {
         <ul class="flex! max-h-90 w-full flex-col">
           <template v-for="item in notifications" :key="item.id ?? item.title">
             <li
-              class="relative flex w-full cursor-pointer items-start gap-5 border-t border-border p-3 hover:bg-accent"
+              class="relative flex w-full cursor-pointer items-start gap-3 border-t border-border p-3 hover:bg-accent"
               @click="emit('onClick', item)"
             >
               <slot name="content" :item="item">
@@ -102,7 +97,7 @@ const handleClear = () => {
                     class="aspect-square size-full object-cover"
                   />
                 </span>
-                <div class="flex flex-col gap-1 leading-none">
+                <div class="min-w-0 flex-1 flex flex-col gap-1 leading-none">
                   <p class="font-semibold">{{ item.title }}</p>
                   <p class="my-1 line-clamp-2 text-xs text-muted-foreground">
                     {{ item.message }}
@@ -112,7 +107,7 @@ const handleClear = () => {
                   </p>
                 </div>
                 <div
-                  class="absolute top-1/2 right-3 flex -translate-y-1/2 flex-row gap-1"
+                  class="ml-1 flex shrink-0 items-center self-center"
                 >
                   <slot name="action" :item="item">
                     <slot name="action-prepend" :item="item"></slot>
@@ -125,16 +120,6 @@ const handleClear = () => {
                       @click.stop="emit('read', item)"
                     >
                       <CircleCheckBig class="size-4" />
-                    </VbenIconButton>
-                    <VbenIconButton
-                      v-if="item.isRead"
-                      size="xs"
-                      variant="ghost"
-                      class="h-6 px-2 text-destructive"
-                      :tooltip="$t('common.delete')"
-                      @click.stop="emit('remove', item)"
-                    >
-                      <CircleX class="size-4" />
                     </VbenIconButton>
                     <slot name="action-append" :item="item"></slot>
                   </slot>
@@ -158,9 +143,9 @@ const handleClear = () => {
           :disabled="notifications.length <= 0"
           size="sm"
           variant="ghost"
-          @click="handleClear"
+          @click="handleMakeAll"
         >
-          {{ $t('ui.widgets.clearNotifications') }}
+          {{ $t('ui.widgets.markAllAsRead') }}
         </VbenButton>
         <VbenButton size="sm" @click="handleViewAll">
           {{ $t('ui.widgets.viewAll') }}

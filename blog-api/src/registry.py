@@ -20,6 +20,9 @@ from src.apps.friend_link.models import FriendLink  # noqa: F401
 # Media
 from src.apps.media.models import Media  # noqa: F401
 
+# Notification
+from src.apps.notification.models import Notification  # noqa: F401
+
 # Operation log
 from src.apps.operation_log.models import OperationLog  # noqa: F401
 

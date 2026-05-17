@@ -1,8 +1,10 @@
 <script lang="ts" setup>
 import type { NotificationItem } from '@vben/layouts';
 
-import { computed, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import type { NotificationRaw } from '#/api';
+
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
 import { VBEN_DOC_URL, VBEN_GITHUB_URL } from '@vben/constants';
@@ -18,72 +20,32 @@ import { preferences, usePreferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 import { openWindow } from '@vben/utils';
 
+import {
+  listNotificationsApi,
+  markAllNotificationsReadApi,
+  markNotificationReadApi,
+} from '#/api';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
 
-const notifications = ref<NotificationItem[]>([
-  {
-    id: 1,
-    avatar: 'https://avatar.vercel.sh/vercel.svg?text=VB',
-    date: '3小时前',
-    isRead: true,
-    message: '描述信息描述信息描述信息',
-    title: '收到了 14 份新周报',
-  },
-  {
-    id: 2,
-    avatar: 'https://avatar.vercel.sh/1',
-    date: '刚刚',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '朱偏右 回复了你',
-  },
-  {
-    id: 3,
-    avatar: 'https://avatar.vercel.sh/1',
-    date: '2024-01-01',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '曲丽丽 评论了你',
-  },
-  {
-    id: 4,
-    avatar: 'https://avatar.vercel.sh/satori',
-    date: '1天前',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '代办提醒',
-  },
-  {
-    id: 5,
-    avatar: 'https://avatar.vercel.sh/satori',
-    date: '1天前',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '跳转Workspace示例',
-    link: '/workspace',
-  },
-  {
-    id: 6,
-    avatar: 'https://avatar.vercel.sh/satori',
-    date: '1天前',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '跳转外部链接示例',
-    link: 'https://doc.vben.pro',
-  },
-]);
+const notifications = ref<NotificationItem[]>([]);
 
 const router = useRouter();
+const route = useRoute();
 const userStore = useUserStore();
 const authStore = useAuthStore();
 const accessStore = useAccessStore();
 const { destroyWatermark, updateWatermark } = useWatermark();
 const { isDark } = usePreferences();
-const showDot = computed(() =>
-  notifications.value.some((item) => !item.isRead),
-);
+const showDot = computed(() => notifications.value.length > 0);
+
+interface ParsedNotificationContent {
+  code?: string;
+  email?: null | string;
+  expires_at?: string;
+  username?: string;
+}
 
 const menus = computed(() => [
   {
@@ -130,33 +92,93 @@ async function handleLogout() {
   await authStore.logout(false);
 }
 
-function handleNoticeClear() {
-  notifications.value = [];
-}
-
-function markRead(id: number | string) {
-  const item = notifications.value.find((item) => item.id === id);
-  if (item) {
-    item.isRead = true;
+function tryParseJson(
+  value: null | string | undefined,
+): null | ParsedNotificationContent {
+  if (!value) return null;
+  try {
+    return JSON.parse(value) as ParsedNotificationContent;
+  } catch {
+    return null;
   }
 }
 
-function remove(id: number | string) {
+function formatNotificationDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+function mapNotification(item: NotificationRaw): NotificationItem {
+  const parsed = tryParseJson(item.content);
+  const messageParts = [
+    parsed?.username ? `User: ${parsed.username}` : undefined,
+    parsed?.email ? `Email: ${parsed.email}` : undefined,
+    parsed?.code ? `Code: ${parsed.code}` : undefined,
+    parsed?.expires_at
+      ? `Expires: ${formatNotificationDate(parsed.expires_at)}`
+      : undefined,
+  ].filter(Boolean);
+
+  return {
+    id: item.id,
+    avatar: `https://avatar.vercel.sh/${encodeURIComponent(item.type || 'notification')}.svg?text=N`,
+    date: formatNotificationDate(item.created_at),
+    isRead: item.read,
+    link: '/system/notifications',
+    message:
+      messageParts.length > 0 ? messageParts.join(' / ') : (item.content ?? ''),
+    title: item.title,
+    type: item.type,
+  };
+}
+
+async function loadHeaderNotifications() {
+  try {
+    const res = await listNotificationsApi({
+      page: 1,
+      size: 8,
+      unread_only: true,
+    });
+    notifications.value = res.items.map(mapNotification);
+  } catch {
+    notifications.value = [];
+  }
+}
+
+async function markRead(id: number | string) {
+  await markNotificationReadApi(Number(id));
   notifications.value = notifications.value.filter((item) => item.id !== id);
 }
 
-function handleMakeAll() {
-  notifications.value.forEach((item) => (item.isRead = true));
+async function handleMakeAll() {
+  if (notifications.value.length <= 0) return;
+  await markAllNotificationsReadApi();
+  notifications.value = [];
 }
 
-const viewAll = () => {};
+const viewAll = () => {
+  router.push('/system/notifications');
+};
 
-const handleClick = (item: NotificationItem) => {
+const handleClick = async (item: NotificationItem) => {
+  if (item.id && !item.isRead) {
+    await markRead(item.id);
+  }
   // 如果通知项有链接，点击时跳转
   if (item.link) {
     navigateTo(item.link, item.query, item.state);
   }
 };
+
+onMounted(loadHeaderNotifications);
+
+watch(
+  () => route.fullPath,
+  () => {
+    loadHeaderNotifications();
+  },
+);
 
 function navigateTo(
   link: string,
@@ -231,9 +253,7 @@ watch(
       <Notification
         :dot="showDot"
         :notifications="notifications"
-        @clear="handleNoticeClear"
         @read="(item) => item.id && markRead(item.id)"
-        @remove="(item) => item.id && remove(item.id)"
         @make-all="handleMakeAll"
         @on-click="handleClick"
         @view-all="viewAll"

@@ -65,11 +65,24 @@ def create_refresh_token(subject: str | int) -> str:
     )
 
 
-def create_password_reset_token(subject: str | int) -> str:
+def create_password_reset_token(subject: str | int, *, expires_minutes: int | None = None) -> str:
+    """Mint a password-reset JWT.
+
+    `expires_minutes` overrides the default
+    `JWT_PASSWORD_RESET_EXPIRE_MINUTES` when supplied. The code-based
+    forgot-password flow passes the shorter
+    `JWT_PASSWORD_RESET_AFTER_CODE_EXPIRE_MINUTES` here so the token
+    only stays valid long enough for the user to finish the reset form.
+    """
+    minutes = (
+        expires_minutes
+        if expires_minutes is not None
+        else settings.JWT_PASSWORD_RESET_EXPIRE_MINUTES
+    )
     return _create_token(
         subject,
         token_type=TOKEN_TYPE_PASSWORD_RESET,
-        expires_delta=timedelta(minutes=settings.JWT_PASSWORD_RESET_EXPIRE_MINUTES),
+        expires_delta=timedelta(minutes=minutes),
     )
 
 

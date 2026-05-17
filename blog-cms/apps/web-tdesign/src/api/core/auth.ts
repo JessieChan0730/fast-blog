@@ -66,16 +66,40 @@ export async function logoutApi() {
   return Promise.resolve();
 }
 
+export type ForgotPasswordPayload =
+  | { role: 'normal'; username: string }
+  | { role: 'super'; username: string };
+
 /**
- * 请求发送密码重置邮件
- * 后端无论邮箱是否存在都返回 204，以避免账号探测
+ * 申请密码重置验证码
+ *
+ * - role=super：填写 username，后端把验证码发到该超管绑定邮箱
+ * - role=normal：填写 username，后端把通知 + 验证码下发给所有超管（邮件 + 站内通知）
+ *
+ * 任何情况下都返回 204，避免账号枚举。
  */
-export async function requestPasswordResetApi(email: string): Promise<void> {
-  await requestClient.post<void>('/auth/password/forgot', { email });
+export async function requestPasswordResetApi(
+  payload: ForgotPasswordPayload,
+): Promise<void> {
+  await requestClient.post<void>('/auth/password/forgot', payload);
 }
 
 /**
- * 使用邮件中的 token + 新密码完成重置
+ * 提交用户名 + 6 位验证码，换取一段时间内可用的密码重置 token。
+ * 任何错误（找不到用户 / 验证码错误 / 已过期）后端都统一返回 400。
+ */
+export async function verifyPasswordResetCodeApi(
+  username: string,
+  code: string,
+): Promise<{ token: string }> {
+  return requestClient.post<{ token: string }>('/auth/password/verify-code', {
+    username,
+    code,
+  });
+}
+
+/**
+ * 使用 /auth/password/verify-code 返回的 token + 新密码完成重置
  */
 export async function resetPasswordApi(
   token: string,

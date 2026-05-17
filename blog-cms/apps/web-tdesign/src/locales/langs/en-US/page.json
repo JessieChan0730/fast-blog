@@ -35,6 +35,7 @@
     "title": "System",
     "users": "Users",
     "roles": "Roles",
-    "permissions": "Permissions"
+    "permissions": "Permissions",
+    "notifications": "Notifications"
   }
 }

@@ -18,15 +18,26 @@ Conventions:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fastapi import BackgroundTasks
+from redis.asyncio import Redis
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.apps.notification import services as notification_services
+from src.apps.notification.models import NotificationType
 from src.apps.user.models import Permission, Role, User
+from src.core.codes import generate_numeric_code
+from src.core.config import settings
 from src.core.constants import PERMISSION_LABELS, ROLE_DEFINITIONS, Permissions, UserStatus
+from src.core.email import (
+    send_password_reset_admin_notice_email,
+    send_password_reset_code_email,
+)
 from src.core.security import (
     TOKEN_TYPE_PASSWORD_RESET,
     TokenError,
@@ -55,6 +66,10 @@ class ConflictError(ServiceError):
 
 class AuthError(ServiceError):
     """Bad credentials, disabled account, etc."""
+
+
+class PasswordResetRequestError(ServiceError):
+    """Invalid forgot-password request."""
 
 
 # ---------------------------------------------------------------------------
@@ -295,20 +310,180 @@ async def record_login(db: AsyncSession, user: User, *, ip: str | None = None) -
 # ---------------------------------------------------------------------------
 
 
-async def issue_password_reset(db: AsyncSession, *, email: str) -> tuple[User, str] | None:
-    """Look up the user by email and mint a single-use reset token.
+_REDIS_KEY_CODE = "pwd_reset:code:{user_id}"
+_REDIS_KEY_COOLDOWN = "pwd_reset:cooldown:{user_id}"
 
-    Returns `(user, token)` when an active user with the given email
-    exists; `None` otherwise. Callers should still respond 204 either
-    way to avoid leaking which email addresses are registered.
+
+async def _list_super_users(db: AsyncSession) -> list[User]:
+    """Active super-users with a usable email. Recipients for the
+    admin-notice email and the in-app notifications."""
+    stmt = (
+        select(User)
+        .where(
+            User.deleted_at.is_(None),
+            User.status == UserStatus.NORMAL,
+            User.is_super.is_(True),
+        )
+        .order_by(User.id.asc())
+    )
+    return list((await db.execute(stmt)).scalars().all())
+
+
+async def _start_reset_cycle(
+    db: AsyncSession,
+    redis: Redis,
+    background: BackgroundTasks,
+    user: User,
+    *,
+    notify_admins: bool,
+) -> None:
+    """Common body of both forgot-password paths.
+
+    Generates a 6-digit code, applies the cooldown, and dispatches it
+    through the appropriate channel:
+        - `notify_admins=False`: email the user themselves (super path).
+        - `notify_admins=True`: email every super_user and insert one
+          in-app notification per super_user (normal path).
     """
-    user = await get_user_by_email(db, email)
-    if user is None:
-        return None
-    if user.status != UserStatus.NORMAL:
-        return None
-    token = create_password_reset_token(user.id)
-    return user, token
+    cooldown_key = _REDIS_KEY_COOLDOWN.format(user_id=user.id)
+    acquired = await redis.set(
+        cooldown_key, "1", ex=settings.PASSWORD_RESET_COOLDOWN_SECONDS, nx=True
+    )
+    if not acquired:
+        return
+
+    code = generate_numeric_code(6)
+    await redis.set(
+        _REDIS_KEY_CODE.format(user_id=user.id),
+        code,
+        ex=settings.PASSWORD_RESET_CODE_TTL_SECONDS,
+    )
+
+    ttl_minutes = max(1, settings.PASSWORD_RESET_CODE_TTL_SECONDS // 60)
+
+    if not notify_admins:
+        if user.email:
+            background.add_task(
+                send_password_reset_code_email,
+                to=user.email,
+                code=code,
+                username=user.username,
+                ttl_minutes=ttl_minutes,
+            )
+        return
+
+    super_users = await _list_super_users(db)
+    if not super_users:
+        return
+
+    expires_at = (
+        datetime.now(UTC) + timedelta(seconds=settings.PASSWORD_RESET_CODE_TTL_SECONDS)
+    ).isoformat()
+    notification_payload = json.dumps(
+        {
+            "user_id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "code": code,
+            "expires_at": expires_at,
+        },
+        ensure_ascii=False,
+    )
+    notification_title = f"密码重置申请：{user.username}"
+
+    for admin in super_users:
+        await notification_services.create_notification(
+            db,
+            recipient_id=admin.id,
+            type=NotificationType.PASSWORD_RESET_REQUEST,
+            title=notification_title,
+            content=notification_payload,
+            commit=False,
+        )
+        if admin.email:
+            background.add_task(
+                send_password_reset_admin_notice_email,
+                to=admin.email,
+                code=code,
+                requesting_username=user.username,
+                requesting_email=user.email or "",
+                ttl_minutes=ttl_minutes,
+            )
+    await db.commit()
+
+
+async def request_password_reset_for_super(
+    db: AsyncSession,
+    redis: Redis,
+    background: BackgroundTasks,
+    *,
+    username: str,
+) -> None:
+    """Super-admin path: the requester typed a username. If that active
+    user is a super-admin, email the code straight to their email.
+
+    Raises PasswordResetRequestError when the username doesn't resolve
+    to an active super-user with an email.
+    """
+    user = await get_user_by_username(db, username)
+    if user is None or user.status != UserStatus.NORMAL or not user.is_super:
+        raise PasswordResetRequestError("No matching super-admin user was found")
+    if not user.email:
+        raise PasswordResetRequestError("This super-admin account has no email configured")
+    await _start_reset_cycle(db, redis, background, user, notify_admins=False)
+
+
+async def request_password_reset_for_normal(
+    db: AsyncSession,
+    redis: Redis,
+    background: BackgroundTasks,
+    *,
+    username: str,
+) -> None:
+    """Normal-user path: the requester typed their own username. Fan out
+    to every active super-admin (email + in-app notification) so an
+    administrator can relay the code out-of-band.
+
+    Raises PasswordResetRequestError when the username doesn't resolve
+    to an active normal user.
+    """
+    user = await get_user_by_username(db, username)
+    if user is None or user.status != UserStatus.NORMAL or user.is_super:
+        raise PasswordResetRequestError("No matching normal user was found")
+    await _start_reset_cycle(db, redis, background, user, notify_admins=True)
+
+
+async def verify_password_reset_code(
+    db: AsyncSession,
+    redis: Redis,
+    *,
+    username: str,
+    code: str,
+) -> str:
+    """Verify a 6-digit code against the one stored in Redis for this
+    user and return a short-lived JWT that `/auth/password/reset` will
+    accept.
+
+    Raises `AuthError("invalid or expired code")` on every failure path
+    (unknown username, disabled user, missing or mismatched code) so the
+    route can map all of them to a single generic 400.
+    """
+    user = await get_user_by_username(db, username)
+    if user is None or user.status != UserStatus.NORMAL:
+        raise AuthError("invalid or expired code")
+
+    redis_key = _REDIS_KEY_CODE.format(user_id=user.id)
+    stored = await redis.get(redis_key)
+    if stored is None or stored != code:
+        raise AuthError("invalid or expired code")
+
+    # Single-use — delete before minting the JWT so a race can't reuse it.
+    await redis.delete(redis_key)
+
+    return create_password_reset_token(
+        user.id,
+        expires_minutes=settings.JWT_PASSWORD_RESET_AFTER_CODE_EXPIRE_MINUTES,
+    )
 
 
 async def reset_password_with_token(db: AsyncSession, *, token: str, new_password: str) -> User:

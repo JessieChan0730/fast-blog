@@ -1,15 +1,19 @@
 """SMTP / outbound email.
 
-Wraps `fastapi-mail` with a lazy singleton and a single helper for the
-password-reset email. SMTP credentials live in settings (see `MAIL_*`
-keys in `core.config`).
+Wraps `fastapi-mail` with a lazy singleton and two helpers for the
+password-reset code flow:
 
-If `MAIL_SERVER` or `MAIL_FROM` is blank the mailer is intentionally not
-constructed and `send_password_reset_email` becomes a no-op — the
-password-reset endpoint still returns 204 so account-existence isn't
-leaked. The reset URL is logged at WARNING level in that case so a
-developer running without SMTP can still complete the flow by copying
-the link from the log.
+- `send_password_reset_code_email` — emails the 6-digit code directly to
+  the requesting super-user.
+- `send_password_reset_admin_notice_email` — notifies every super-user
+  when a normal user requests a reset, including the code they need to
+  relay back to the requester.
+
+If `MAIL_SERVER` or `MAIL_FROM` is blank the mailer is intentionally
+not constructed and both helpers become no-ops — the password-reset
+endpoint still returns 204 so account existence isn't leaked. The code
+is logged at WARNING level in that case so a developer running without
+SMTP can still complete the flow by reading it from the log.
 """
 
 from __future__ import annotations
@@ -48,23 +52,20 @@ def _mailer() -> FastMail | None:
     return FastMail(config)
 
 
-_RESET_HTML_TEMPLATE = """\
+_CODE_HTML_TEMPLATE = """\
 <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
-  <h2 style="color: #111; margin: 0 0 16px;">{app_name} — Password Reset</h2>
+  <h2 style="color: #111; margin: 0 0 16px;">{app_name} — Password Reset Code</h2>
   <p style="color: #333;">Hi <strong>{username}</strong>,</p>
   <p style="color: #333;">
-    We received a request to reset your password. Click the button below to
-    choose a new one. This link will expire in {expires_minutes} minutes.
+    Use the verification code below to reset your password. It expires in
+    {ttl_minutes} minutes and can only be used once.
   </p>
-  <p style="margin: 32px 0;">
-    <a href="{reset_url}"
-       style="background:#111; color:#fff; padding:12px 24px;
-              text-decoration:none; border-radius:6px; display:inline-block;">
-      Reset Password
-    </a>
-  </p>
-  <p style="color: #666; font-size: 12px; word-break: break-all;">
-    Or copy this URL into your browser:<br>{reset_url}
+  <p style="margin: 32px 0; text-align: center;">
+    <span style="display: inline-block; font-size: 28px; letter-spacing: 8px;
+                 font-weight: 700; color: #111; background: #f4f4f5;
+                 padding: 12px 24px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;">
+      {code}
+    </span>
   </p>
   <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
   <p style="color: #999; font-size: 12px;">
@@ -75,30 +76,63 @@ _RESET_HTML_TEMPLATE = """\
 """
 
 
-async def send_password_reset_email(*, to: str, reset_url: str, username: str) -> None:
-    """Send the password-reset link to `to`.
+_ADMIN_NOTICE_HTML_TEMPLATE = """\
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
+  <h2 style="color: #111; margin: 0 0 16px;">{app_name} — Password Reset Request</h2>
+  <p style="color: #333;">
+    A user has requested a password reset and needs the verification code
+    below to complete it.
+  </p>
+  <table style="margin: 16px 0; color: #333;">
+    <tr><td style="padding: 4px 16px 4px 0; color: #666;">User</td>
+        <td><strong>{requesting_username}</strong></td></tr>
+    <tr><td style="padding: 4px 16px 4px 0; color: #666;">Email</td>
+        <td>{requesting_email}</td></tr>
+  </table>
+  <p style="margin: 24px 0; text-align: center;">
+    <span style="display: inline-block; font-size: 28px; letter-spacing: 8px;
+                 font-weight: 700; color: #111; background: #f4f4f5;
+                 padding: 12px 24px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;">
+      {code}
+    </span>
+  </p>
+  <p style="color: #333;">
+    The code is valid for {ttl_minutes} minutes. Verify the requester's
+    identity through another channel before passing it on.
+  </p>
+  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+  <p style="color: #999; font-size: 12px;">
+    You're receiving this because you're a super-administrator of
+    {app_name}. The same notice is available in the admin notifications
+    inbox.
+  </p>
+</div>
+"""
 
-    Returns silently when SMTP isn't configured so dev environments without
-    a mail server don't 500. Failures are logged rather than raised because
-    callers schedule this through `BackgroundTasks`.
+
+async def send_password_reset_code_email(
+    *, to: str, code: str, username: str, ttl_minutes: int
+) -> None:
+    """Email the 6-digit reset code directly to a super-user requesting
+    their own password reset. Silently no-ops when SMTP isn't configured.
     """
     mailer = _mailer()
     if mailer is None:
         logger.warning(
-            "MAIL_SERVER not configured; skipping password-reset email to %s. Reset URL: %s",
+            "MAIL_SERVER not configured; skipping password-reset code email to %s. Code: %s",
             to,
-            reset_url,
+            code,
         )
         return
 
-    body = _RESET_HTML_TEMPLATE.format(
+    body = _CODE_HTML_TEMPLATE.format(
         app_name=settings.APP_NAME,
         username=username,
-        reset_url=reset_url,
-        expires_minutes=settings.JWT_PASSWORD_RESET_EXPIRE_MINUTES,
+        code=code,
+        ttl_minutes=ttl_minutes,
     )
     msg = MessageSchema(
-        subject=f"Reset your {settings.APP_NAME} password",
+        subject=f"Your {settings.APP_NAME} password reset code",
         recipients=[to],
         body=body,
         subtype=MessageType.html,
@@ -106,4 +140,47 @@ async def send_password_reset_email(*, to: str, reset_url: str, username: str) -
     try:
         await mailer.send_message(msg)
     except Exception:
-        logger.exception("Failed to send password-reset email to %s", to)
+        logger.exception("Failed to send password-reset code email to %s", to)
+
+
+async def send_password_reset_admin_notice_email(
+    *,
+    to: str,
+    code: str,
+    requesting_username: str,
+    requesting_email: str,
+    ttl_minutes: int,
+) -> None:
+    """Notify a super-user that a normal user has requested a password
+    reset, including the 6-digit code the admin must relay out-of-band.
+    Silently no-ops when SMTP isn't configured.
+    """
+    mailer = _mailer()
+    if mailer is None:
+        logger.warning(
+            "MAIL_SERVER not configured; skipping password-reset admin notice to %s. "
+            "Requester: %s <%s>. Code: %s",
+            to,
+            requesting_username,
+            requesting_email,
+            code,
+        )
+        return
+
+    body = _ADMIN_NOTICE_HTML_TEMPLATE.format(
+        app_name=settings.APP_NAME,
+        requesting_username=requesting_username,
+        requesting_email=requesting_email or "(none)",
+        code=code,
+        ttl_minutes=ttl_minutes,
+    )
+    msg = MessageSchema(
+        subject=f"[{settings.APP_NAME}] Password reset request from {requesting_username}",
+        recipients=[to],
+        body=body,
+        subtype=MessageType.html,
+    )
+    try:
+        await mailer.send_message(msg)
+    except Exception:
+        logger.exception("Failed to send password-reset admin notice to %s", to)

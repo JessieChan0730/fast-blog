@@ -1,0 +1,262 @@
+"""Tests for the notification app routes.
+
+The model is generic but the only producer right now is the password-reset
+flow. These tests poke the CRUD-ish endpoints directly so we don't have to
+go through that flow each time.
+"""
+
+from __future__ import annotations
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.apps.notification import services as notification_services
+from src.apps.notification.models import NotificationType
+from src.apps.operation_log.models import OperationLog
+from src.apps.user import services as user_services
+from src.apps.user.models import User
+from src.core.config import settings
+from src.core.security import create_access_token
+
+API = settings.APP_PREFIX
+
+
+async def _make_user(
+    db: AsyncSession,
+    *,
+    username: str,
+    email: str,
+) -> User:
+    return await user_services.create_user(
+        db, username=username, password="pw-test-123456", email=email
+    )
+
+
+def _auth(user: User) -> dict[str, str]:
+    return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+
+
+@pytest.fixture
+async def alice_and_bob(db_session: AsyncSession) -> tuple[User, User]:
+    alice = await _make_user(db_session, username="alice", email="a@example.com")
+    bob = await _make_user(db_session, username="bob", email="b@example.com")
+    return alice, bob
+
+
+async def test_routes_require_auth(client: AsyncClient) -> None:
+    r = await client.get(f"{API}/notifications")
+    assert r.status_code == 401
+    r = await client.get(f"{API}/notifications/unread-count")
+    assert r.status_code == 401
+    r = await client.patch(f"{API}/notifications/1/read")
+    assert r.status_code == 401
+    r = await client.delete(f"{API}/notifications/1")
+    assert r.status_code == 401
+    r = await client.post(f"{API}/notifications/read-all")
+    assert r.status_code == 401
+
+
+async def test_list_filters_by_recipient(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    alice_and_bob: tuple[User, User],
+) -> None:
+    alice, bob = alice_and_bob
+    await notification_services.create_notification(
+        db_session,
+        recipient_id=alice.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="for alice",
+        content="{}",
+    )
+    await notification_services.create_notification(
+        db_session,
+        recipient_id=bob.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="for bob",
+        content="{}",
+    )
+
+    r_alice = await client.get(f"{API}/notifications", headers=_auth(alice))
+    assert r_alice.status_code == 200
+    body = r_alice.json()
+    assert body["total"] == 1
+    assert body["items"][0]["title"] == "for alice"
+
+    r_bob = await client.get(f"{API}/notifications", headers=_auth(bob))
+    assert r_bob.json()["items"][0]["title"] == "for bob"
+
+
+async def test_unread_count(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    alice_and_bob: tuple[User, User],
+) -> None:
+    alice, _ = alice_and_bob
+    for i in range(3):
+        await notification_services.create_notification(
+            db_session,
+            recipient_id=alice.id,
+            type=NotificationType.PASSWORD_RESET_REQUEST,
+            title=f"msg {i}",
+        )
+
+    r = await client.get(f"{API}/notifications/unread-count", headers=_auth(alice))
+    assert r.status_code == 200
+    assert r.json() == {"unread": 3}
+
+
+async def test_mark_read_flips_flag(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    alice_and_bob: tuple[User, User],
+) -> None:
+    alice, _ = alice_and_bob
+    n = await notification_services.create_notification(
+        db_session,
+        recipient_id=alice.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="hi",
+    )
+    assert n.read is False
+
+    r = await client.patch(f"{API}/notifications/{n.id}/read", headers=_auth(alice))
+    assert r.status_code == 200
+    assert r.json()["read"] is True
+
+    r2 = await client.get(f"{API}/notifications/unread-count", headers=_auth(alice))
+    assert r2.json() == {"unread": 0}
+
+
+async def test_mark_read_404_for_other_users_notification(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    alice_and_bob: tuple[User, User],
+) -> None:
+    alice, bob = alice_and_bob
+    n = await notification_services.create_notification(
+        db_session,
+        recipient_id=alice.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="alice only",
+    )
+
+    r = await client.patch(f"{API}/notifications/{n.id}/read", headers=_auth(bob))
+    assert r.status_code == 404
+
+
+async def test_mark_all_read(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    alice_and_bob: tuple[User, User],
+) -> None:
+    alice, bob = alice_and_bob
+    for i in range(2):
+        await notification_services.create_notification(
+            db_session,
+            recipient_id=alice.id,
+            type=NotificationType.PASSWORD_RESET_REQUEST,
+            title=f"a{i}",
+        )
+    bob_n = await notification_services.create_notification(
+        db_session,
+        recipient_id=bob.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="bob",
+    )
+
+    r = await client.post(f"{API}/notifications/read-all", headers=_auth(alice))
+    assert r.status_code == 200
+    assert r.json() == {"unread": 0}
+
+    # Alice all read; Bob's notification still unread.
+    r_bob = await client.get(f"{API}/notifications/unread-count", headers=_auth(bob))
+    assert r_bob.json() == {"unread": 1}
+    assert bob_n.read is False
+
+
+async def test_list_unread_only_filter(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    alice_and_bob: tuple[User, User],
+) -> None:
+    alice, _ = alice_and_bob
+    n1 = await notification_services.create_notification(
+        db_session,
+        recipient_id=alice.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="read",
+    )
+    await notification_services.mark_read(db_session, n1)
+    await notification_services.create_notification(
+        db_session,
+        recipient_id=alice.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="unread",
+    )
+
+    r_all = await client.get(f"{API}/notifications", headers=_auth(alice))
+    assert r_all.json()["total"] == 2
+
+    r_unread = await client.get(f"{API}/notifications?unread_only=true", headers=_auth(alice))
+    body = r_unread.json()
+    assert body["total"] == 1
+    assert body["items"][0]["title"] == "unread"
+
+
+async def test_delete_notification_removes_own_notification_and_logs_operation(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    alice_and_bob: tuple[User, User],
+) -> None:
+    alice, _ = alice_and_bob
+    n = await notification_services.create_notification(
+        db_session,
+        recipient_id=alice.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="delete me",
+        content='{"code":"123456"}',
+    )
+
+    r = await client.delete(f"{API}/notifications/{n.id}", headers=_auth(alice))
+    assert r.status_code == 204
+    assert r.content == b""
+
+    r_list = await client.get(f"{API}/notifications", headers=_auth(alice))
+    assert r_list.json()["total"] == 0
+
+    logs = (await db_session.execute(select(OperationLog))).scalars().all()
+    assert len(logs) == 1
+    log = logs[0]
+    assert log.user_id == alice.id
+    assert log.module == "notification"
+    assert log.action == "delete"
+    assert log.target_type == "notification"
+    assert log.target_id == str(n.id)
+    assert log.detail["title"] == "delete me"
+    assert log.detail["type"] == NotificationType.PASSWORD_RESET_REQUEST
+
+
+async def test_delete_notification_404_for_other_users_notification(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    alice_and_bob: tuple[User, User],
+) -> None:
+    alice, bob = alice_and_bob
+    n = await notification_services.create_notification(
+        db_session,
+        recipient_id=alice.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="alice only",
+    )
+
+    r = await client.delete(f"{API}/notifications/{n.id}", headers=_auth(bob))
+    assert r.status_code == 404
+
+    r_alice = await client.get(f"{API}/notifications", headers=_auth(alice))
+    assert r_alice.json()["total"] == 1
+
+    logs = (await db_session.execute(select(OperationLog))).scalars().all()
+    assert logs == []

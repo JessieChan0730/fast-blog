@@ -13,8 +13,9 @@ from SQLAlchemy ORM instances.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # ---------------------------------------------------------------------------
 # Permission
@@ -188,9 +189,40 @@ class AccessTokenResponse(BaseModel):
 
 
 class PasswordResetRequest(BaseModel):
-    """Body of POST /auth/password/forgot — only the email is needed."""
+    """Body of POST /auth/password/forgot.
 
-    email: EmailStr
+    Two paths, picked by `role`:
+      - `super`: the requester claims to be a super-admin; they submit
+        their `username` and the code is emailed to that user's email.
+      - `normal`: the requester is a regular user; they submit their
+        `username` and every active super-admin gets emailed + an
+        in-app notification with the code.
+    """
+
+    role: Literal["super", "normal"]
+    username: str = Field(..., min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def _check_identifier(self) -> PasswordResetRequest:
+        if not self.username:
+            raise ValueError("username is required")
+        return self
+
+
+class PasswordCodeVerifyRequest(BaseModel):
+    """Body of POST /auth/password/verify-code — username plus the 6-digit
+    code received via email (super) or relayed by an administrator
+    (normal)."""
+
+    username: str = Field(..., min_length=1, max_length=64)
+    code: str = Field(..., min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+
+
+class PasswordCodeVerifyResponse(BaseModel):
+    """Returned by /auth/password/verify-code on success — the JWT to
+    pass into /auth/password/reset."""
+
+    token: str
 
 
 class PasswordResetConfirm(BaseModel):

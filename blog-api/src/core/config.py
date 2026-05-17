@@ -55,8 +55,23 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-    # Reset link in the password-recovery email is single-use and short-lived.
+    # Legacy fallback expiry for `create_password_reset_token` when no
+    # explicit override is passed. The code-based flow uses the shorter
+    # `JWT_PASSWORD_RESET_AFTER_CODE_EXPIRE_MINUTES` below.
     JWT_PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+    # Reset JWT minted *after* a successful verification-code submission.
+    # Intentionally short — the user is mid-flow on the reset page, so 5
+    # minutes is enough headroom.
+    JWT_PASSWORD_RESET_AFTER_CODE_EXPIRE_MINUTES: int = 5
+
+    # --- Redis -------------------------------------------------------------
+    REDIS_URL: str = "redis://localhost:6379/0"
+    # TTL of the 6-digit verification code stored under
+    # `pwd_reset:code:{user_id}`.
+    PASSWORD_RESET_CODE_TTL_SECONDS: int = 300
+    # Per-user cooldown between `/auth/password/forgot` calls. Prevents
+    # spamming admins (or the user themselves) with reset notifications.
+    PASSWORD_RESET_COOLDOWN_SECONDS: int = 60
 
     # --- Mail (SMTP) -------------------------------------------------------
     # Django-style settings; consumed by `src/core/email.py`. Leave blank in
@@ -71,10 +86,6 @@ class Settings(BaseSettings):
     MAIL_STARTTLS: bool = True
     MAIL_SSL_TLS: bool = False
     MAIL_TIMEOUT: int = 30
-
-    # --- Frontend (used to build links emailed to users) -------------------
-    FRONTEND_BASE_URL: str = "http://localhost:5999"
-    PASSWORD_RESET_PATH: str = "/auth/reset-password"
 
     # --- Static ------------------------------------------------------------
     STATIC_DIR: str = "static"

@@ -35,6 +35,7 @@ import { ApiComponent, globalShareState, IconPicker } from '@vben/common-ui';
 import { $t } from '@vben/locales';
 
 import { notification } from '#/adapter/tdesign';
+import VerificationCodeInput from '#/components/verification-code-input/index.vue';
 
 /**
  * 通用组件共同的使用的基础组件，原先放在 adapter/form 内部，限制了使用范围，这里提取出来，方便其他地方使用
@@ -150,6 +151,7 @@ export type ComponentType =
   | 'TimePicker'
   | 'TreeSelect'
   | 'Upload'
+  | 'VerificationCodeInput'
   | BaseFormComponentType;
 
 /**
@@ -179,6 +181,11 @@ export interface ComponentPropsMap {
   TimePicker: TimePickerProps;
   TreeSelect: TreeSelectProps;
   Upload: UploadProps;
+  VerificationCodeInput: {
+    autofocus?: boolean;
+    codeLength?: number;
+    disabled?: boolean;
+  };
 }
 
 async function initComponentAdapter() {
@@ -273,6 +280,7 @@ async function initComponentAdapter() {
     TimePicker,
     TreeSelect: withDefaultPlaceholder(TreeSelect, 'select'),
     Upload,
+    VerificationCodeInput,
   };
 
   // 将组件注册到全局共享状态中

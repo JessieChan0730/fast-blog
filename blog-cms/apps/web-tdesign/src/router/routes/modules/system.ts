@@ -43,6 +43,15 @@ const routes: RouteRecordRaw[] = [
           title: $t('page.system.permissions'),
         },
       },
+      {
+        name: 'SystemNotifications',
+        path: '/system/notifications',
+        component: () => import('#/views/system/notifications/index.vue'),
+        meta: {
+          icon: 'lucide:bell',
+          title: $t('page.system.notifications'),
+        },
+      },
     ],
   },
 ];
