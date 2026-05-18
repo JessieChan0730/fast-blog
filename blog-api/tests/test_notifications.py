@@ -18,9 +18,17 @@ from src.apps.operation_log.models import OperationLog
 from src.apps.user import services as user_services
 from src.apps.user.models import User
 from src.core.config import settings
+from src.core.constants import Permissions, Roles
 from src.core.security import create_access_token
 
 API = settings.APP_PREFIX
+
+
+async def _role_id(db: AsyncSession, role_code: str) -> int:
+    await user_services.sync_rbac(db)
+    role = await user_services.get_role_by_code(db, role_code)
+    assert role is not None
+    return role.id
 
 
 async def _make_user(
@@ -28,9 +36,15 @@ async def _make_user(
     *,
     username: str,
     email: str,
+    role_code: str = Roles.NORMAL_USER,
 ) -> User:
+    role_id = await _role_id(db, role_code)
     return await user_services.create_user(
-        db, username=username, password="pw-test-123456", email=email
+        db,
+        username=username,
+        password="pw-test-123456",
+        email=email,
+        role_ids=[role_id],
     )
 
 
@@ -43,6 +57,33 @@ async def alice_and_bob(db_session: AsyncSession) -> tuple[User, User]:
     alice = await _make_user(db_session, username="alice", email="a@example.com")
     bob = await _make_user(db_session, username="bob", email="b@example.com")
     return alice, bob
+
+
+async def test_sync_rbac_seeds_notification_permissions_and_role_bindings(
+    db_session: AsyncSession,
+) -> None:
+    result = await user_services.sync_rbac(db_session)
+    assert Permissions.NOTIFICATION_READ in result["added_permissions"]
+    assert Permissions.NOTIFICATION_DELETE in result["added_permissions"]
+
+    admin = await user_services.get_role_by_code(db_session, Roles.ADMIN)
+    normal = await user_services.get_role_by_code(db_session, Roles.NORMAL_USER)
+    assert admin is not None
+    assert normal is not None
+
+    admin_codes = {p.code for p in admin.permissions}
+    normal_codes = {p.code for p in normal.permissions}
+    assert Permissions.NOTIFICATION_READ in admin_codes
+    assert Permissions.NOTIFICATION_DELETE in admin_codes
+    assert Permissions.NOTIFICATION_READ in normal_codes
+    assert Permissions.NOTIFICATION_DELETE not in normal_codes
+
+    second_result = await user_services.sync_rbac(db_session)
+    assert second_result == {
+        "added_permissions": [],
+        "added_roles": [],
+        "added_bindings": [],
+    }
 
 
 async def test_routes_require_auth(client: AsyncClient) -> None:
@@ -209,9 +250,13 @@ async def test_list_unread_only_filter(
 async def test_delete_notification_removes_own_notification_and_logs_operation(
     client: AsyncClient,
     db_session: AsyncSession,
-    alice_and_bob: tuple[User, User],
 ) -> None:
-    alice, _ = alice_and_bob
+    alice = await _make_user(
+        db_session,
+        username="alice-admin",
+        email="alice-admin@example.com",
+        role_code=Roles.ADMIN,
+    )
     n = await notification_services.create_notification(
         db_session,
         recipient_id=alice.id,
@@ -239,12 +284,45 @@ async def test_delete_notification_removes_own_notification_and_logs_operation(
     assert log.detail["type"] == NotificationType.PASSWORD_RESET_REQUEST
 
 
-async def test_delete_notification_404_for_other_users_notification(
+async def test_delete_notification_requires_delete_permission(
     client: AsyncClient,
     db_session: AsyncSession,
     alice_and_bob: tuple[User, User],
 ) -> None:
-    alice, bob = alice_and_bob
+    alice, _ = alice_and_bob
+    n = await notification_services.create_notification(
+        db_session,
+        recipient_id=alice.id,
+        type=NotificationType.PASSWORD_RESET_REQUEST,
+        title="cannot delete me",
+    )
+
+    r = await client.delete(f"{API}/notifications/{n.id}", headers=_auth(alice))
+    assert r.status_code == 403
+
+    r_list = await client.get(f"{API}/notifications", headers=_auth(alice))
+    assert r_list.json()["total"] == 1
+
+    logs = (await db_session.execute(select(OperationLog))).scalars().all()
+    assert logs == []
+
+
+async def test_delete_notification_404_for_other_users_notification(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    alice = await _make_user(
+        db_session,
+        username="alice-admin",
+        email="alice-admin@example.com",
+        role_code=Roles.ADMIN,
+    )
+    bob = await _make_user(
+        db_session,
+        username="bob-admin",
+        email="bob-admin@example.com",
+        role_code=Roles.ADMIN,
+    )
     n = await notification_services.create_notification(
         db_session,
         recipient_id=alice.id,

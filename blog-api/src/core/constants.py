@@ -74,6 +74,10 @@ class Permissions:
     PERMISSION_UPDATE = "permission:update"
     PERMISSION_DELETE = "permission:delete"
 
+    # Notification
+    NOTIFICATION_READ = "notification:read"
+    NOTIFICATION_DELETE = "notification:delete"
+
     @classmethod
     def all(cls) -> list[str]:
         """Every defined permission code, in declaration order."""
@@ -96,6 +100,8 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.PERMISSION_CREATE: "新增权限",
     Permissions.PERMISSION_UPDATE: "编辑权限",
     Permissions.PERMISSION_DELETE: "删除权限",
+    Permissions.NOTIFICATION_READ: "查看通知",
+    Permissions.NOTIFICATION_DELETE: "删除通知",
 }
 
 
@@ -140,7 +146,7 @@ ROLE_DEFINITIONS: list[dict[str, object]] = [
     {
         "code": Roles.NORMAL_USER,
         "name": "普通用户",
-        "description": "Front-end / blog reader. Currently only user:read.",
-        "permissions": [Permissions.USER_READ],
+        "description": "Front-end / blog reader. Can read users and notifications.",
+        "permissions": [Permissions.USER_READ, Permissions.NOTIFICATION_READ],
     },
 ]
