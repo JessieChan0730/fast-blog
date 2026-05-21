@@ -36,6 +36,7 @@
     "users": "Users",
     "roles": "Roles",
     "permissions": "Permissions",
+    "cmsMenus": "Route Management",
     "notifications": "Notifications"
   }
 }

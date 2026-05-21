@@ -1,0 +1,380 @@
+"""Business logic for CMS backend menus."""
+
+from __future__ import annotations
+
+from typing import NotRequired, TypedDict
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.apps.cms_menu.models import CmsMenu
+from src.apps.cms_menu.schemas import CmsMenuRead, CmsMenuUpdate, CmsRouteMeta, CmsRouteRead
+from src.apps.user.models import User
+from src.core.constants import Permissions
+
+
+class DefaultCmsMenu(TypedDict):
+    name: str
+    path: str
+    title: str
+    access_codes: list[str]
+    affix_tab: NotRequired[bool]
+    component: NotRequired[str | None]
+    enabled: NotRequired[bool]
+    hide_in_menu: NotRequired[bool]
+    icon: NotRequired[str | None]
+    keep_alive: NotRequired[bool]
+    order: NotRequired[int]
+    parent: NotRequired[str | None]
+
+
+# 默认的 cms 路由
+DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
+    {
+        "name": "Dashboard",
+        "path": "/dashboard",
+        "title": "仪表盘",
+        "icon": "lucide:layout-dashboard",
+        "order": -1,
+        "access_codes": [],
+    },
+    {
+        "parent": "Dashboard",
+        "name": "Analytics",
+        "path": "/analytics",
+        "component": "/dashboard/analytics/index.vue",
+        "title": "分析页",
+        "icon": "lucide:area-chart",
+        "order": 0,
+        "affix_tab": True,
+        "access_codes": [],
+    },
+    {
+        "parent": "Dashboard",
+        "name": "Workspace",
+        "path": "/workspace",
+        "component": "/dashboard/workspace/index.vue",
+        "title": "工作台",
+        "icon": "carbon:workspace",
+        "order": 1,
+        "access_codes": [],
+    },
+    {
+        "name": "Content",
+        "path": "/content",
+        "title": "内容管理",
+        "icon": "lucide:file-text",
+        "order": 100,
+        "access_codes": [
+            Permissions.ARTICLE_READ,
+            Permissions.CATEGORY_READ,
+            Permissions.COMMENT_READ,
+        ],
+    },
+    {
+        "parent": "Content",
+        "name": "ContentArticles",
+        "path": "/content/articles",
+        "component": "/content/articles/index.vue",
+        "title": "文章管理",
+        "icon": "lucide:file-text",
+        "order": 0,
+        "access_codes": [Permissions.ARTICLE_READ],
+    },
+    {
+        "parent": "Content",
+        "name": "ContentCategories",
+        "path": "/content/categories",
+        "component": "/content/categories/index.vue",
+        "title": "分类管理",
+        "icon": "lucide:folder-tree",
+        "order": 1,
+        "access_codes": [Permissions.CATEGORY_READ],
+    },
+    {
+        "parent": "Content",
+        "name": "ContentComments",
+        "path": "/content/comments",
+        "component": "/content/comments/index.vue",
+        "title": "评论管理",
+        "icon": "lucide:message-square",
+        "order": 2,
+        "access_codes": [Permissions.COMMENT_READ],
+    },
+    {
+        "name": "Photos",
+        "path": "/photos",
+        "component": "/photos/index.vue",
+        "title": "相册管理",
+        "icon": "lucide:images",
+        "order": 200,
+        "access_codes": [Permissions.PHOTO_READ],
+    },
+    {
+        "name": "FriendLinks",
+        "path": "/friend-links",
+        "component": "/friend-links/index.vue",
+        "title": "友链管理",
+        "icon": "lucide:link-2",
+        "order": 300,
+        "access_codes": [Permissions.FRIEND_LINK_READ],
+    },
+    {
+        "name": "Site",
+        "path": "/site",
+        "title": "站点管理",
+        "icon": "lucide:settings",
+        "order": 400,
+        "access_codes": [Permissions.SITE_PROFILE_READ, Permissions.SITE_CONFIG_READ],
+    },
+    {
+        "parent": "Site",
+        "name": "SiteProfile",
+        "path": "/site/profile",
+        "component": "/site/profile/index.vue",
+        "title": "站点资料",
+        "icon": "lucide:id-card",
+        "order": 0,
+        "access_codes": [Permissions.SITE_PROFILE_READ],
+    },
+    {
+        "parent": "Site",
+        "name": "SiteConfig",
+        "path": "/site/config",
+        "component": "/site/config/index.vue",
+        "title": "站点配置",
+        "icon": "lucide:cog",
+        "order": 1,
+        "access_codes": [Permissions.SITE_CONFIG_READ],
+    },
+    {
+        "name": "System",
+        "path": "/system",
+        "title": "系统管理",
+        "icon": "lucide:shield-check",
+        "order": 500,
+        "access_codes": [
+            Permissions.USER_READ,
+            Permissions.ROLE_READ,
+            Permissions.PERMISSION_READ,
+            Permissions.CMS_MENU_READ,
+            Permissions.NOTIFICATION_READ,
+        ],
+    },
+    {
+        "parent": "System",
+        "name": "SystemUsers",
+        "path": "/system/users",
+        "component": "/system/users/index.vue",
+        "title": "用户管理",
+        "icon": "lucide:users",
+        "order": 0,
+        "access_codes": [Permissions.USER_READ],
+    },
+    {
+        "parent": "System",
+        "name": "SystemRoles",
+        "path": "/system/roles",
+        "component": "/system/roles/index.vue",
+        "title": "角色管理",
+        "icon": "lucide:user-cog",
+        "order": 1,
+        "access_codes": [Permissions.ROLE_READ],
+    },
+    {
+        "parent": "System",
+        "name": "SystemPermissions",
+        "path": "/system/permissions",
+        "component": "/system/permissions/index.vue",
+        "title": "权限管理",
+        "icon": "lucide:key-round",
+        "order": 2,
+        "access_codes": [Permissions.PERMISSION_READ],
+    },
+    {
+        "parent": "System",
+        "name": "SystemCmsMenus",
+        "path": "/system/cms-menus",
+        "component": "/system/cms-menus/index.vue",
+        "title": "路由管理",
+        "icon": "lucide:route",
+        "order": 3,
+        "access_codes": [Permissions.CMS_MENU_READ],
+    },
+    {
+        "parent": "System",
+        "name": "SystemNotifications",
+        "path": "/system/notifications",
+        "component": "/system/notifications/index.vue",
+        "title": "通知管理",
+        "icon": "lucide:bell",
+        "order": 4,
+        "access_codes": [Permissions.NOTIFICATION_READ],
+    },
+]
+
+
+async def list_enabled_menus(db: AsyncSession) -> list[CmsMenu]:
+    stmt = select(CmsMenu).where(CmsMenu.enabled.is_(True))
+    return list((await db.execute(stmt)).scalars().all())
+
+
+async def get_menu_by_id(db: AsyncSession, menu_id: int) -> CmsMenu | None:
+    return await db.get(CmsMenu, menu_id)
+
+
+async def list_menus(db: AsyncSession) -> list[CmsMenu]:
+    return list((await db.execute(select(CmsMenu))).scalars().all())
+
+
+async def sync_default_menus(db: AsyncSession) -> dict[str, list[str]]:
+    existing = list((await db.execute(select(CmsMenu))).scalars().all())
+    by_name = {menu.name: menu for menu in existing}
+    added_menus: list[str] = []
+
+    for definition in DEFAULT_CMS_MENUS:
+        name = definition["name"]
+        if name in by_name:
+            continue
+
+        parent_name = definition.get("parent")
+        parent = by_name.get(parent_name) if parent_name else None
+        menu = CmsMenu(
+            parent_id=parent.id if parent else None,
+            name=name,
+            path=definition["path"],
+            component=definition.get("component"),
+            title=definition["title"],
+            icon=definition.get("icon"),
+            order=definition.get("order", 0),
+            enabled=definition.get("enabled", True),
+            affix_tab=definition.get("affix_tab", False),
+            keep_alive=definition.get("keep_alive", False),
+            hide_in_menu=definition.get("hide_in_menu", False),
+            access_codes=definition["access_codes"],
+        )
+        db.add(menu)
+        await db.flush()
+        by_name[name] = menu
+        added_menus.append(name)
+
+    if added_menus:
+        await db.commit()
+
+    return {"added_menus": added_menus}
+
+
+def _sort_key(menu: CmsMenu) -> tuple[int, int]:
+    return (menu.order, menu.id)
+
+
+def _user_access_codes(user: User) -> set[str]:
+    return {permission.code for role in user.roles for permission in role.permissions}
+
+
+def _menu_matches(menu: CmsMenu, codes: set[str]) -> bool:
+    required = menu.normalized_access_codes()
+    return not required or any(code in codes for code in required)
+
+
+def _to_route(menu: CmsMenu, children: list[CmsRouteRead]) -> CmsRouteRead:
+    access_codes = menu.normalized_access_codes()
+    meta = CmsRouteMeta(
+        title=menu.title,
+        accessCodes=access_codes or None,
+        affixTab=menu.affix_tab or None,
+        hideInMenu=menu.hide_in_menu or None,
+        icon=menu.icon,
+        keepAlive=menu.keep_alive or None,
+        order=menu.order if menu.parent_id is None else None,
+    )
+    return CmsRouteRead(
+        name=menu.name,
+        path=menu.path,
+        component=menu.component,
+        meta=meta,
+        children=children,
+    )
+
+
+def _to_menu_read(menu: CmsMenu, children: list[CmsMenuRead]) -> CmsMenuRead:
+    return CmsMenuRead(
+        id=menu.id,
+        parent_id=menu.parent_id,
+        name=menu.name,
+        path=menu.path,
+        component=menu.component,
+        title=menu.title,
+        icon=menu.icon,
+        order=menu.order,
+        enabled=menu.enabled,
+        affix_tab=menu.affix_tab,
+        keep_alive=menu.keep_alive,
+        hide_in_menu=menu.hide_in_menu,
+        access_codes=menu.normalized_access_codes(),
+        created_at=menu.created_at,
+        updated_at=menu.updated_at,
+        children=children,
+    )
+
+
+def build_accessible_route_tree(menus: list[CmsMenu], user: User) -> list[CmsRouteRead]:
+    by_parent: dict[int | None, list[CmsMenu]] = {}
+    for menu in menus:
+        by_parent.setdefault(menu.parent_id, []).append(menu)
+
+    for siblings in by_parent.values():
+        siblings.sort(key=_sort_key)
+
+    access_codes = _user_access_codes(user)
+
+    def visit(menu: CmsMenu) -> CmsRouteRead | None:
+        children = [
+            child_route
+            for child in by_parent.get(menu.id, [])
+            if (child_route := visit(child)) is not None
+        ]
+        if user.is_super or children or (menu.component and _menu_matches(menu, access_codes)):
+            return _to_route(menu, children)
+        return None
+
+    return [route for menu in by_parent.get(None, []) if (route := visit(menu)) is not None]
+
+
+async def list_my_routes(db: AsyncSession, user: User) -> list[CmsRouteRead]:
+    menus = await list_enabled_menus(db)
+    return build_accessible_route_tree(menus, user)
+
+
+def build_menu_tree(menus: list[CmsMenu]) -> list[CmsMenuRead]:
+    by_parent: dict[int | None, list[CmsMenu]] = {}
+    for menu in menus:
+        by_parent.setdefault(menu.parent_id, []).append(menu)
+
+    for siblings in by_parent.values():
+        siblings.sort(key=_sort_key)
+
+    def visit(menu: CmsMenu) -> CmsMenuRead:
+        children = [visit(child) for child in by_parent.get(menu.id, [])]
+        return _to_menu_read(menu, children)
+
+    return [visit(menu) for menu in by_parent.get(None, [])]
+
+
+async def list_menu_tree(db: AsyncSession) -> list[CmsMenuRead]:
+    menus = await list_menus(db)
+    return build_menu_tree(menus)
+
+
+async def update_menu(db: AsyncSession, menu: CmsMenu, payload: CmsMenuUpdate) -> CmsMenuRead:
+    values = payload.model_dump(exclude_unset=True)
+    if "access_codes" in values:
+        raw_codes = values["access_codes"] or []
+        values["access_codes"] = list(dict.fromkeys(code for code in raw_codes if code))
+
+    for field, value in values.items():
+        setattr(menu, field, value)
+
+    await db.commit()
+    await db.refresh(menu)
+    return _to_menu_read(menu, [])

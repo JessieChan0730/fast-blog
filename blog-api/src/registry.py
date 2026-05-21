@@ -11,6 +11,9 @@ from src.apps.blog.models import Blog, BlogStat, blog_tag  # noqa: F401
 # Category (blog / photo)
 from src.apps.category.models import Category  # noqa: F401
 
+# CMS menu
+from src.apps.cms_menu.models import CmsMenu  # noqa: F401
+
 # Comment
 from src.apps.comment.models import Comment  # noqa: F401
 

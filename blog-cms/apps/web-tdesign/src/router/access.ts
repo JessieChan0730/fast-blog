@@ -7,11 +7,11 @@ import type {
 import { generateAccessible } from '@vben/access';
 import { preferences } from '@vben/preferences';
 
+import { fetchCmsMenuRoutesApi } from '#/api/core/cms-menu';
 import { BasicLayout, IFrameView } from '#/layouts';
 
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
 
-/** 用户带有此合成角色 ⇒ 跳过路由 authority 过滤，看到全部路由。 */
 const SUPER_ROLE = 'super';
 
 function collectRouteMetaValues(
@@ -40,8 +40,8 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
     IFrameView,
   };
 
-  // is_super 短路：合成 'super' 角色的用户视为拥有路由树中出现过的全部角色，
-  // 这样无论后台分配何种角色组合，都能通过 generateRoutesByFrontend 的过滤。
+  // Users with backend is_super get the synthetic `super` role from /auth/me.
+  // In mixed mode this keeps local fallback routes from being filtered out.
   const isSuper = options.roles?.includes(SUPER_ROLE);
   const effectiveAccessCodes = isSuper
     ? collectRouteMetaValues(options.routes, 'accessCodes')
@@ -53,6 +53,7 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
   return await generateAccessible(preferences.app.accessMode, {
     ...options,
     accessCodes: effectiveAccessCodes,
+    fetchMenuListAsync: fetchCmsMenuRoutesApi,
     forbiddenComponent,
     layoutMap,
     pageMap,

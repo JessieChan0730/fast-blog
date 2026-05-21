@@ -71,6 +71,8 @@ async def test_sync_rbac_seeds_notification_permissions_and_role_bindings(
         Permissions.FRIEND_LINK_READ,
         Permissions.SITE_PROFILE_READ,
         Permissions.SITE_CONFIG_READ,
+        Permissions.CMS_MENU_READ,
+        Permissions.CMS_MENU_UPDATE,
         Permissions.NOTIFICATION_READ,
         Permissions.NOTIFICATION_DELETE,
     }
@@ -85,6 +87,7 @@ async def test_sync_rbac_seeds_notification_permissions_and_role_bindings(
     normal_codes = {p.code for p in normal.permissions}
     assert expected_permissions.issubset(admin_codes)
     assert Permissions.NOTIFICATION_READ in normal_codes
+    assert Permissions.CMS_MENU_READ not in normal_codes
     assert Permissions.USER_READ not in normal_codes
     assert Permissions.NOTIFICATION_DELETE not in normal_codes
     assert Permissions.SITE_CONFIG_READ not in normal_codes

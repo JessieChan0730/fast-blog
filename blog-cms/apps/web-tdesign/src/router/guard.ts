@@ -1,4 +1,4 @@
-import type { Router } from 'vue-router';
+import type { Router, RouteRecordRaw } from 'vue-router';
 
 import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
@@ -9,6 +9,51 @@ import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
 
 import { generateAccess } from './access';
+
+function safeDecodePath(path: string) {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
+function isFallbackPath(router: Router, path: string) {
+  return router.resolve(path).name === 'FallbackNotFound';
+}
+
+function findFirstLeafPath(routes: RouteRecordRaw[]): string | undefined {
+  for (const route of routes) {
+    const children = route.children as RouteRecordRaw[] | undefined;
+    if (children?.length) {
+      const childPath = findFirstLeafPath(children);
+      if (childPath) {
+        return childPath;
+      }
+    }
+    if (route.path && !route.redirect) {
+      return route.path;
+    }
+  }
+}
+
+function resolveAccessibleRedirect(
+  router: Router,
+  preferredPath: string,
+  accessibleRoutes: RouteRecordRaw[],
+) {
+  const decodedPath = safeDecodePath(preferredPath);
+  if (!isFallbackPath(router, decodedPath)) {
+    return decodedPath;
+  }
+
+  const firstPath = findFirstLeafPath(accessibleRoutes);
+  if (firstPath && !isFallbackPath(router, firstPath)) {
+    return firstPath;
+  }
+
+  return '/no-permission';
+}
 
 /**
  * 通用守卫配置
@@ -119,9 +164,14 @@ function setupAccessGuard(router: Router) {
       (to.path === preferences.app.defaultHomePath
         ? userInfo.homePath || preferences.app.defaultHomePath
         : to.fullPath)) as string;
+    const finalRedirectPath = resolveAccessibleRedirect(
+      router,
+      redirectPath,
+      accessibleRoutes,
+    );
 
     return {
-      ...router.resolve(decodeURIComponent(redirectPath)),
+      ...router.resolve(finalRedirectPath),
       replace: true,
     };
   });

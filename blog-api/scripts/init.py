@@ -5,6 +5,8 @@ Currently performs:
     - RBAC seed: align `permission` / `role` / `role_permission` with
       `Permissions` and `ROLE_DEFINITIONS` constants
       (`src.core.constants`). See `services.sync_rbac` for the contract.
+    - CMS menu seed: insert missing admin route/menu definitions used by
+      the mixed router in blog-cms.
     - Profile seed: read README/profile fields, contacts, and tags from
       `.env.<APP_ENV>` and insert missing `profile`, `profile_contact`,
       `tag`, and `profile_tag` rows.
@@ -36,6 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # strings can resolve when mappers initialize. Same reason as in
 # create_superuser.py / sync_rbac.py.
 import src.registry  # noqa: F401
+from src.apps.cms_menu import services as cms_menu_services
 from src.apps.profile.models import Profile, ProfileContact, ProfileTag
 from src.apps.profile.services import PROFILE_SINGLETON_ID
 from src.apps.tag.models import Tag
@@ -131,6 +134,20 @@ async def _init_rbac(db: AsyncSession) -> None:
             print(f"    {role_code} -> {perm_code}")
     else:
         print("= no new role-permission bindings")
+
+
+async def _init_cms_menus(db: AsyncSession) -> None:
+    """Step: CMS menu seed (backend route tree for mixed routing)."""
+    print("==> initializing CMS menus")
+    result = await cms_menu_services.sync_default_menus(db)
+
+    if result["added_menus"]:
+        print(
+            f"+ inserted {len(result['added_menus'])} CMS menu(s): "
+            f"{', '.join(result['added_menus'])}"
+        )
+    else:
+        print("= no CMS menus to insert")
 
 
 async def _init_profile(db: AsyncSession) -> None:
@@ -272,6 +289,7 @@ async def _init_profile(db: AsyncSession) -> None:
 async def _run() -> int:
     async with AsyncSessionLocal() as db:
         await _init_rbac(db)
+        await _init_cms_menus(db)
         await _init_profile(db)
     return 0
 
