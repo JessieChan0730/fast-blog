@@ -81,7 +81,7 @@ async function generateRoutes(
   mode: AccessModeType,
   options: GenerateMenuAndRoutesOptions,
 ) {
-  const { forbiddenComponent, roles, routes } = options;
+  const { accessCodes, forbiddenComponent, roles, routes } = options;
 
   let resultRoutes: RouteRecordRaw[] = routes;
   switch (mode) {
@@ -92,14 +92,18 @@ async function generateRoutes(
     case 'frontend': {
       resultRoutes = await generateRoutesByFrontend(
         routes,
-        roles || [],
+        { accessCodes, roles: roles || [] },
         forbiddenComponent,
       );
       break;
     }
     case 'mixed': {
       const [frontend_resultRoutes, backend_resultRoutes] = await Promise.all([
-        generateRoutesByFrontend(routes, roles || [], forbiddenComponent),
+        generateRoutesByFrontend(
+          routes,
+          { accessCodes, roles: roles || [] },
+          forbiddenComponent,
+        ),
         generateRoutesByBackend(options),
       ]);
       resultRoutes = mergeRoutesByName(

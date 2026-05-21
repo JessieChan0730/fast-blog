@@ -5,7 +5,6 @@ import { $t } from '#/locales';
 const routes: RouteRecordRaw[] = [
   {
     meta: {
-      authority: ['admin', 'normal_user'],
       icon: 'lucide:layout-dashboard',
       order: -1,
       title: $t('page.dashboard.title'),
@@ -19,7 +18,6 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/dashboard/analytics/index.vue'),
         meta: {
           affixTab: true,
-          authority: ['admin', 'normal_user'],
           icon: 'lucide:area-chart',
           title: $t('page.dashboard.analytics'),
         },
@@ -29,7 +27,6 @@ const routes: RouteRecordRaw[] = [
         path: '/workspace',
         component: () => import('#/views/dashboard/workspace/index.vue'),
         meta: {
-          authority: ['admin', 'normal_user'],
           icon: 'carbon:workspace',
           title: $t('page.dashboard.workspace'),
         },

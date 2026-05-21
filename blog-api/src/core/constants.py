@@ -74,6 +74,21 @@ class Permissions:
     PERMISSION_UPDATE = "permission:update"
     PERMISSION_DELETE = "permission:delete"
 
+    # Content
+    ARTICLE_READ = "article:read"
+    CATEGORY_READ = "category:read"
+    COMMENT_READ = "comment:read"
+
+    # Photos
+    PHOTO_READ = "photo:read"
+
+    # Friend links
+    FRIEND_LINK_READ = "friend_link:read"
+
+    # Site
+    SITE_PROFILE_READ = "site_profile:read"
+    SITE_CONFIG_READ = "site_config:read"
+
     # Notification
     NOTIFICATION_READ = "notification:read"
     NOTIFICATION_DELETE = "notification:delete"
@@ -100,6 +115,13 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.PERMISSION_CREATE: "新增权限",
     Permissions.PERMISSION_UPDATE: "编辑权限",
     Permissions.PERMISSION_DELETE: "删除权限",
+    Permissions.ARTICLE_READ: "查看文章",
+    Permissions.CATEGORY_READ: "查看分类",
+    Permissions.COMMENT_READ: "查看评论",
+    Permissions.PHOTO_READ: "查看相册",
+    Permissions.FRIEND_LINK_READ: "查看友链",
+    Permissions.SITE_PROFILE_READ: "查看站点资料",
+    Permissions.SITE_CONFIG_READ: "查看站点配置",
     Permissions.NOTIFICATION_READ: "查看通知",
     Permissions.NOTIFICATION_DELETE: "删除通知",
 }
@@ -146,7 +168,7 @@ ROLE_DEFINITIONS: list[dict[str, object]] = [
     {
         "code": Roles.NORMAL_USER,
         "name": "普通用户",
-        "description": "Front-end / blog reader. Can read users and notifications.",
-        "permissions": [Permissions.USER_READ, Permissions.NOTIFICATION_READ],
+        "description": "Front-end / blog reader. Can read notifications by default.",
+        "permissions": [Permissions.NOTIFICATION_READ],
     },
 ]

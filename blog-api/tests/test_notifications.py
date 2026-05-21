@@ -63,8 +63,18 @@ async def test_sync_rbac_seeds_notification_permissions_and_role_bindings(
     db_session: AsyncSession,
 ) -> None:
     result = await user_services.sync_rbac(db_session)
-    assert Permissions.NOTIFICATION_READ in result["added_permissions"]
-    assert Permissions.NOTIFICATION_DELETE in result["added_permissions"]
+    expected_permissions = {
+        Permissions.ARTICLE_READ,
+        Permissions.CATEGORY_READ,
+        Permissions.COMMENT_READ,
+        Permissions.PHOTO_READ,
+        Permissions.FRIEND_LINK_READ,
+        Permissions.SITE_PROFILE_READ,
+        Permissions.SITE_CONFIG_READ,
+        Permissions.NOTIFICATION_READ,
+        Permissions.NOTIFICATION_DELETE,
+    }
+    assert expected_permissions.issubset(set(result["added_permissions"]))
 
     admin = await user_services.get_role_by_code(db_session, Roles.ADMIN)
     normal = await user_services.get_role_by_code(db_session, Roles.NORMAL_USER)
@@ -73,10 +83,11 @@ async def test_sync_rbac_seeds_notification_permissions_and_role_bindings(
 
     admin_codes = {p.code for p in admin.permissions}
     normal_codes = {p.code for p in normal.permissions}
-    assert Permissions.NOTIFICATION_READ in admin_codes
-    assert Permissions.NOTIFICATION_DELETE in admin_codes
+    assert expected_permissions.issubset(admin_codes)
     assert Permissions.NOTIFICATION_READ in normal_codes
+    assert Permissions.USER_READ not in normal_codes
     assert Permissions.NOTIFICATION_DELETE not in normal_codes
+    assert Permissions.SITE_CONFIG_READ not in normal_codes
 
     second_result = await user_services.sync_rbac(db_session)
     assert second_result == {

@@ -14,14 +14,16 @@ const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
 /** 用户带有此合成角色 ⇒ 跳过路由 authority 过滤，看到全部路由。 */
 const SUPER_ROLE = 'super';
 
-/** 递归收集所有路由 meta.authority 中出现过的角色码并去重。 */
-function collectAuthorities(routes: RouteRecordRaw[]): string[] {
+function collectRouteMetaValues(
+  routes: RouteRecordRaw[],
+  key: 'accessCodes' | 'authority',
+): string[] {
   const set = new Set<string>();
   const walk = (list: RouteRecordRaw[]) => {
     for (const route of list) {
-      const authority = route.meta?.authority;
-      if (Array.isArray(authority)) {
-        for (const code of authority) set.add(code);
+      const values = route.meta?.[key];
+      if (Array.isArray(values)) {
+        for (const code of values) set.add(code);
       }
       if (route.children?.length) walk(route.children as RouteRecordRaw[]);
     }
@@ -40,12 +42,17 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
 
   // is_super 短路：合成 'super' 角色的用户视为拥有路由树中出现过的全部角色，
   // 这样无论后台分配何种角色组合，都能通过 generateRoutesByFrontend 的过滤。
-  const effectiveRoles = options.roles?.includes(SUPER_ROLE)
-    ? collectAuthorities(options.routes)
+  const isSuper = options.roles?.includes(SUPER_ROLE);
+  const effectiveAccessCodes = isSuper
+    ? collectRouteMetaValues(options.routes, 'accessCodes')
+    : options.accessCodes;
+  const effectiveRoles = isSuper
+    ? collectRouteMetaValues(options.routes, 'authority')
     : options.roles;
 
   return await generateAccessible(preferences.app.accessMode, {
     ...options,
+    accessCodes: effectiveAccessCodes,
     forbiddenComponent,
     layoutMap,
     pageMap,

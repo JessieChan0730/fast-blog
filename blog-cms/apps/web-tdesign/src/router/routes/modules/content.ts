@@ -5,7 +5,7 @@ import { $t } from '#/locales';
 const routes: RouteRecordRaw[] = [
   {
     meta: {
-      authority: ['admin'],
+      accessCodes: ['article:read', 'category:read', 'comment:read'],
       icon: 'lucide:file-text',
       order: 100,
       title: $t('page.content.title'),
@@ -18,7 +18,7 @@ const routes: RouteRecordRaw[] = [
         path: '/content/articles',
         component: () => import('#/views/content/articles/index.vue'),
         meta: {
-          authority: ['admin'],
+          accessCodes: ['article:read'],
           icon: 'lucide:file-text',
           title: $t('page.content.articles'),
         },
@@ -28,7 +28,7 @@ const routes: RouteRecordRaw[] = [
         path: '/content/categories',
         component: () => import('#/views/content/categories/index.vue'),
         meta: {
-          authority: ['admin'],
+          accessCodes: ['category:read'],
           icon: 'lucide:folder-tree',
           title: $t('page.content.categories'),
         },
@@ -38,7 +38,7 @@ const routes: RouteRecordRaw[] = [
         path: '/content/comments',
         component: () => import('#/views/content/comments/index.vue'),
         meta: {
-          authority: ['admin'],
+          accessCodes: ['comment:read'],
           icon: 'lucide:message-square',
           title: $t('page.content.comments'),
         },

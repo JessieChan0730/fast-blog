@@ -5,7 +5,7 @@ import { $t } from '#/locales';
 const routes: RouteRecordRaw[] = [
   {
     meta: {
-      authority: ['admin'],
+      accessCodes: ['site_profile:read', 'site_config:read'],
       icon: 'lucide:settings',
       order: 400,
       title: $t('page.site.title'),
@@ -18,7 +18,7 @@ const routes: RouteRecordRaw[] = [
         path: '/site/profile',
         component: () => import('#/views/site/profile/index.vue'),
         meta: {
-          authority: ['admin'],
+          accessCodes: ['site_profile:read'],
           icon: 'lucide:id-card',
           title: $t('page.site.profile'),
         },
@@ -28,7 +28,7 @@ const routes: RouteRecordRaw[] = [
         path: '/site/config',
         component: () => import('#/views/site/config/index.vue'),
         meta: {
-          authority: ['admin'],
+          accessCodes: ['site_config:read'],
           icon: 'lucide:cog',
           title: $t('page.site.config'),
         },

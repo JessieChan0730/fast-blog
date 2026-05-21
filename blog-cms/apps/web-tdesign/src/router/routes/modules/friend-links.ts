@@ -8,7 +8,7 @@ const routes: RouteRecordRaw[] = [
     path: '/friend-links',
     component: () => import('#/views/friend-links/index.vue'),
     meta: {
-      authority: ['admin'],
+      accessCodes: ['friend_link:read'],
       icon: 'lucide:link-2',
       order: 300,
       title: $t('page.friendLinks.title'),

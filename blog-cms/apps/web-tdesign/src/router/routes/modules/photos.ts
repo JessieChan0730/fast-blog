@@ -8,7 +8,7 @@ const routes: RouteRecordRaw[] = [
     path: '/photos',
     component: () => import('#/views/photos/index.vue'),
     meta: {
-      authority: ['admin'],
+      accessCodes: ['photo:read'],
       icon: 'lucide:images',
       order: 200,
       title: $t('page.photos.title'),

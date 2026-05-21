@@ -2,24 +2,29 @@ import type { RouteRecordRaw } from 'vue-router';
 
 import { filterTree, mapTree } from '@vben-core/shared/utils';
 
+interface FrontendAccess {
+  accessCodes?: string[];
+  roles?: string[];
+}
+
 /**
- * 动态生成路由 - 前端方式
+ * Generate routes from frontend route definitions.
  */
 async function generateRoutesByFrontend(
   routes: RouteRecordRaw[],
-  roles: string[],
+  access: FrontendAccess | string[],
   forbiddenComponent?: RouteRecordRaw['component'],
 ): Promise<RouteRecordRaw[]> {
-  // 根据角色标识过滤路由表,判断当前用户是否拥有指定权限
+  const normalizedAccess = Array.isArray(access) ? { roles: access } : access;
+
   const finalRoutes = filterTree(routes, (route) => {
-    return hasAuthority(route, roles);
+    return hasAuthority(route, normalizedAccess);
   });
 
   if (!forbiddenComponent) {
     return finalRoutes;
   }
 
-  // 如果有禁止访问的页面，将禁止访问的页面替换为403页面
   return mapTree(finalRoutes, (route) => {
     if (menuHasVisibleWithForbidden(route)) {
       route.component = forbiddenComponent;
@@ -29,27 +34,38 @@ async function generateRoutesByFrontend(
 }
 
 /**
- * 判断路由是否有权限访问
- * @param route
- * @param access
+ * Route access check. Permission codes take precedence over role codes.
  */
-function hasAuthority(route: RouteRecordRaw, access: string[]) {
+function hasAuthority(route: RouteRecordRaw, access: FrontendAccess | string[]) {
+  const normalizedAccess = Array.isArray(access) ? { roles: access } : access;
+
+  const accessCodes = route.meta?.accessCodes;
+  if (accessCodes) {
+    const userCodes = normalizedAccess.accessCodes ?? [];
+    const canAccessByCode = userCodes.some((value) =>
+      accessCodes.includes(value),
+    );
+    return (
+      canAccessByCode || (!canAccessByCode && menuHasVisibleWithForbidden(route))
+    );
+  }
+
   const authority = route.meta?.authority;
   if (!authority) {
     return true;
   }
-  const canAccess = access.some((value) => authority.includes(value));
 
-  return canAccess || (!canAccess && menuHasVisibleWithForbidden(route));
+  const roles = normalizedAccess.roles ?? [];
+  const canAccessByRole = roles.some((value) => authority.includes(value));
+
+  return (
+    canAccessByRole || (!canAccessByRole && menuHasVisibleWithForbidden(route))
+  );
 }
 
-/**
- * 判断路由是否在菜单中显示，但是访问会被重定向到403
- * @param route
- */
 function menuHasVisibleWithForbidden(route: RouteRecordRaw) {
   return (
-    !!route.meta?.authority &&
+    (!!route.meta?.authority || !!route.meta?.accessCodes) &&
     Reflect.has(route.meta || {}, 'menuVisibleWithForbidden') &&
     !!route.meta?.menuVisibleWithForbidden
   );

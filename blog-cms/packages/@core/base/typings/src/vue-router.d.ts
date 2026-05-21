@@ -26,6 +26,11 @@ interface RouteMeta {
    */
   authority?: string[];
   /**
+   * Required permission codes for route/menu access.
+   * @default []
+   */
+  accessCodes?: string[];
+  /**
    * 徽标
    */
   badge?: string;
@@ -139,6 +144,7 @@ type RouteRecordStringComponent<T = string> = Omit<
 type ComponentRecordType = Record<string, () => Promise<Component>>;
 
 interface GenerateMenuAndRoutesOptions {
+  accessCodes?: string[];
   fetchMenuListAsync?: () => Promise<RouteRecordStringComponent[]>;
   forbiddenComponent?: RouteRecordRaw['component'];
   layoutMap?: ComponentRecordType;

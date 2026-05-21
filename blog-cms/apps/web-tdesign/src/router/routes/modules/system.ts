@@ -5,7 +5,12 @@ import { $t } from '#/locales';
 const routes: RouteRecordRaw[] = [
   {
     meta: {
-      authority: ['admin'],
+      accessCodes: [
+        'user:read',
+        'role:read',
+        'permission:read',
+        'notification:read',
+      ],
       icon: 'lucide:shield-check',
       order: 500,
       title: $t('page.system.title'),
@@ -18,7 +23,7 @@ const routes: RouteRecordRaw[] = [
         path: '/system/users',
         component: () => import('#/views/system/users/index.vue'),
         meta: {
-          authority: ['admin'],
+          accessCodes: ['user:read'],
           icon: 'lucide:users',
           title: $t('page.system.users'),
         },
@@ -28,7 +33,7 @@ const routes: RouteRecordRaw[] = [
         path: '/system/roles',
         component: () => import('#/views/system/roles/index.vue'),
         meta: {
-          authority: ['admin'],
+          accessCodes: ['role:read'],
           icon: 'lucide:user-cog',
           title: $t('page.system.roles'),
         },
@@ -38,7 +43,7 @@ const routes: RouteRecordRaw[] = [
         path: '/system/permissions',
         component: () => import('#/views/system/permissions/index.vue'),
         meta: {
-          authority: ['admin'],
+          accessCodes: ['permission:read'],
           icon: 'lucide:key-round',
           title: $t('page.system.permissions'),
         },
@@ -48,6 +53,7 @@ const routes: RouteRecordRaw[] = [
         path: '/system/notifications',
         component: () => import('#/views/system/notifications/index.vue'),
         meta: {
+          accessCodes: ['notification:read'],
           icon: 'lucide:bell',
           title: $t('page.system.notifications'),
         },

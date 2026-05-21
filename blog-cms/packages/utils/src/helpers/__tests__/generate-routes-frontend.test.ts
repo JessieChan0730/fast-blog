@@ -48,6 +48,29 @@ describe('hasAuthority', () => {
   it('should return false if the user does not have the required authority', () => {
     expect(hasAuthority(mockRoutes[1], ['user'])).toBe(false);
   });
+
+  it('should prefer access codes over role authority', () => {
+    const route = {
+      meta: {
+        accessCodes: ['site_config:read'],
+        authority: ['admin'],
+      },
+      path: '/site/config',
+    } as RouteRecordRaw;
+
+    expect(
+      hasAuthority(route, {
+        accessCodes: ['site_config:read'],
+        roles: ['custom_role'],
+      }),
+    ).toBe(true);
+    expect(
+      hasAuthority(route, {
+        accessCodes: [],
+        roles: ['admin'],
+      }),
+    ).toBe(false);
+  });
 });
 
 describe('generateRoutesByFrontend', () => {
@@ -100,6 +123,55 @@ describe('generateRoutesByFrontend', () => {
       { path: '/path1' },
       { meta: {}, path: '/path2' },
       { meta: { authority: ['admin'] }, path: '/path3' },
+    ]);
+  });
+
+  it('should filter routes by access codes', async () => {
+    const routes = [
+      {
+        meta: { accessCodes: ['site_profile:read', 'site_config:read'] },
+        path: '/site',
+        children: [
+          {
+            meta: { accessCodes: ['site_profile:read'] },
+            path: '/site/profile',
+          },
+          {
+            meta: { accessCodes: ['site_config:read'] },
+            path: '/site/config',
+          },
+        ],
+      },
+      {
+        meta: { accessCodes: ['user:read'] },
+        path: '/system/users',
+      },
+      {
+        meta: { hideInMenu: false },
+        path: '/dashboard',
+      },
+    ] as RouteRecordRaw[];
+
+    const generatedRoutes = await generateRoutesByFrontend(routes, {
+      accessCodes: ['site_config:read'],
+      roles: ['custom_role'],
+    });
+
+    expect(generatedRoutes).toEqual([
+      {
+        meta: { accessCodes: ['site_profile:read', 'site_config:read'] },
+        path: '/site',
+        children: [
+          {
+            meta: { accessCodes: ['site_config:read'] },
+            path: '/site/config',
+          },
+        ],
+      },
+      {
+        meta: { hideInMenu: false },
+        path: '/dashboard',
+      },
     ]);
   });
 });
