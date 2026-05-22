@@ -78,6 +78,9 @@ const canUpdate = computed(
 const canDelete = computed(
   () => accessStore.accessCodes.includes('role:delete') || isSuper.value,
 );
+const canReadPermissions = computed(
+  () => accessStore.accessCodes.includes('permission:read') || isSuper.value,
+);
 
 interface PermissionGroup {
   group: string;
@@ -148,7 +151,9 @@ async function load() {
   try {
     const [roleRows, permissionRows] = await Promise.all([
       listRolesApi(),
-      listPermissionsApi(),
+      canReadPermissions.value
+        ? listPermissionsApi()
+        : Promise.resolve<PermissionRaw[]>([]),
     ]);
     roles.value = roleRows;
     allPermissions.value = permissionRows;
@@ -264,8 +269,11 @@ onMounted(load);
       </template>
 
       <template #permissions="{ row }">
+        <span v-if="!canReadPermissions" class="text-muted-foreground text-xs">
+          暂无权限查看
+        </span>
         <div
-          v-if="row.permissions.length"
+          v-else-if="row.permissions.length"
           class="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap"
         >
           <TTag size="small" theme="primary" variant="light" class="shrink-0">
