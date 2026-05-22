@@ -28,6 +28,7 @@ import {
   listPermissionsApi,
   updatePermissionApi,
 } from '#/api/core/permission';
+import RequiredMark from '#/components/required-mark/index.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'SystemPermissions' });
@@ -172,8 +173,10 @@ onMounted(load);
 <template>
   <Page :title="$t('page.system.permissions')" description="">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <span class="text-muted-foreground text-sm">按分组筛选</span>
+      <div class="flex flex-nowrap items-center gap-2">
+        <span class="text-muted-foreground whitespace-nowrap text-sm">
+          按分组筛选
+        </span>
         <TSelect
           :options="groupOptions"
           :value="groupFilter"
@@ -262,14 +265,17 @@ onMounted(load);
           <TInput :value="editing?.code ?? ''" disabled />
         </TFormItem>
 
-        <TFormItem label="名称" name="name">
+        <TFormItem name="name">
+          <template #label>
+            <span>名称<RequiredMark /></span>
+          </template>
           <TInput v-model="form.name" placeholder="例如 查看用户" />
         </TFormItem>
 
         <TFormItem name="group">
           <template #label>
             <span class="flex flex-wrap items-baseline gap-x-2">
-              <span>分组</span>
+              <span>分组<RequiredMark /></span>
               <span class="text-muted-foreground text-xs font-normal">
                 建议与权限码的 resource 部分保持一致。
               </span>

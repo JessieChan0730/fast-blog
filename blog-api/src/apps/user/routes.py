@@ -248,8 +248,15 @@ async def list_users_endpoint(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
     keyword: str | None = Query(None, description="match against username/email/nickname"),
+    status: str | None = Query(
+        None,
+        pattern="^(normal|disabled)$",
+        description="filter by user status",
+    ),
 ) -> PaginatedUsers:
-    items, total = await services.list_users(db, page=page, size=size, keyword=keyword)
+    items, total = await services.list_users(
+        db, page=page, size=size, keyword=keyword, status=status
+    )
     return PaginatedUsers(
         total=total,
         page=page,
@@ -319,6 +326,8 @@ async def update_user_endpoint(
         )
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except services.LastSuperAdminError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @user_router.put("/{user_id}/password", status_code=status.HTTP_204_NO_CONTENT)
@@ -361,7 +370,10 @@ async def delete_user_endpoint(
     user = await services.get_user_by_id(db, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    await services.soft_delete_user(db, user)
+    try:
+        await services.soft_delete_user(db, user)
+    except services.LastSuperAdminError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------

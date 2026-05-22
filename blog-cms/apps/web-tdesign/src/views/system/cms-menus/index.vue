@@ -32,6 +32,7 @@ import {
   listPermissionOptionsApi,
   updateCmsMenuApi,
 } from '#/api/core/cms-menu';
+import RequiredMark from '#/components/required-mark/index.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'SystemCmsMenus' });
@@ -294,7 +295,10 @@ onMounted(load);
       @confirm="handleSave"
     >
       <TForm :data="form" label-align="top">
-        <TFormItem label="菜单标题" name="title">
+        <TFormItem name="title">
+          <template #label>
+            <span>菜单标题<RequiredMark /></span>
+          </template>
           <TInput v-model="form.title" placeholder="请输入菜单标题" />
         </TFormItem>
 

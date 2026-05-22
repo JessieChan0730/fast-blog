@@ -72,6 +72,10 @@ class PasswordResetRequestError(ServiceError):
     """Invalid forgot-password request."""
 
 
+class LastSuperAdminError(ServiceError):
+    """Refuse to delete/demote the only remaining active super-admin."""
+
+
 # ---------------------------------------------------------------------------
 # User: read
 # ---------------------------------------------------------------------------
@@ -114,10 +118,11 @@ async def list_users(
     page: int = 1,
     size: int = 20,
     keyword: str | None = None,
+    status: str | None = None,
     include_deleted: bool = False,
 ) -> tuple[list[User], int]:
     """Returns (items, total). Filters on username/email/nickname when
-    `keyword` is provided.
+    `keyword` is provided, and on `User.status` when `status` is given.
     """
     page = max(page, 1)
     size = max(min(size, 100), 1)
@@ -132,6 +137,8 @@ async def list_users(
                 User.nickname.like(like),
             )
         )
+    if status:
+        base = base.where(User.status == status)
 
     # total count — strip the eager-loads and order
     count_stmt = select(func.count()).select_from(base.order_by(None).subquery())
@@ -207,6 +214,18 @@ async def update_user(
     status: str | None = None,
     is_super: bool | None = None,
 ) -> User:
+    # Guard: refuse to demote or disable the last active super-admin.
+    demoting = is_super is False and user.is_super
+    disabling = (
+        status is not None
+        and status != UserStatus.NORMAL
+        and user.status == UserStatus.NORMAL
+        and user.is_super
+    )
+    if demoting or disabling:
+        if await _count_active_super_admins(db) <= 1:
+            raise LastSuperAdminError("cannot demote or disable the last active super-admin")
+
     if username is not None and username != user.username:
         existing = (
             await db.execute(select(User).where(User.username == username, User.id != user.id))
@@ -237,6 +256,13 @@ async def update_user(
 
 
 async def soft_delete_user(db: AsyncSession, user: User) -> None:
+    if (
+        user.is_super
+        and user.status == UserStatus.NORMAL
+        and user.deleted_at is None
+        and await _count_active_super_admins(db) <= 1
+    ):
+        raise LastSuperAdminError("cannot delete the last active super-admin")
     user.deleted_at = datetime.now(UTC)
     user.status = UserStatus.DISABLED
     await db.commit()
@@ -327,6 +353,16 @@ async def _list_super_users(db: AsyncSession) -> list[User]:
         .order_by(User.id.asc())
     )
     return list((await db.execute(stmt)).scalars().all())
+
+
+async def _count_active_super_admins(db: AsyncSession) -> int:
+    """Count of active super-admins (used by the last-super guard)."""
+    stmt = select(func.count(User.id)).where(
+        User.deleted_at.is_(None),
+        User.status == UserStatus.NORMAL,
+        User.is_super.is_(True),
+    )
+    return (await db.execute(stmt)).scalar_one()
 
 
 async def _start_reset_cycle(

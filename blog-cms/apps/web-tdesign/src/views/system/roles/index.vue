@@ -35,6 +35,7 @@ import {
   setRolePermissionsApi,
   updateRoleApi,
 } from '#/api/core/role';
+import RequiredMark from '#/components/required-mark/index.vue';
 import { $t } from '#/locales';
 
 defineOptions({ name: 'SystemRoles' });
@@ -337,7 +338,9 @@ onMounted(load);
         <TFormItem name="code">
           <template #label>
             <span class="flex flex-wrap items-baseline gap-x-2">
-              <span>角色码</span>
+              <span>
+                角色码<RequiredMark v-if="!editing" />
+              </span>
               <span class="text-muted-foreground text-xs font-normal">
                 仅小写字母、数字、下划线，且以字母开头。新建后不可修改。
               </span>
@@ -350,7 +353,10 @@ onMounted(load);
           />
         </TFormItem>
 
-        <TFormItem label="名称" name="name">
+        <TFormItem name="name">
+          <template #label>
+            <span>名称<RequiredMark /></span>
+          </template>
           <TInput v-model="form.name" placeholder="例如 编辑者" />
         </TFormItem>
 
