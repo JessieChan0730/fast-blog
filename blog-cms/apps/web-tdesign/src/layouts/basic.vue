@@ -25,6 +25,7 @@ import {
   markAllNotificationsReadApi,
   markNotificationReadApi,
 } from '#/api';
+import newMessageAvatar from '#/assets/images/new_message.svg?url';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
@@ -122,7 +123,7 @@ function mapNotification(item: NotificationRaw): NotificationItem {
 
   return {
     id: item.id,
-    avatar: `https://avatar.vercel.sh/${encodeURIComponent(item.type || 'notification')}.svg?text=N`,
+    avatar: newMessageAvatar,
     date: formatNotificationDate(item.created_at),
     isRead: item.read,
     link: '/system/notifications',
