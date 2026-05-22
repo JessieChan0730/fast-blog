@@ -101,7 +101,7 @@ export const authenticateResponseInterceptor = ({
         console.error('Refresh token failed, please login again.');
         await doReAuthenticate();
 
-        throw refreshError;
+        throw error;
       } finally {
         client.isRefreshing = false;
       }
