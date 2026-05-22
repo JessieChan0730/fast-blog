@@ -1,5 +1,7 @@
 import type { RouteRecordStringComponent } from '@vben/types';
 
+import type { PermissionRaw } from './permission';
+
 import { requestClient } from '#/api/request';
 
 export interface CmsMenuRaw {
@@ -32,15 +34,6 @@ export interface UpdateCmsMenuPayload {
   title?: string;
 }
 
-export interface PermissionRaw {
-  code: string;
-  created_at: string;
-  description?: null | string;
-  group: string;
-  id: number;
-  name: string;
-}
-
 export async function fetchCmsMenuRoutesApi(): Promise<
   RouteRecordStringComponent[]
 > {
@@ -61,6 +54,10 @@ export async function updateCmsMenuApi(
   });
 }
 
-export async function listPermissionsApi(): Promise<PermissionRaw[]> {
+/**
+ * 路由 access_codes 下拉选项专用列表（轻量字段，仅供 cms-menus 页使用）。
+ * 注：完整权限 CRUD 用 `#/api/core/permission` 的 `listPermissionsApi`。
+ */
+export async function listPermissionOptionsApi(): Promise<PermissionRaw[]> {
   return requestClient.get<PermissionRaw[]>('/cms-menus/permission-options');
 }

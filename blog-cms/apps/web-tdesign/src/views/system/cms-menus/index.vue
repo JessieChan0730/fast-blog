@@ -3,9 +3,9 @@ import type { PrimaryTableCol } from 'tdesign-vue-next';
 
 import type {
   CmsMenuRaw,
-  PermissionRaw,
   UpdateCmsMenuPayload,
 } from '#/api/core/cms-menu';
+import type { PermissionRaw } from '#/api/core/permission';
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
@@ -29,7 +29,7 @@ import {
 import { message } from '#/adapter/tdesign';
 import {
   listCmsMenusApi,
-  listPermissionsApi,
+  listPermissionOptionsApi,
   updateCmsMenuApi,
 } from '#/api/core/cms-menu';
 import { $t } from '#/locales';
@@ -147,7 +147,7 @@ async function load() {
   try {
     const [menuRows, permissionRows] = await Promise.all([
       listCmsMenusApi(),
-      listPermissionsApi(),
+      listPermissionOptionsApi(),
     ]);
     menus.value = menuRows;
     permissions.value = permissionRows;
