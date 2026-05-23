@@ -28,8 +28,6 @@ Usage:
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import re
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,6 +40,7 @@ from src.apps.cms_menu import services as cms_menu_services
 from src.apps.profile.models import Profile, ProfileContact, ProfileTag
 from src.apps.profile.services import PROFILE_SINGLETON_ID
 from src.apps.tag.models import Tag
+from src.apps.tag.services import _unique_tag_slug
 from src.apps.user import services
 from src.core.config import settings
 from src.core.database import AsyncSessionLocal
@@ -72,29 +71,6 @@ def _profile_tags() -> list[str]:
         names.append(name)
         seen.add(key)
     return names
-
-
-def _slug_base(name: str) -> str:
-    slug = name.strip().casefold()
-    slug = re.sub(r"\s+", "-", slug)
-    slug = re.sub(r"[^a-z0-9_-]+", "", slug)
-    slug = re.sub(r"-{2,}", "-", slug).strip("-_")
-    return slug
-
-
-async def _unique_tag_slug(db: AsyncSession, name: str) -> str:
-    base = _slug_base(name)
-    if not base:
-        base = f"tag-{hashlib.sha1(name.encode('utf-8')).hexdigest()[:8]}"
-
-    slug = base
-    suffix = 1
-    while (
-        await db.execute(select(Tag.id).where(Tag.slug == slug))
-    ).scalar_one_or_none() is not None:
-        suffix += 1
-        slug = f"{base}-{suffix}"
-    return slug
 
 
 async def _get_or_create_tag(db: AsyncSession, name: str) -> Tag:

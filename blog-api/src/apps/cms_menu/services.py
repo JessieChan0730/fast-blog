@@ -69,6 +69,7 @@ DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
             Permissions.ARTICLE_READ,
             Permissions.CATEGORY_READ,
             Permissions.COMMENT_READ,
+            Permissions.TAG_READ,
         ],
     },
     {
@@ -100,6 +101,16 @@ DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
         "icon": "lucide:message-square",
         "order": 2,
         "access_codes": [Permissions.COMMENT_READ],
+    },
+    {
+        "parent": "Content",
+        "name": "ContentTags",
+        "path": "/content/tags",
+        "component": "/content/tags/index.vue",
+        "title": "标签管理",
+        "icon": "lucide:tags",
+        "order": 3,
+        "access_codes": [Permissions.TAG_READ],
     },
     {
         "name": "Photos",

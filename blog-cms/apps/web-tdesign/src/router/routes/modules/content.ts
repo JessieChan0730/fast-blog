@@ -5,7 +5,7 @@ import { $t } from '#/locales';
 const routes: RouteRecordRaw[] = [
   {
     meta: {
-      accessCodes: ['article:read', 'category:read', 'comment:read'],
+      accessCodes: ['article:read', 'category:read', 'comment:read', 'tag:read'],
       icon: 'lucide:file-text',
       order: 100,
       title: $t('page.content.title'),
@@ -41,6 +41,16 @@ const routes: RouteRecordRaw[] = [
           accessCodes: ['comment:read'],
           icon: 'lucide:message-square',
           title: $t('page.content.comments'),
+        },
+      },
+      {
+        name: 'ContentTags',
+        path: '/content/tags',
+        component: () => import('#/views/content/tags/index.vue'),
+        meta: {
+          accessCodes: ['tag:read'],
+          icon: 'lucide:tags',
+          title: $t('page.content.tags'),
         },
       },
     ],

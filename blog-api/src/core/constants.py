@@ -81,6 +81,9 @@ class Permissions:
     # Content
     ARTICLE_READ = "article:read"
     CATEGORY_READ = "category:read"
+    CATEGORY_CREATE = "category:create"
+    CATEGORY_UPDATE = "category:update"
+    CATEGORY_DELETE = "category:delete"
     COMMENT_READ = "comment:read"
 
     # Photos
@@ -88,6 +91,12 @@ class Permissions:
 
     # Friend links
     FRIEND_LINK_READ = "friend_link:read"
+
+    # Tag
+    TAG_READ = "tag:read"
+    TAG_CREATE = "tag:create"
+    TAG_UPDATE = "tag:update"
+    TAG_DELETE = "tag:delete"
 
     # Site
     SITE_PROFILE_READ = "site_profile:read"
@@ -124,9 +133,16 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.CMS_MENU_UPDATE: "编辑路由",
     Permissions.ARTICLE_READ: "查看文章",
     Permissions.CATEGORY_READ: "查看分类",
+    Permissions.CATEGORY_CREATE: "新增分类",
+    Permissions.CATEGORY_UPDATE: "编辑分类",
+    Permissions.CATEGORY_DELETE: "删除分类",
     Permissions.COMMENT_READ: "查看评论",
     Permissions.PHOTO_READ: "查看相册",
     Permissions.FRIEND_LINK_READ: "查看友链",
+    Permissions.TAG_READ: "查看标签",
+    Permissions.TAG_CREATE: "新增标签",
+    Permissions.TAG_UPDATE: "编辑标签",
+    Permissions.TAG_DELETE: "删除标签",
     Permissions.SITE_PROFILE_READ: "查看站点资料",
     Permissions.SITE_PROFILE_UPDATE: "编辑站点资料",
     Permissions.SITE_CONFIG_READ: "查看站点配置",
