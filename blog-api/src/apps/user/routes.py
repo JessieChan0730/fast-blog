@@ -48,6 +48,7 @@ from src.apps.user.schemas import (
 from src.core.constants import Permissions
 from src.core.deps import CurrentUser, DBSession, require_permission
 from src.core.redis import get_redis
+from src.core.schemas import ApiResponse, success
 from src.core.security import (
     TOKEN_TYPE_REFRESH,
     TokenError,
@@ -82,35 +83,39 @@ async def _login_and_issue(db, *, username: str, password: str, ip: str | None) 
 
 @auth_router.post(
     "/login",
-    response_model=TokenResponse,
+    response_model=ApiResponse[TokenResponse],
     summary="Login (OAuth2 password form — used by Swagger's Authorize button)",
 )
 async def login_form(
     db: DBSession,
     request: Request,
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
-) -> TokenResponse:
-    return await _login_and_issue(
+) -> ApiResponse[TokenResponse]:
+    token = await _login_and_issue(
         db, username=form.username, password=form.password, ip=_client_ip(request)
     )
+    return success(token)
 
 
 @auth_router.post(
     "/login/json",
-    response_model=TokenResponse,
+    response_model=ApiResponse[TokenResponse],
     summary="Login with a JSON body (preferred from the CMS frontend)",
 )
-async def login_json(db: DBSession, request: Request, payload: LoginRequest) -> TokenResponse:
-    return await _login_and_issue(
+async def login_json(
+    db: DBSession, request: Request, payload: LoginRequest
+) -> ApiResponse[TokenResponse]:
+    token = await _login_and_issue(
         db,
         username=payload.username,
         password=payload.password,
         ip=_client_ip(request),
     )
+    return success(token)
 
 
-@auth_router.post("/refresh", response_model=AccessTokenResponse)
-async def refresh_token(db: DBSession, payload: RefreshRequest) -> AccessTokenResponse:
+@auth_router.post("/refresh", response_model=ApiResponse[AccessTokenResponse])
+async def refresh_token(db: DBSession, payload: RefreshRequest) -> ApiResponse[AccessTokenResponse]:
     try:
         decoded = decode_token(payload.refresh_token, expected_type=TOKEN_TYPE_REFRESH)
     except TokenError as exc:
@@ -122,7 +127,7 @@ async def refresh_token(db: DBSession, payload: RefreshRequest) -> AccessTokenRe
     user = await services.get_user_by_id(db, user_id)
     if user is None or user.status != "normal":
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User unavailable")
-    return AccessTokenResponse(access_token=create_access_token(user.id))
+    return success(AccessTokenResponse(access_token=create_access_token(user.id)))
 
 
 @auth_router.post(
@@ -154,14 +159,14 @@ async def forgot_password(
 
 @auth_router.post(
     "/password/verify-code",
-    response_model=PasswordCodeVerifyResponse,
+    response_model=ApiResponse[PasswordCodeVerifyResponse],
     summary="Exchange a verification code for a short-lived password-reset token",
 )
 async def verify_password_code(
     db: DBSession,
     redis: Annotated[Redis, Depends(get_redis)],
     payload: PasswordCodeVerifyRequest,
-) -> PasswordCodeVerifyResponse:
+) -> ApiResponse[PasswordCodeVerifyResponse]:
     try:
         token = await services.verify_password_reset_code(
             db, redis, username=payload.username, code=payload.code
@@ -170,7 +175,7 @@ async def verify_password_code(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="invalid or expired code"
         ) from exc
-    return PasswordCodeVerifyResponse(token=token)
+    return success(PasswordCodeVerifyResponse(token=token))
 
 
 @auth_router.post(
@@ -187,23 +192,23 @@ async def reset_password(db: DBSession, payload: PasswordResetConfirm) -> None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
 
-@auth_router.get("/me", response_model=UserRead)
-async def whoami(current_user: CurrentUser) -> User:
-    return current_user
+@auth_router.get("/me", response_model=ApiResponse[UserRead])
+async def whoami(current_user: CurrentUser) -> ApiResponse[UserRead]:
+    return success(current_user)
 
 
 @auth_router.patch(
     "/me",
-    response_model=UserRead,
+    response_model=ApiResponse[UserRead],
     summary="Update my own profile (username / nickname / email / avatar)",
 )
 async def update_me(
     db: DBSession,
     current_user: CurrentUser,
     payload: UserSelfUpdate,
-) -> User:
+) -> ApiResponse[UserRead]:
     try:
-        return await services.update_user(
+        user = await services.update_user(
             db,
             current_user,
             username=payload.username,
@@ -211,6 +216,7 @@ async def update_me(
             nickname=payload.nickname,
             avatar=payload.avatar,
         )
+        return success(user)
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -241,7 +247,7 @@ async def change_my_password(
 user_router = APIRouter()
 
 
-@user_router.get("", response_model=PaginatedUsers)
+@user_router.get("", response_model=ApiResponse[PaginatedUsers])
 async def list_users_endpoint(
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.USER_READ))],
@@ -253,42 +259,44 @@ async def list_users_endpoint(
         pattern="^(normal|disabled)$",
         description="filter by user status",
     ),
-) -> PaginatedUsers:
+) -> ApiResponse[PaginatedUsers]:
     items, total = await services.list_users(
         db, page=page, size=size, keyword=keyword, status=status
     )
-    return PaginatedUsers(
-        total=total,
-        page=page,
-        size=size,
-        items=[UserRead.model_validate(u) for u in items],
+    return success(
+        PaginatedUsers(
+            total=total,
+            page=page,
+            size=size,
+            items=[UserRead.model_validate(u) for u in items],
+        )
     )
 
 
-@user_router.get("/{user_id}", response_model=UserRead)
+@user_router.get("/{user_id}", response_model=ApiResponse[UserRead])
 async def get_user_endpoint(
     user_id: int,
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.USER_READ))],
-) -> User:
+) -> ApiResponse[UserRead]:
     user = await services.get_user_by_id(db, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    return user
+    return success(user)
 
 
 @user_router.post(
     "",
-    response_model=UserRead,
+    response_model=ApiResponse[UserRead],
     status_code=status.HTTP_201_CREATED,
 )
 async def create_user_endpoint(
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.USER_CREATE))],
     payload: UserCreate,
-) -> User:
+) -> ApiResponse[UserRead]:
     try:
-        return await services.create_user(
+        user = await services.create_user(
             db,
             username=payload.username,
             password=payload.password,
@@ -298,24 +306,25 @@ async def create_user_endpoint(
             is_super=payload.is_super,
             role_ids=payload.role_ids,
         )
+        return success(user)
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except services.NotFoundError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@user_router.patch("/{user_id}", response_model=UserRead)
+@user_router.patch("/{user_id}", response_model=ApiResponse[UserRead])
 async def update_user_endpoint(
     user_id: int,
     payload: UserUpdate,
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.USER_UPDATE))],
-) -> User:
+) -> ApiResponse[UserRead]:
     user = await services.get_user_by_id(db, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     try:
-        return await services.update_user(
+        user = await services.update_user(
             db,
             user,
             email=payload.email,
@@ -324,6 +333,7 @@ async def update_user_endpoint(
             status=payload.status,
             is_super=payload.is_super,
         )
+        return success(user)
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except services.LastSuperAdminError as exc:
@@ -343,18 +353,18 @@ async def admin_reset_password_endpoint(
     await services.admin_reset_password(db, user, payload.new_password)
 
 
-@user_router.put("/{user_id}/roles", response_model=UserRead)
+@user_router.put("/{user_id}/roles", response_model=ApiResponse[UserRead])
 async def assign_roles_endpoint(
     user_id: int,
     payload: UserRolesUpdate,
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.USER_UPDATE))],
-) -> User:
+) -> ApiResponse[UserRead]:
     user = await services.get_user_by_id(db, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     try:
-        return await services.assign_user_roles(db, user, payload.role_ids)
+        return success(await services.assign_user_roles(db, user, payload.role_ids))
     except services.NotFoundError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -383,15 +393,15 @@ async def delete_user_endpoint(
 role_router = APIRouter()
 
 
-@role_router.get("", response_model=list[RoleRead])
+@role_router.get("", response_model=ApiResponse[list[RoleRead]])
 async def list_roles_endpoint(
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.ROLE_READ))],
 ):
-    return await services.list_roles(db)
+    return success(await services.list_roles(db))
 
 
-@role_router.get("/{role_id}", response_model=RoleRead)
+@role_router.get("/{role_id}", response_model=ApiResponse[RoleRead])
 async def get_role_endpoint(
     role_id: int,
     db: DBSession,
@@ -400,30 +410,31 @@ async def get_role_endpoint(
     role = await services.get_role_by_id(db, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
-    return role
+    return success(role)
 
 
-@role_router.post("", response_model=RoleRead, status_code=status.HTTP_201_CREATED)
+@role_router.post("", response_model=ApiResponse[RoleRead], status_code=status.HTTP_201_CREATED)
 async def create_role_endpoint(
     payload: RoleCreate,
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.ROLE_CREATE))],
 ):
     try:
-        return await services.create_role(
+        role = await services.create_role(
             db,
             code=payload.code,
             name=payload.name,
             description=payload.description,
             permission_ids=payload.permission_ids,
         )
+        return success(role)
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except services.NotFoundError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@role_router.patch("/{role_id}", response_model=RoleRead)
+@role_router.patch("/{role_id}", response_model=ApiResponse[RoleRead])
 async def update_role_endpoint(
     role_id: int,
     payload: RoleUpdate,
@@ -433,10 +444,11 @@ async def update_role_endpoint(
     role = await services.get_role_by_id(db, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
-    return await services.update_role(db, role, name=payload.name, description=payload.description)
+    role = await services.update_role(db, role, name=payload.name, description=payload.description)
+    return success(role)
 
 
-@role_router.put("/{role_id}/permissions", response_model=RoleRead)
+@role_router.put("/{role_id}/permissions", response_model=ApiResponse[RoleRead])
 async def set_role_permissions_endpoint(
     role_id: int,
     payload: RolePermissionsUpdate,
@@ -447,7 +459,7 @@ async def set_role_permissions_endpoint(
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
     try:
-        return await services.set_role_permissions(db, role, payload.permission_ids)
+        return success(await services.set_role_permissions(db, role, payload.permission_ids))
     except services.NotFoundError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -471,16 +483,16 @@ async def delete_role_endpoint(
 permission_router = APIRouter()
 
 
-@permission_router.get("", response_model=list[PermissionRead])
+@permission_router.get("", response_model=ApiResponse[list[PermissionRead]])
 async def list_permissions_endpoint(
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.PERMISSION_READ))],
     group: str | None = Query(None),
 ):
-    return await services.list_permissions(db, group=group)
+    return success(await services.list_permissions(db, group=group))
 
 
-@permission_router.get("/{permission_id}", response_model=PermissionRead)
+@permission_router.get("/{permission_id}", response_model=ApiResponse[PermissionRead])
 async def get_permission_endpoint(
     permission_id: int,
     db: DBSession,
@@ -489,28 +501,31 @@ async def get_permission_endpoint(
     perm = await services.get_permission_by_id(db, permission_id)
     if perm is None:
         raise HTTPException(status_code=404, detail="Permission not found")
-    return perm
+    return success(perm)
 
 
-@permission_router.post("", response_model=PermissionRead, status_code=status.HTTP_201_CREATED)
+@permission_router.post(
+    "", response_model=ApiResponse[PermissionRead], status_code=status.HTTP_201_CREATED
+)
 async def create_permission_endpoint(
     payload: PermissionCreate,
     db: DBSession,
     _: Annotated[User, Depends(require_permission(Permissions.PERMISSION_CREATE))],
 ):
     try:
-        return await services.create_permission(
+        permission = await services.create_permission(
             db,
             code=payload.code,
             name=payload.name,
             group=payload.group,
             description=payload.description,
         )
+        return success(permission)
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@permission_router.patch("/{permission_id}", response_model=PermissionRead)
+@permission_router.patch("/{permission_id}", response_model=ApiResponse[PermissionRead])
 async def update_permission_endpoint(
     permission_id: int,
     payload: PermissionUpdate,
@@ -520,12 +535,14 @@ async def update_permission_endpoint(
     perm = await services.get_permission_by_id(db, permission_id)
     if perm is None:
         raise HTTPException(status_code=404, detail="Permission not found")
-    return await services.update_permission(
-        db,
-        perm,
-        name=payload.name,
-        group=payload.group,
-        description=payload.description,
+    return success(
+        await services.update_permission(
+            db,
+            perm,
+            name=payload.name,
+            group=payload.group,
+            description=payload.description,
+        )
     )
 
 

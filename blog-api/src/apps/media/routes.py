@@ -20,6 +20,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from src.apps.media.schemas import MediaUploadRead
 from src.core.config import settings
 from src.core.deps import CurrentUser
+from src.core.schemas import ApiResponse, success
 
 router = APIRouter()
 
@@ -44,14 +45,14 @@ def _static_root() -> Path:
 
 @router.post(
     "/upload",
-    response_model=MediaUploadRead,
+    response_model=ApiResponse[MediaUploadRead],
     status_code=status.HTTP_201_CREATED,
     summary="Upload a single image and return its public URL",
 )
 async def upload_file(
     _: CurrentUser,
     file: Annotated[UploadFile, File(...)],
-) -> MediaUploadRead:
+) -> ApiResponse[MediaUploadRead]:
     mime = (file.content_type or "").lower()
     if mime not in _ALLOWED_MIME:
         raise HTTPException(
@@ -102,9 +103,11 @@ async def upload_file(
     # Build the public URL relative to STATIC_URL so it stays correct under
     # both the dev Vite proxy and the prod Nginx alias.
     url = f"{settings.STATIC_URL.rstrip('/')}/{rel_dir.as_posix()}/{name}"
-    return MediaUploadRead(
-        url=url,
-        filename=name,
-        size_bytes=size_bytes,
-        mime_type=mime,
+    return success(
+        MediaUploadRead(
+            url=url,
+            filename=name,
+            size_bytes=size_bytes,
+            mime_type=mime,
+        )
     )

@@ -75,6 +75,13 @@ def _cooldown_key(user_id: int) -> str:
     return f"pwd_reset:cooldown:{user_id}"
 
 
+def _data(response) -> object:
+    body = response.json()
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
+    return body["data"]
+
+
 # ---------------------------------------------------------------------------
 # /auth/password/forgot — super path
 # ---------------------------------------------------------------------------
@@ -328,7 +335,7 @@ async def test_verify_code_returns_token_and_deletes_key(
         json={"username": sup.username, "code": code},
     )
     assert response.status_code == 200
-    assert response.json()["token"]
+    assert _data(response)["token"]
 
     # Single-use — key gone after a successful verification.
     assert await fake_redis.get(_code_key(sup.id)) is None
@@ -431,7 +438,7 @@ async def test_full_flow_super_user_can_reset_and_login(
         json={"username": sup.username, "code": code},
     )
     assert r2.status_code == 200
-    token = r2.json()["token"]
+    token = _data(r2)["token"]
 
     r3 = await client.post(
         f"{API}/auth/password/reset",
@@ -450,7 +457,7 @@ async def test_full_flow_super_user_can_reset_and_login(
         json={"username": sup.username, "password": "brand-new-pass-456"},
     )
     assert good.status_code == 200
-    assert good.json()["access_token"]
+    assert _data(good)["access_token"]
 
 
 async def test_reset_rejects_garbage_token(client: AsyncClient) -> None:

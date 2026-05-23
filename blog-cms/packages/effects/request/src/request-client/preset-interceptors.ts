@@ -18,6 +18,11 @@ export const defaultResponseInterceptor = ({
   /** 当codeField所指定的字段值与successCode相同时，代表接口访问成功。如果提供一个函数，则返回true代表接口访问成功 */
   successCode: ((code: any) => boolean) | number | string;
 }): ResponseInterceptorConfig => {
+  const isSuccess = (code: any) =>
+    isFunction(successCode) ? successCode(code) : code === successCode;
+  const getData = (data: any) =>
+    isFunction(dataField) ? dataField(data) : data[dataField];
+
   return {
     fulfilled: (response) => {
       const { config, data: responseData, status } = response;
@@ -28,15 +33,19 @@ export const defaultResponseInterceptor = ({
 
       if (status >= 200 && status < 400) {
         if (config.responseReturn === 'body') {
+          if (
+            responseData &&
+            typeof responseData === 'object' &&
+            codeField in responseData
+          ) {
+            if (isSuccess(responseData[codeField])) {
+              return getData(responseData);
+            }
+            throw Object.assign({}, response, { response });
+          }
           return responseData;
-        } else if (
-          isFunction(successCode)
-            ? successCode(responseData[codeField])
-            : responseData[codeField] === successCode
-        ) {
-          return isFunction(dataField)
-            ? dataField(responseData)
-            : responseData[dataField];
+        } else if (isSuccess(responseData[codeField])) {
+          return getData(responseData);
         }
       }
       throw Object.assign({}, response, { response });

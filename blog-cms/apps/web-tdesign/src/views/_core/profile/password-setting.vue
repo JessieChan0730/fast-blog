@@ -10,7 +10,6 @@ import { changeMyPasswordApi } from '#/api';
 import { useAuthStore } from '#/store';
 
 const authStore = useAuthStore();
-const profilePasswordSettingRef = ref();
 const submitting = ref(false);
 
 const formSchema = computed((): VbenFormSchema[] => {
@@ -75,7 +74,14 @@ async function handleSubmit(values: Record<string, any>) {
     await authStore.logout();
   } catch (error: any) {
     const detail =
-      error?.response?.data?.detail ?? error?.message ?? '密码修改失败';
+      error?.response?.data?.err ??
+      error?.response?.data?.msg ??
+      error?.response?.data?.detail ??
+      error?.err ??
+      error?.msg ??
+      error?.detail ??
+      error?.message ??
+      '密码修改失败';
     message.error(detail);
   } finally {
     submitting.value = false;
@@ -84,7 +90,6 @@ async function handleSubmit(values: Record<string, any>) {
 </script>
 <template>
   <ProfilePasswordSetting
-    ref="profilePasswordSettingRef"
     :form-schema="formSchema"
     @submit="handleSubmit"
   />

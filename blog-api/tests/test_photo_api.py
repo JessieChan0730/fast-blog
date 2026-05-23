@@ -98,8 +98,8 @@ async def test_list_photos_paginates_and_maps_frontend_fields(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["code"] == 0
-    assert body["message"] == "success"
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
     data = body["data"]
     assert data["total"] == 3
     assert data["page"] == 1

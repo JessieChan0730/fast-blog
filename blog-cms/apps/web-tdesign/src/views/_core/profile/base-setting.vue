@@ -95,7 +95,14 @@ async function onAvatarChosen(event: Event) {
     message.success('头像已更新');
   } catch (error: any) {
     const detail =
-      error?.response?.data?.detail ?? error?.message ?? '头像上传失败';
+      error?.response?.data?.err ??
+      error?.response?.data?.msg ??
+      error?.response?.data?.detail ??
+      error?.err ??
+      error?.msg ??
+      error?.detail ??
+      error?.message ??
+      '头像上传失败';
     message.error(detail);
   } finally {
     uploading.value = false;
@@ -130,7 +137,14 @@ async function handleSubmit(values: Record<string, any>) {
     message.success('个人资料已更新');
   } catch (error: any) {
     const detail =
-      error?.response?.data?.detail ?? error?.message ?? '保存失败';
+      error?.response?.data?.err ??
+      error?.response?.data?.msg ??
+      error?.response?.data?.detail ??
+      error?.err ??
+      error?.msg ??
+      error?.detail ??
+      error?.message ??
+      '保存失败';
     message.error(detail);
   } finally {
     submitting.value = false;

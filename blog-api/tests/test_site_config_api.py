@@ -33,8 +33,8 @@ async def test_get_public_site_config_returns_footer_settings(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["code"] == 0
-    assert body["message"] == "success"
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
     assert body["data"] == {
         "copyrightText": "(c) 2026 neuromancer.club",
         "icpRecord": "赣ICP备2026000000号-1",

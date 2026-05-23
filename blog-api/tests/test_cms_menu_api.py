@@ -21,6 +21,13 @@ def _auth(user: User) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(user.id)}"}
 
 
+def _data(response) -> object:
+    body = response.json()
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
+    return body["data"]
+
+
 async def _seed_menus(db: AsyncSession) -> None:
     db.add_all(
         [
@@ -165,9 +172,10 @@ async def test_super_user_receives_all_enabled_menus(
     response = await client.get(f"{API}/cms-menus/my", headers=_auth(user))
 
     assert response.status_code == 200
-    names = [item["name"] for item in response.json()]
+    body = _data(response)
+    names = [item["name"] for item in body]
     assert names == ["Dashboard", "Content", "System"]
-    content = next(item for item in response.json() if item["name"] == "Content")
+    content = next(item for item in body if item["name"] == "Content")
     assert [child["name"] for child in content["children"]] == [
         "ContentArticles",
         "ContentCategories",
@@ -189,7 +197,7 @@ async def test_normal_user_receives_matching_children_and_parents(
     response = await client.get(f"{API}/cms-menus/my", headers=_auth(user))
 
     assert response.status_code == 200
-    body = response.json()
+    body = _data(response)
     assert [item["name"] for item in body] == ["Dashboard", "Content"]
 
     content = next(item for item in body if item["name"] == "Content")
@@ -212,7 +220,7 @@ async def test_user_without_business_permissions_still_receives_open_dashboard(
     response = await client.get(f"{API}/cms-menus/my", headers=_auth(user))
 
     assert response.status_code == 200
-    body = response.json()
+    body = _data(response)
     assert [item["name"] for item in body] == ["Dashboard"]
     assert body[0]["children"][0]["name"] == "Analytics"
     assert body[0]["children"][0]["meta"]["affixTab"] is True
@@ -232,7 +240,8 @@ async def test_user_without_cms_menu_permission_does_not_receive_route_managemen
     response = await client.get(f"{API}/cms-menus/my", headers=_auth(user))
 
     assert response.status_code == 200
-    system = next(item for item in response.json() if item["name"] == "System")
+    body = _data(response)
+    system = next(item for item in body if item["name"] == "System")
     assert [child["name"] for child in system["children"]] == ["SystemUsers"]
 
 
@@ -250,7 +259,8 @@ async def test_user_with_cms_menu_permission_receives_route_management(
     response = await client.get(f"{API}/cms-menus/my", headers=_auth(user))
 
     assert response.status_code == 200
-    system = next(item for item in response.json() if item["name"] == "System")
+    body = _data(response)
+    system = next(item for item in body if item["name"] == "System")
     assert [child["name"] for child in system["children"]] == ["SystemCmsMenus"]
 
 
@@ -284,7 +294,8 @@ async def test_list_cms_menus_returns_full_tree_for_reader(
     response = await client.get(f"{API}/cms-menus", headers=_auth(user))
 
     assert response.status_code == 200
-    system = next(item for item in response.json() if item["name"] == "System")
+    body = _data(response)
+    system = next(item for item in body if item["name"] == "System")
     assert [child["name"] for child in system["children"]] == [
         "SystemUsers",
         "SystemCmsMenus",
@@ -308,7 +319,7 @@ async def test_cms_menu_permission_options_use_cms_menu_read_permission(
     )
 
     assert response.status_code == 200
-    codes = {item["code"] for item in response.json()}
+    codes = {item["code"] for item in _data(response)}
     assert Permissions.CMS_MENU_READ in codes
     assert Permissions.PERMISSION_READ in codes
 
@@ -357,7 +368,7 @@ async def test_update_cms_menu_updates_allowed_fields(
     )
 
     assert response.status_code == 200
-    body = response.json()
+    body = _data(response)
     assert body["title"] == "Route Admin"
     assert body["path"] == "/system/cms-menus"
     assert body["enabled"] is False

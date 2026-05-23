@@ -52,6 +52,13 @@ def _auth(user: User) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(user.id)}"}
 
 
+def _data(response) -> object:
+    body = response.json()
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
+    return body["data"]
+
+
 @pytest.fixture
 async def alice_and_bob(db_session: AsyncSession) -> tuple[User, User]:
     alice = await _make_user(db_session, username="alice", email="a@example.com")
@@ -136,12 +143,12 @@ async def test_list_filters_by_recipient(
 
     r_alice = await client.get(f"{API}/notifications", headers=_auth(alice))
     assert r_alice.status_code == 200
-    body = r_alice.json()
+    body = _data(r_alice)
     assert body["total"] == 1
     assert body["items"][0]["title"] == "for alice"
 
     r_bob = await client.get(f"{API}/notifications", headers=_auth(bob))
-    assert r_bob.json()["items"][0]["title"] == "for bob"
+    assert _data(r_bob)["items"][0]["title"] == "for bob"
 
 
 async def test_unread_count(
@@ -160,7 +167,7 @@ async def test_unread_count(
 
     r = await client.get(f"{API}/notifications/unread-count", headers=_auth(alice))
     assert r.status_code == 200
-    assert r.json() == {"unread": 3}
+    assert _data(r) == {"unread": 3}
 
 
 async def test_mark_read_flips_flag(
@@ -179,10 +186,10 @@ async def test_mark_read_flips_flag(
 
     r = await client.patch(f"{API}/notifications/{n.id}/read", headers=_auth(alice))
     assert r.status_code == 200
-    assert r.json()["read"] is True
+    assert _data(r)["read"] is True
 
     r2 = await client.get(f"{API}/notifications/unread-count", headers=_auth(alice))
-    assert r2.json() == {"unread": 0}
+    assert _data(r2) == {"unread": 0}
 
 
 async def test_mark_read_404_for_other_users_notification(
@@ -224,11 +231,11 @@ async def test_mark_all_read(
 
     r = await client.post(f"{API}/notifications/read-all", headers=_auth(alice))
     assert r.status_code == 200
-    assert r.json() == {"unread": 0}
+    assert _data(r) == {"unread": 0}
 
     # Alice all read; Bob's notification still unread.
     r_bob = await client.get(f"{API}/notifications/unread-count", headers=_auth(bob))
-    assert r_bob.json() == {"unread": 1}
+    assert _data(r_bob) == {"unread": 1}
     assert bob_n.read is False
 
 
@@ -253,10 +260,10 @@ async def test_list_unread_only_filter(
     )
 
     r_all = await client.get(f"{API}/notifications", headers=_auth(alice))
-    assert r_all.json()["total"] == 2
+    assert _data(r_all)["total"] == 2
 
     r_unread = await client.get(f"{API}/notifications?unread_only=true", headers=_auth(alice))
-    body = r_unread.json()
+    body = _data(r_unread)
     assert body["total"] == 1
     assert body["items"][0]["title"] == "unread"
 
@@ -284,7 +291,7 @@ async def test_delete_notification_removes_own_notification_and_logs_operation(
     assert r.content == b""
 
     r_list = await client.get(f"{API}/notifications", headers=_auth(alice))
-    assert r_list.json()["total"] == 0
+    assert _data(r_list)["total"] == 0
 
     logs = (await db_session.execute(select(OperationLog))).scalars().all()
     assert len(logs) == 1
@@ -315,7 +322,7 @@ async def test_delete_notification_requires_delete_permission(
     assert r.status_code == 403
 
     r_list = await client.get(f"{API}/notifications", headers=_auth(alice))
-    assert r_list.json()["total"] == 1
+    assert _data(r_list)["total"] == 1
 
     logs = (await db_session.execute(select(OperationLog))).scalars().all()
     assert logs == []
@@ -348,7 +355,7 @@ async def test_delete_notification_404_for_other_users_notification(
     assert r.status_code == 404
 
     r_alice = await client.get(f"{API}/notifications", headers=_auth(alice))
-    assert r_alice.json()["total"] == 1
+    assert _data(r_alice)["total"] == 1
 
     logs = (await db_session.execute(select(OperationLog))).scalars().all()
     assert logs == []

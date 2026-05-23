@@ -411,7 +411,14 @@ async function onAvatarChosen(event: Event) {
     message.success('头像已上传');
   } catch (error: any) {
     const detail =
-      error?.response?.data?.detail ?? error?.message ?? '头像上传失败';
+      error?.response?.data?.err ??
+      error?.response?.data?.msg ??
+      error?.response?.data?.detail ??
+      error?.err ??
+      error?.msg ??
+      error?.detail ??
+      error?.message ??
+      '头像上传失败';
     message.error(String(detail));
   } finally {
     uploading.value = false;

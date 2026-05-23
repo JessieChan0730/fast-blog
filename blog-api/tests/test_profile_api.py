@@ -74,8 +74,8 @@ async def test_get_profile_returns_full_payload(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["code"] == 0
-    assert body["message"] == "success"
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
 
     data = body["data"]
     assert data["id"] == 1

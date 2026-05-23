@@ -152,8 +152,8 @@ async def test_list_blogs_paginates_and_filters(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["code"] == 0
-    assert body["message"] == "success"
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
     assert body["data"]["total"] == 2
     assert body["data"]["page"] == 1
     assert body["data"]["pageSize"] == 2

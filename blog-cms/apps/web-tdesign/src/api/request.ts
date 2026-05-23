@@ -20,6 +20,29 @@ import { refreshTokenApi } from './core';
 
 const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
 
+function getApiErrorMessage(error: any, fallback = '') {
+  const responseData = error?.response?.data ?? error ?? {};
+  const detail = responseData?.detail;
+
+  if (typeof responseData?.err === 'string' && responseData.err) {
+    return responseData.err;
+  }
+  if (typeof responseData?.msg === 'string' && responseData.msg) {
+    return responseData.msg;
+  }
+  if (typeof responseData?.message === 'string' && responseData.message) {
+    return responseData.message;
+  }
+  if (typeof detail === 'string' && detail) {
+    return detail;
+  }
+  if (Array.isArray(detail)) {
+    return detail[0]?.msg ?? fallback;
+  }
+
+  return fallback;
+}
+
 function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   const client = new RequestClient({
     ...options,
@@ -74,13 +97,12 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
     },
   });
 
-  // 按 responseReturn 解包响应体。blog-api 不使用 { code, data } 包裹，
-  // 客户端默认 responseReturn: 'body'，所以这里 codeField/successCode 形同摆设。
+  // blog-api uses { code, msg, data }; keep raw-body compatibility for older endpoints.
   client.addResponseInterceptor(
     defaultResponseInterceptor({
       codeField: 'code',
       dataField: 'data',
-      successCode: 0,
+      successCode: 200,
     }),
   );
 
@@ -98,19 +120,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   // 通用的错误处理,如果没有进入上面的错误处理逻辑，就会进入这里
   client.addResponseInterceptor(
     errorMessageResponseInterceptor((msg: string, error) => {
-      // blog-api (FastAPI) 错误格式：
-      //   HTTPException → { detail: "..." }
-      //   RequestValidationError (422) → { detail: [{ loc, msg, type }, ...] }
-      const responseData = error?.response?.data ?? {};
-      const detail = responseData?.detail;
-      let errorMessage = '';
-      if (typeof detail === 'string') {
-        errorMessage = detail;
-      } else if (Array.isArray(detail)) {
-        errorMessage = detail[0]?.msg ?? '';
-      }
-      // 如果没有错误信息，则会根据状态码进行提示
-      message.error(errorMessage || msg);
+      message.error(getApiErrorMessage(error, msg));
     }),
   );
 
@@ -122,3 +132,10 @@ export const requestClient = createRequestClient(apiURL, {
 });
 
 export const baseRequestClient = new RequestClient({ baseURL: apiURL });
+baseRequestClient.addResponseInterceptor(
+  defaultResponseInterceptor({
+    codeField: 'code',
+    dataField: 'data',
+    successCode: 200,
+  }),
+);
