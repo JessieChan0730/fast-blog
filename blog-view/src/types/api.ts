@@ -1,12 +1,14 @@
 export interface ApiResponse<T = unknown> {
   code: number
   message?: string
+  msg?: string
   data: T
 }
 
 export interface ApiErrorResponse {
   code?: number
   message?: string
+  msg?: string
   err?: string
   detail?: unknown
   data?: unknown

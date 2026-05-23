@@ -30,8 +30,9 @@ instance.interceptors.response.use(
   (response: AxiosResponse<ApiResponse>) => response,
   (error: AxiosError<ApiErrorResponse>) => {
     const message =
-      error.response?.data?.message ||
       error.response?.data?.err ||
+      error.response?.data?.msg ||
+      error.response?.data?.message ||
       error.message ||
       'Network error'
     // Centralized error reporting hook (toast / logger) goes here.
@@ -41,14 +42,16 @@ instance.interceptors.response.use(
 )
 
 /**
- * Thin wrapper that unwraps the standard `{ code, message, data }` envelope.
- * Throws when `code !== 0`.
+ * Thin wrapper that unwraps the standard `{ code, msg, data }` envelope.
+ * Throws when the API code is not successful.
  */
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {
   const res = await instance.request<ApiResponse<T>>(config)
   const body = res.data
   if (body && typeof body === 'object' && 'code' in body) {
-    if (body.code !== 0) throw new Error(body.message || 'API error')
+    if (body.code !== 200 && body.code !== 0) {
+      throw new Error(body.msg || body.message || 'API error')
+    }
     return body.data
   }
   // If backend doesn't follow the envelope, return raw payload as-is.
