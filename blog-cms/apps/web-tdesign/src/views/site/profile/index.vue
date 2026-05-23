@@ -8,12 +8,22 @@ import type {
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Page, VbenAvatar } from '@vben/common-ui';
+import {
+  ArrowDown,
+  ArrowUp,
+  ExternalLink,
+  Link2,
+  Pencil,
+  Plus,
+  Trash2,
+} from '@vben/icons';
 import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
 
 import {
   Button as TButton,
   Card as TCard,
+  Drawer as TDrawer,
   Form as TForm,
   FormItem as TFormItem,
   Input as TInput,
@@ -37,27 +47,20 @@ defineOptions({ name: 'SiteProfile' });
 const accessStore = useAccessStore();
 const userStore = useUserStore();
 
-// Site profile exposes a fixed set of social channels. Keep the order
-// stable — it becomes the `sort` column on the backend.
-const CONTACT_PLATFORMS = [
-  { defaultIcon: '/static/icons/github.svg', key: 'github', label: 'GitHub' },
-  { defaultIcon: '/static/icons/twitter.svg', key: 'twitter', label: 'Twitter' },
-  { defaultIcon: '/static/icons/ins.svg', key: 'instagram', label: 'Instagram' },
-  { defaultIcon: '/static/icons/steam.svg', key: 'steam', label: 'Steam' },
-] as const;
-
-type PlatformKey = (typeof CONTACT_PLATFORMS)[number]['key'];
-
-interface ContactSlot {
+interface ContactEditorState {
   icon: string;
   label: string;
   url: string;
 }
 
+interface ContactItem extends ContactEditorState {
+  platformKey: string;
+}
+
 interface ProfileFormState {
   avatar: string;
   bio: string;
-  contacts: Record<PlatformKey, ContactSlot>;
+  contacts: ContactItem[];
   job: string;
   location: string;
   mbti: string;
@@ -66,20 +69,14 @@ interface ProfileFormState {
   tagIds: number[];
 }
 
-function blankSlot(): ContactSlot {
+function blankContactEditor(): ContactEditorState {
   return { icon: '', label: '', url: '' };
-}
-
-function blankContacts(): Record<PlatformKey, ContactSlot> {
-  return Object.fromEntries(
-    CONTACT_PLATFORMS.map((p) => [p.key, blankSlot()]),
-  ) as Record<PlatformKey, ContactSlot>;
 }
 
 const form = reactive<ProfileFormState>({
   avatar: '',
   bio: '',
-  contacts: blankContacts(),
+  contacts: [],
   job: '',
   location: '',
   mbti: '',
@@ -94,6 +91,9 @@ const uploading = ref(false);
 const notConfigured = ref(false);
 const allTags = ref<TagRaw[]>([]);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const contactDrawerVisible = ref(false);
+const editingContactIndex = ref<number | null>(null);
+const contactForm = reactive<ContactEditorState>(blankContactEditor());
 
 const isSuper = computed(() => userStore.userRoles.includes('super'));
 const canEdit = computed(
@@ -110,6 +110,176 @@ const selectedTags = computed(() =>
     .filter((t): t is TagRaw => !!t),
 );
 
+const contactDrawerTitle = computed(() =>
+  editingContactIndex.value === null
+    ? $t('page.site.profileForm.contactAdd')
+    : $t('page.site.profileForm.contactEdit'),
+);
+
+function resetContactForm(contact?: ContactEditorState) {
+  contactForm.icon = contact?.icon ?? '';
+  contactForm.label = contact?.label ?? '';
+  contactForm.url = contact?.url ?? '';
+}
+
+function getUrlHost(url: string): string {
+  const value = url.trim();
+  if (!value) return '';
+
+  try {
+    const normalized = /^[a-z][\d+.a-z-]*:/i.test(value)
+      ? value
+      : `https://${value}`;
+    return new URL(normalized).hostname.replace(/^www\./i, '');
+  } catch {
+    return '';
+  }
+}
+
+function getContactLabel(contact: ContactEditorState & { platformKey?: string }) {
+  return (
+    contact.label.trim() ||
+    getUrlHost(contact.url) ||
+    contact.platformKey ||
+    $t('page.site.profileForm.contactUntitled')
+  );
+}
+
+function getContactUrlLabel(url: string) {
+  return url.trim() || $t('page.site.profileForm.contactUrlMissing');
+}
+
+function getOpenableUrl(url: string): string {
+  const value = url.trim();
+  if (/^(https?:)?\/\//i.test(value) || /^[a-z][\d+.a-z-]*:/i.test(value)) {
+    return value;
+  }
+  return `https://${value}`;
+}
+
+function normalizePlatformKey(value: string): string {
+  return value
+    .trim()
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[\u0300-\u036F]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+}
+
+function allocatePlatformKey(
+  preferred: string,
+  label: string,
+  url: string,
+  usedKeys: Set<string>,
+): string {
+  const source =
+    normalizePlatformKey(preferred) ||
+    normalizePlatformKey(label) ||
+    normalizePlatformKey(getUrlHost(url)) ||
+    'contact';
+  let candidate = source.slice(0, 32);
+  let suffix = 2;
+
+  while (usedKeys.has(candidate)) {
+    const ending = `-${suffix}`;
+    candidate = `${source.slice(0, 32 - ending.length)}${ending}`;
+    suffix += 1;
+  }
+
+  usedKeys.add(candidate);
+  return candidate;
+}
+
+function createPlatformKey(label: string, url: string): string {
+  const usedKeys = new Set(form.contacts.map((contact) => contact.platformKey));
+  return allocatePlatformKey('', label, url, usedKeys);
+}
+
+function openAddContact() {
+  if (!canEdit.value) {
+    message.warning($t('page.site.profileForm.noEditPermission'));
+    return;
+  }
+  editingContactIndex.value = null;
+  resetContactForm();
+  contactDrawerVisible.value = true;
+}
+
+function openEditContact(index: number) {
+  if (!canEdit.value) {
+    message.warning($t('page.site.profileForm.noEditPermission'));
+    return;
+  }
+  const contact = form.contacts[index];
+  if (!contact) return;
+
+  editingContactIndex.value = index;
+  resetContactForm(contact);
+  contactDrawerVisible.value = true;
+}
+
+function closeContactDrawer() {
+  contactDrawerVisible.value = false;
+}
+
+function confirmContactDrawer() {
+  const url = contactForm.url.trim();
+  if (!url) {
+    message.warning($t('page.site.profileForm.contactUrlRequired'));
+    return;
+  }
+
+  const next: ContactEditorState = {
+    icon: contactForm.icon.trim(),
+    label: contactForm.label.trim(),
+    url,
+  };
+
+  if (editingContactIndex.value === null) {
+    form.contacts.push({
+      ...next,
+      platformKey: createPlatformKey(next.label, next.url),
+    });
+  } else {
+    const current = form.contacts[editingContactIndex.value];
+    if (current) {
+      form.contacts[editingContactIndex.value] = {
+        ...next,
+        platformKey: current.platformKey,
+      };
+    }
+  }
+
+  contactDrawerVisible.value = false;
+}
+
+function removeContact(index: number) {
+  if (!canEdit.value) {
+    message.warning($t('page.site.profileForm.noEditPermission'));
+    return;
+  }
+  form.contacts.splice(index, 1);
+}
+
+function moveContact(index: number, direction: -1 | 1) {
+  if (!canEdit.value) return;
+  const targetIndex = index + direction;
+  if (targetIndex < 0 || targetIndex >= form.contacts.length) return;
+
+  const [contact] = form.contacts.splice(index, 1);
+  if (contact) {
+    form.contacts.splice(targetIndex, 0, contact);
+  }
+}
+
+function openContactUrl(url: string) {
+  const value = url.trim();
+  if (!value) return;
+  window.open(getOpenableUrl(value), '_blank', 'noopener,noreferrer');
+}
+
 function applyProfile(profile: ProfileRaw) {
   form.avatar = profile.avatar ?? '';
   form.bio = profile.bio ?? '';
@@ -119,20 +289,15 @@ function applyProfile(profile: ProfileRaw) {
   form.nickname = profile.nickname;
   form.signature = profile.signature ?? '';
 
-  // Reset all 4 slots, then fill the ones that exist server-side.
-  // Unknown platform keys in the response are intentionally dropped —
-  // the CMS only exposes the canonical four.
-  const next = blankContacts();
-  for (const c of profile.contacts) {
-    if (c.platformKey in next) {
-      next[c.platformKey as PlatformKey] = {
-        icon: c.icon ?? '',
-        label: c.label ?? '',
-        url: c.url,
-      };
-    }
-  }
-  form.contacts = next;
+  form.contacts = profile.contacts
+    .slice()
+    .sort((a, b) => a.sort - b.sort)
+    .map((contact) => ({
+      icon: contact.icon ?? '',
+      label: contact.label ?? '',
+      platformKey: contact.platformKey,
+      url: contact.url,
+    }));
 
   form.tagIds = profile.tags
     .slice()
@@ -223,14 +388,15 @@ function validate(): boolean {
     message.warning($t('page.site.profileForm.nicknameRequired'));
     return false;
   }
-  // Per-platform URL is optional, but if a label or icon is filled in
-  // without a URL the row is meaningless — flag it.
-  for (const platform of CONTACT_PLATFORMS) {
-    const slot = form.contacts[platform.key];
-    const hasMeta = slot.label.trim() || slot.icon.trim();
-    if (hasMeta && !slot.url.trim()) {
+  for (const [index, contact] of form.contacts.entries()) {
+    if (!contact.url.trim()) {
       message.warning(
-        $t('page.site.profileForm.contactUrlRequiredFor', [platform.label]),
+        $t('page.site.profileForm.contactUrlRequiredFor', [
+          getContactLabel({
+            ...contact,
+            platformKey: contact.platformKey || String(index + 1),
+          }),
+        ]),
       );
       return false;
     }
@@ -239,21 +405,23 @@ function validate(): boolean {
 }
 
 function buildPayload(): UpdateProfilePayload {
-  // Only platforms with a URL get persisted — empty slots are dropped.
-  const contacts = CONTACT_PLATFORMS.flatMap((platform, idx) => {
-    const slot = form.contacts[platform.key];
-    const url = slot.url.trim();
-    if (!url) return [];
-    return [
-      {
-        icon: slot.icon.trim() || platform.defaultIcon,
-        label: slot.label.trim() || null,
-        platformKey: platform.key,
-        sort: idx,
+  const usedKeys = new Set<string>();
+  const contacts = form.contacts.map((contact, index) => {
+    const url = contact.url.trim();
+    return {
+      icon: contact.icon.trim() || null,
+      label: contact.label.trim() || null,
+      platformKey: allocatePlatformKey(
+        contact.platformKey,
+        contact.label,
         url,
-      },
-    ];
+        usedKeys,
+      ),
+      sort: index,
+      url,
+    };
   });
+
   return {
     avatar: form.avatar.trim() || null,
     bio: form.bio.trim() || null,
@@ -414,48 +582,124 @@ onMounted(load);
         :subtitle="$t('page.site.profileForm.contactsHint')"
         :title="$t('page.site.profileForm.contacts')"
       >
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div
-            v-for="platform in CONTACT_PLATFORMS"
-            :key="platform.key"
-            class="border-border rounded border p-3"
+        <template #actions>
+          <TButton
+            :disabled="!canEdit"
+            size="medium"
+            theme="primary"
+            @click="openAddContact"
           >
-            <div class="mb-2 text-sm font-medium">{{ platform.label }}</div>
-            <div class="flex flex-col gap-2">
-              <TFormItem
-                :label="$t('page.site.profileForm.contactUrl')"
-                class="mb-0"
+            <template #icon>
+              <Plus class="size-4" />
+            </template>
+            {{ $t('page.site.profileForm.contactAdd') }}
+          </TButton>
+        </template>
+
+        <div
+          v-if="form.contacts.length === 0"
+          class="border-border bg-muted/30 flex min-h-24 flex-col items-center justify-center rounded border border-dashed px-4 py-6 text-center"
+        >
+          <Link2 class="text-muted-foreground mb-2 size-5" />
+          <div class="text-sm font-medium">
+            {{ $t('page.site.profileForm.contactsEmpty') }}
+          </div>
+          <div class="text-muted-foreground mt-1 text-xs">
+            {{ $t('page.site.profileForm.contactsEmptyHint') }}
+          </div>
+        </div>
+
+        <div v-else class="divide-border rounded border">
+          <div
+            v-for="(contact, index) in form.contacts"
+            :key="contact.platformKey"
+            class="flex flex-col gap-3 px-3 py-3 md:flex-row md:items-center"
+          >
+            <div class="flex min-w-0 flex-1 items-center gap-3">
+              <div
+                class="bg-muted flex size-10 shrink-0 items-center justify-center overflow-hidden rounded"
               >
-                <TInput
-                  v-model="form.contacts[platform.key].url"
-                  :disabled="!canEdit"
-                  :placeholder="
-                    $t('page.site.profileForm.contactUrlPlaceholder')
-                  "
+                <img
+                  v-if="contact.icon.trim()"
+                  :alt="getContactLabel(contact)"
+                  :src="contact.icon"
+                  class="size-5 object-contain"
                 />
-              </TFormItem>
-              <TFormItem
-                :label="$t('page.site.profileForm.contactLabel')"
-                class="mb-0"
+                <Link2 v-else class="text-muted-foreground size-5" />
+              </div>
+
+              <div class="min-w-0 flex-1">
+                <div class="truncate text-sm font-medium">
+                  {{ getContactLabel(contact) }}
+                </div>
+                <button
+                  :title="getContactUrlLabel(contact.url)"
+                  class="text-muted-foreground hover:text-primary mt-1 block max-w-full truncate text-left text-xs"
+                  type="button"
+                  @click="openContactUrl(contact.url)"
+                >
+                  {{ getContactUrlLabel(contact.url) }}
+                </button>
+              </div>
+            </div>
+
+            <div class="flex shrink-0 items-center justify-end gap-1">
+              <TButton
+                :aria-label="$t('page.site.profileForm.contactOpen')"
+                :title="$t('page.site.profileForm.contactOpen')"
+                shape="square"
+                size="small"
+                variant="text"
+                @click="openContactUrl(contact.url)"
               >
-                <TInput
-                  v-model="form.contacts[platform.key].label"
-                  :disabled="!canEdit"
-                  :placeholder="
-                    $t('page.site.profileForm.contactLabelPlaceholder')
-                  "
-                />
-              </TFormItem>
-              <TFormItem
-                :label="$t('page.site.profileForm.contactIcon')"
-                class="mb-0"
+                <ExternalLink class="size-4" />
+              </TButton>
+              <TButton
+                :aria-label="$t('page.site.profileForm.contactMoveUp')"
+                :disabled="!canEdit || index === 0"
+                :title="$t('page.site.profileForm.contactMoveUp')"
+                shape="square"
+                size="small"
+                variant="text"
+                @click="moveContact(index, -1)"
               >
-                <TInput
-                  v-model="form.contacts[platform.key].icon"
-                  :disabled="!canEdit"
-                  :placeholder="platform.defaultIcon"
-                />
-              </TFormItem>
+                <ArrowUp class="size-4" />
+              </TButton>
+              <TButton
+                :aria-label="$t('page.site.profileForm.contactMoveDown')"
+                :disabled="!canEdit || index === form.contacts.length - 1"
+                :title="$t('page.site.profileForm.contactMoveDown')"
+                shape="square"
+                size="small"
+                variant="text"
+                @click="moveContact(index, 1)"
+              >
+                <ArrowDown class="size-4" />
+              </TButton>
+              <TButton
+                :aria-label="$t('page.site.profileForm.contactEdit')"
+                :disabled="!canEdit"
+                :title="$t('page.site.profileForm.contactEdit')"
+                shape="square"
+                size="small"
+                theme="primary"
+                variant="text"
+                @click="openEditContact(index)"
+              >
+                <Pencil class="size-4" />
+              </TButton>
+              <TButton
+                :aria-label="$t('page.site.profileForm.contactDelete')"
+                :disabled="!canEdit"
+                :title="$t('page.site.profileForm.contactDelete')"
+                shape="square"
+                size="small"
+                theme="danger"
+                variant="text"
+                @click="removeContact(index)"
+              >
+                <Trash2 class="size-4" />
+              </TButton>
             </div>
           </div>
         </div>
@@ -516,5 +760,78 @@ onMounted(load);
         </TButton>
       </div>
     </div>
+
+    <TDrawer
+      :close-on-overlay-click="false"
+      :confirm-btn="{
+        content: $t('page.site.profileForm.contactConfirm'),
+        theme: 'primary',
+      }"
+      :header="contactDrawerTitle"
+      :visible="contactDrawerVisible"
+      :cancel-btn="$t('page.site.profileForm.contactCancel')"
+      size="520px"
+      @cancel="closeContactDrawer"
+      @close="closeContactDrawer"
+      @confirm="confirmContactDrawer"
+    >
+      <TForm :data="contactForm" label-align="top">
+        <TFormItem name="url">
+          <template #label>
+            <span
+              >{{ $t('page.site.profileForm.contactUrl') }}<RequiredMark
+            /></span>
+          </template>
+          <TInput
+            v-model="contactForm.url"
+            :placeholder="$t('page.site.profileForm.contactUrlPlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem
+          :label="$t('page.site.profileForm.contactLabel')"
+          name="label"
+        >
+          <TInput
+            v-model="contactForm.label"
+            :placeholder="$t('page.site.profileForm.contactLabelPlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem :label="$t('page.site.profileForm.contactIcon')" name="icon">
+          <TInput
+            v-model="contactForm.icon"
+            :placeholder="$t('page.site.profileForm.contactIconPlaceholder')"
+          />
+        </TFormItem>
+
+        <div class="bg-muted/40 mt-2 rounded px-3 py-3">
+          <div class="text-muted-foreground mb-2 text-xs">
+            {{ $t('page.site.profileForm.contactPreview') }}
+          </div>
+          <div class="flex min-w-0 items-center gap-3">
+            <div
+              class="bg-background flex size-10 shrink-0 items-center justify-center overflow-hidden rounded border"
+            >
+              <img
+                v-if="contactForm.icon.trim()"
+                :alt="getContactLabel(contactForm)"
+                :src="contactForm.icon"
+                class="size-5 object-contain"
+              />
+              <Link2 v-else class="text-muted-foreground size-5" />
+            </div>
+            <div class="min-w-0">
+              <div class="truncate text-sm font-medium">
+                {{ getContactLabel(contactForm) }}
+              </div>
+              <div class="text-muted-foreground mt-1 truncate text-xs">
+                {{ getContactUrlLabel(contactForm.url) }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </TForm>
+    </TDrawer>
   </Page>
 </template>
