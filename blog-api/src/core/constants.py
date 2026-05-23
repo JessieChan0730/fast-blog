@@ -91,6 +91,7 @@ class Permissions:
 
     # Site
     SITE_PROFILE_READ = "site_profile:read"
+    SITE_PROFILE_UPDATE = "site_profile:update"
     SITE_CONFIG_READ = "site_config:read"
 
     # Notification
@@ -127,6 +128,7 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.PHOTO_READ: "查看相册",
     Permissions.FRIEND_LINK_READ: "查看友链",
     Permissions.SITE_PROFILE_READ: "查看站点资料",
+    Permissions.SITE_PROFILE_UPDATE: "编辑站点资料",
     Permissions.SITE_CONFIG_READ: "查看站点配置",
     Permissions.NOTIFICATION_READ: "查看通知",
     Permissions.NOTIFICATION_DELETE: "删除通知",

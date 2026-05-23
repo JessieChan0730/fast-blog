@@ -47,10 +47,10 @@ from src.core.config import settings
 from src.core.database import AsyncSessionLocal
 
 CONTACT_CONFIG = (
-    ("x", "CONTACT_X", "/static/icons/twitter.svg"),
-    ("ins", "CONTACT_INS", "/static/icons/ins.svg"),
-    ("steam", "CONTACT_STEAM", "/static/icons/steam.svg"),
-    ("github", "CONTACT_GITHUB", "/static/icons/github.svg"),
+    ("github", ("CONTACT_GITHUB",), "/static/icons/github.svg"),
+    ("twitter", ("CONTACT_TWITTER", "CONTACT_X"), "/static/icons/twitter.svg"),
+    ("instagram", ("CONTACT_INSTAGRAM", "CONTACT_INS"), "/static/icons/ins.svg"),
+    ("steam", ("CONTACT_STEAM",), "/static/icons/steam.svg"),
 )
 
 
@@ -198,8 +198,15 @@ async def _init_profile(db: AsyncSession) -> None:
     }
     added_contacts: list[str] = []
     updated_contacts: list[str] = []
-    for sort, (platform_key, env_key, icon) in enumerate(CONTACT_CONFIG):
-        url = _clean(getattr(settings, env_key))
+    for sort, (platform_key, env_keys, icon) in enumerate(CONTACT_CONFIG):
+        url = next(
+            (
+                cleaned
+                for env_key in env_keys
+                if (cleaned := _clean(getattr(settings, env_key))) is not None
+            ),
+            None,
+        )
         if url is None:
             continue
 

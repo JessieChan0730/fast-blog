@@ -103,10 +103,13 @@ class Settings(BaseSettings):
     PROFILE_MBTI: str = ""
     PROFILE_JOB: str = ""
     PROFILE_TAGS: str = ""
-    CONTACT_X: str = ""
-    CONTACT_INS: str = ""
+    CONTACT_TWITTER: str = ""
+    CONTACT_INSTAGRAM: str = ""
     CONTACT_STEAM: str = ""
     CONTACT_GITHUB: str = ""
+    # Legacy aliases kept so older .env files still bootstrap canonical keys.
+    CONTACT_X: str = ""
+    CONTACT_INS: str = ""
 
     @property
     def database_url(self) -> str:

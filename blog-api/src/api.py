@@ -17,6 +17,7 @@ from src.apps.notification.routes import notification_router
 from src.apps.photo.routes import router as photo_router
 from src.apps.profile.routes import router as profile_router
 from src.apps.site_config.routes import router as site_config_router
+from src.apps.tag.routes import router as tag_router
 from src.apps.user.routes import (
     auth_router,
     permission_router,
@@ -34,6 +35,7 @@ api_router.include_router(permission_router, prefix="/permissions", tags=["permi
 api_router.include_router(cms_menu_router, prefix="/cms-menus", tags=["cms-menus"])
 api_router.include_router(blog_router, prefix="/blogs", tags=["blogs"])
 api_router.include_router(category_router, prefix="/categories", tags=["categories"])
+api_router.include_router(tag_router, prefix="/tags", tags=["tags"])
 api_router.include_router(photo_router, prefix="/photos", tags=["photos"])
 api_router.include_router(profile_router, prefix="/profile", tags=["profile"])
 api_router.include_router(site_config_router, prefix="/site-config", tags=["site-config"])
