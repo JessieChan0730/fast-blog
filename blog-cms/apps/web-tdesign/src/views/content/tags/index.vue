@@ -46,6 +46,7 @@ const editing = ref<null | TagDetailRaw>(null);
 const keyword = ref('');
 
 const COLOR_HEX_RE = /^#(?:[\dA-Fa-f]{3}|[\dA-Fa-f]{6}|[\dA-Fa-f]{8})$/;
+const SLUG_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 
 interface TagFormState {
   color: string;
@@ -144,6 +145,10 @@ function closeDrawer() {
 function validate(): boolean {
   if (!form.name.trim()) {
     message.warning($t('page.content.tagForm.nameRequired'));
+    return false;
+  }
+  if (form.slug.trim() && !SLUG_RE.test(form.slug.trim())) {
+    message.warning($t('page.content.tagForm.slugInvalid'));
     return false;
   }
   const color = form.color.trim();

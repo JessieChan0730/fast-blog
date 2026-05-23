@@ -43,6 +43,7 @@ const userStore = useUserStore();
 
 const TYPE_BLOG = 'blog';
 const TYPE_PHOTO = 'photo';
+const SLUG_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 
 const loading = ref(false);
 const saving = ref(false);
@@ -137,7 +138,7 @@ const columns: PrimaryTableCol[] = [
     title: $t('page.content.categoryForm.slug'),
   },
   {
-    align: 'right',
+    align: 'left',
     colKey: 'sort',
     title: $t('page.content.categoryForm.sort'),
     width: 90,
@@ -185,6 +186,10 @@ function validate(): boolean {
   }
   if (!form.name.trim()) {
     message.warning($t('page.content.categoryForm.nameRequired'));
+    return false;
+  }
+  if (form.slug.trim() && !SLUG_RE.test(form.slug.trim())) {
+    message.warning($t('page.content.categoryForm.slugInvalid'));
     return false;
   }
   return true;
