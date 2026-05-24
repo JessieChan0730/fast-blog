@@ -11,6 +11,9 @@ from src.apps.blog.models import Blog, BlogStat, blog_tag  # noqa: F401
 # Category (blog / photo)
 from src.apps.category.models import Category  # noqa: F401
 
+# CMS menu
+from src.apps.cms_menu.models import CmsMenu  # noqa: F401
+
 # Comment
 from src.apps.comment.models import Comment  # noqa: F401
 
@@ -19,6 +22,9 @@ from src.apps.friend_link.models import FriendLink  # noqa: F401
 
 # Media
 from src.apps.media.models import Media  # noqa: F401
+
+# Notification
+from src.apps.notification.models import Notification  # noqa: F401
 
 # Operation log
 from src.apps.operation_log.models import OperationLog  # noqa: F401

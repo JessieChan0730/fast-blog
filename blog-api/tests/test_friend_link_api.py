@@ -72,8 +72,8 @@ async def test_list_friend_links_returns_approved_links_in_public_shape(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["code"] == 0
-    assert body["message"] == "success"
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
     items = body["data"]
     assert [item["id"] for item in items] == [
         ids["same_sort_newer"],
@@ -108,7 +108,8 @@ async def test_apply_friend_link_creates_pending_application(
 
     assert response.status_code == 201
     body = response.json()
-    assert body["code"] == 0
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
     created_id = body["data"]["id"]
 
     row = (

@@ -1,4 +1,4 @@
-# Development compose: API + MySQL only (run uvicorn with --reload manually,
+# Development compose: API + MySQL + Redis (run uvicorn with --reload manually,
 # or use this for an integration test environment).
 services:
   mysql:
@@ -23,6 +23,21 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7.4-alpine
+    container_name: blog-redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_dev_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   api:
     build: .
     container_name: blog-api-dev
@@ -32,8 +47,11 @@ services:
       APP_ENV: dev
       DB_HOST: mysql
       DB_NAME: blog_dev
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "8000:8000"
@@ -42,3 +60,4 @@ services:
 
 volumes:
   mysql_dev_data:
+  redis_dev_data:

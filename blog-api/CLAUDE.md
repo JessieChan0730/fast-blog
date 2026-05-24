@@ -6,10 +6,11 @@ changes — it captures decisions that aren't obvious from the code.
 ## Stack
 
 - **Python 3.12**, **FastAPI**, **SQLAlchemy 2.0 async**, **MySQL 8.4**
+- **Redis 7.4** (forgot-password code storage; required by `init_redis` in lifespan)
 - **Alembic** for migrations
 - **uv** for dependency management (`pyproject.toml` + `uv.lock`)
 - **passlib + bcrypt** for password hashing, **python-jose** for JWT
-- **pytest + pytest-asyncio + httpx** for tests (SQLite in-memory)
+- **pytest + pytest-asyncio + httpx** for tests (SQLite in-memory + **fakeredis**)
 - **Gunicorn + UvicornWorker** in Docker, **Nginx** in front of the API
 - Static uploads served by `StaticFiles` for now; image-host integration
   comes later via `site_config`.
@@ -59,6 +60,7 @@ blog-api/
 │       ├── friend_link/    # FriendLink (with moderation status)
 │       ├── site_config/    # KV store for CMS-tweakable settings
 │       ├── media/          # Uploaded files (image host abstraction later)
+│       ├── notification/   # In-app notifications (e.g. password-reset notices)
 │       └── operation_log/  # Admin audit log (no FK to user, intentional)
 └── tests/
     ├── conftest.py         # in-memory SQLite engine + httpx AsyncClient
@@ -183,4 +185,4 @@ constants + `sync_rbac` service + `init` / `create_superuser` bootstrap scripts*
 
 **Pending:** Pydantic schemas + routes for the remaining 10 apps,
 comment moderation flow, friend-link review flow, image-host plugin,
-Redis cache layer.
+Redis-backed counter cache (`blog_stat.view_count` / `like_count`).

@@ -7,9 +7,9 @@ from enum import Enum
 from pydantic import BaseModel
 
 
-# code 和 message 的枚举
+# code and message enum
 class ApiStatus(Enum):
-    SUCCESS = (0, "success")
+    SUCCESS = (200, "请求成功")
     ERROR = (1, "error")
 
     @property
@@ -17,13 +17,17 @@ class ApiStatus(Enum):
         return self.value[0]
 
     @property
-    def message(self) -> str:
+    def msg(self) -> str:
         return self.value[1]
+
+    @property
+    def message(self) -> str:
+        return self.msg
 
 
 class ApiResponse[T](BaseModel):
     code: int = ApiStatus.SUCCESS.code
-    message: str = ApiStatus.SUCCESS.message
+    msg: str = ApiStatus.SUCCESS.msg
     data: T | None = None
 
 
@@ -37,26 +41,36 @@ class PageData[T](BaseModel):
 def _response[T](
     status: ApiStatus,
     data: T | None = None,
+    msg: str | None = None,
     message: str | None = None,
 ) -> ApiResponse[T]:
     return ApiResponse(
         code=status.code,
-        message=message or status.message,
+        msg=msg or message or status.msg,
         data=data,
     )
 
 
-def success[T](data: T | None = None, message: str | None = None) -> ApiResponse[T]:
-    return _response(ApiStatus.SUCCESS, data=data, message=message)
+def success[T](
+    data: T | None = None,
+    msg: str | None = None,
+    message: str | None = None,
+) -> ApiResponse[T]:
+    return _response(ApiStatus.SUCCESS, data=data, msg=msg, message=message)
 
 
 def fail[T](
     status: ApiStatus = ApiStatus.ERROR,
+    msg: str | None = None,
     message: str | None = None,
     data: T | None = None,
 ) -> ApiResponse[T]:
-    return _response(status, data=data, message=message)
+    return _response(status, data=data, msg=msg, message=message)
 
 
-def ok_response[T](data: T, message: str | None = None) -> ApiResponse[T]:
-    return success(data, message=message)
+def ok_response[T](
+    data: T,
+    msg: str | None = None,
+    message: str | None = None,
+) -> ApiResponse[T]:
+    return success(data, msg=msg, message=message)

@@ -116,8 +116,8 @@ async def test_list_categories_counts_only_public_content(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["code"] == 0
-    assert body["message"] == "success"
+    assert body["code"] == 200
+    assert body["msg"] == "请求成功"
     items = body["data"]
     assert [item["slug"] for item in items] == ["empty", "tech", "travel", "city"]
 

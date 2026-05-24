@@ -55,6 +55,37 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    # Legacy fallback expiry for `create_password_reset_token` when no
+    # explicit override is passed. The code-based flow uses the shorter
+    # `JWT_PASSWORD_RESET_AFTER_CODE_EXPIRE_MINUTES` below.
+    JWT_PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+    # Reset JWT minted *after* a successful verification-code submission.
+    # Intentionally short — the user is mid-flow on the reset page, so 5
+    # minutes is enough headroom.
+    JWT_PASSWORD_RESET_AFTER_CODE_EXPIRE_MINUTES: int = 5
+
+    # --- Redis -------------------------------------------------------------
+    REDIS_URL: str = "redis://localhost:6379/0"
+    # TTL of the 6-digit verification code stored under
+    # `pwd_reset:code:{user_id}`.
+    PASSWORD_RESET_CODE_TTL_SECONDS: int = 300
+    # Per-user cooldown between `/auth/password/forgot` calls. Prevents
+    # spamming admins (or the user themselves) with reset notifications.
+    PASSWORD_RESET_COOLDOWN_SECONDS: int = 60
+
+    # --- Mail (SMTP) -------------------------------------------------------
+    # Django-style settings; consumed by `src/core/email.py`. Leave blank in
+    # `.env.dev` and the password-reset endpoint will silently no-op the send
+    # (route still returns 204 to avoid account enumeration).
+    MAIL_USERNAME: str = ""
+    MAIL_PASSWORD: str = ""
+    MAIL_FROM: str = ""
+    MAIL_FROM_NAME: str = "Blog"
+    MAIL_SERVER: str = ""
+    MAIL_PORT: int = 587
+    MAIL_STARTTLS: bool = True
+    MAIL_SSL_TLS: bool = False
+    MAIL_TIMEOUT: int = 30
 
     # --- Static ------------------------------------------------------------
     STATIC_DIR: str = "static"
@@ -72,10 +103,13 @@ class Settings(BaseSettings):
     PROFILE_MBTI: str = ""
     PROFILE_JOB: str = ""
     PROFILE_TAGS: str = ""
-    CONTACT_X: str = ""
-    CONTACT_INS: str = ""
+    CONTACT_TWITTER: str = ""
+    CONTACT_INSTAGRAM: str = ""
     CONTACT_STEAM: str = ""
     CONTACT_GITHUB: str = ""
+    # Legacy aliases kept so older .env files still bootstrap canonical keys.
+    CONTACT_X: str = ""
+    CONTACT_INS: str = ""
 
     @property
     def database_url(self) -> str:

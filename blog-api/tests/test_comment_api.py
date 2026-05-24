@@ -12,6 +12,23 @@ from src.apps.category.models import Category
 from src.apps.comment.models import Comment
 from src.apps.user.models import User
 from src.core.constants import BlogStatus, CategoryType, CommentStatus
+from src.core.security import create_access_token
+
+API = "/api/v1"
+
+
+def _auth(user: User) -> dict[str, str]:
+    return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+
+
+def _find_admin_comment(items: list[dict], comment_id: int) -> dict | None:
+    for item in items:
+        if item["id"] == comment_id:
+            return item
+        found = _find_admin_comment(item.get("children", []), comment_id)
+        if found is not None:
+            return found
+    return None
 
 
 async def seed_comment_data(
@@ -161,7 +178,7 @@ async def test_list_comments_returns_publicly_visible_threaded(
     assert response.status_code == 200
 
     body = response.json()
-    assert body["code"] == 0
+    assert body["code"] == 200
     data = body["data"]
     # Approved and pending top-level comments count toward total.
     assert data["total"] == 3
@@ -426,3 +443,111 @@ async def test_create_comment_requires_valid_email(
     body = response.json()
     assert "code" not in body
     assert isinstance(body["detail"], list)
+
+
+async def test_admin_reply_to_top_level_is_visible_in_admin_list(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+    admin = User(
+        username="comment-admin",
+        nickname="Moderator",
+        email="moderator@example.com",
+        avatar="https://cdn.example.com/admin.png",
+        password_hash="hashed",
+        is_super=True,
+    )
+    db_session.add(admin)
+    await db_session.commit()
+    await db_session.refresh(admin)
+
+    response = await client.post(
+        f"{API}/comments/admin/{ids['top1']}/reply",
+        headers=_auth(admin),
+        json={"content": "Admin reply under top-level"},
+    )
+
+    assert response.status_code == 201
+    reply = response.json()["data"]
+    assert reply["parent_id"] == ids["top1"]
+    assert reply["root_id"] == ids["top1"]
+    assert reply["is_admin"] is True
+    assert reply["status"] == CommentStatus.APPROVED
+    assert reply["avatar"] == "https://cdn.example.com/admin.png"
+
+    list_response = await client.get(f"{API}/comments/admin", headers=_auth(admin))
+    assert list_response.status_code == 200
+    top1 = next(item for item in list_response.json()["data"]["list"] if item["id"] == ids["top1"])
+    child = next(child for child in top1["children"] if child["id"] == reply["id"])
+    assert child["avatar"] == "https://cdn.example.com/admin.png"
+
+
+async def test_admin_reply_to_child_is_nested_in_admin_list(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+    admin = User(
+        username="nested-comment-admin",
+        nickname="Moderator",
+        email="nested-moderator@example.com",
+        password_hash="hashed",
+        is_super=True,
+    )
+    db_session.add(admin)
+    await db_session.commit()
+    await db_session.refresh(admin)
+
+    response = await client.post(
+        f"{API}/comments/admin/{ids['reply1']}/reply",
+        headers=_auth(admin),
+        json={"content": "Admin reply under child"},
+    )
+
+    assert response.status_code == 201
+    reply = response.json()["data"]
+    assert reply["parent_id"] == ids["reply1"]
+    assert reply["root_id"] == ids["top1"]
+    assert reply["is_admin"] is True
+
+    list_response = await client.get(f"{API}/comments/admin", headers=_auth(admin))
+    assert list_response.status_code == 200
+    top1 = next(item for item in list_response.json()["data"]["list"] if item["id"] == ids["top1"])
+    reply1 = next(child for child in top1["children"] if child["id"] == ids["reply1"])
+    nested_child_ids = [child["id"] for child in reply1["children"]]
+    assert reply["id"] in nested_child_ids
+
+
+async def test_admin_reply_to_child_with_missing_root_stays_visible_in_admin_list(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ids = await seed_comment_data(db_session)
+    child = await db_session.get(Comment, ids["reply1"])
+    assert child is not None
+    child.root_id = None
+    admin = User(
+        username="legacy-comment-admin",
+        nickname="Moderator",
+        email="legacy-moderator@example.com",
+        password_hash="hashed",
+        is_super=True,
+    )
+    db_session.add(admin)
+    await db_session.commit()
+    await db_session.refresh(admin)
+
+    response = await client.post(
+        f"{API}/comments/admin/{ids['reply1']}/reply",
+        headers=_auth(admin),
+        json={"content": "Admin reply under legacy child"},
+    )
+
+    assert response.status_code == 201
+    reply = response.json()["data"]
+    assert reply["parent_id"] == ids["reply1"]
+    assert reply["root_id"] == ids["top1"]
+    assert reply["is_admin"] is True
+
+    list_response = await client.get(f"{API}/comments/admin", headers=_auth(admin))
+    assert list_response.status_code == 200
+    top1 = next(item for item in list_response.json()["data"]["list"] if item["id"] == ids["top1"])
+    assert _find_admin_comment([top1], reply["id"]) is not None

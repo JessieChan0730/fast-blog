@@ -18,6 +18,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 TOKEN_TYPE_ACCESS = "access"
 TOKEN_TYPE_REFRESH = "refresh"
+TOKEN_TYPE_PASSWORD_RESET = "password_reset"
 
 
 def hash_password(plain: str) -> str:
@@ -61,6 +62,27 @@ def create_refresh_token(subject: str | int) -> str:
         subject,
         token_type=TOKEN_TYPE_REFRESH,
         expires_delta=timedelta(days=settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS),
+    )
+
+
+def create_password_reset_token(subject: str | int, *, expires_minutes: int | None = None) -> str:
+    """Mint a password-reset JWT.
+
+    `expires_minutes` overrides the default
+    `JWT_PASSWORD_RESET_EXPIRE_MINUTES` when supplied. The code-based
+    forgot-password flow passes the shorter
+    `JWT_PASSWORD_RESET_AFTER_CODE_EXPIRE_MINUTES` here so the token
+    only stays valid long enough for the user to finish the reset form.
+    """
+    minutes = (
+        expires_minutes
+        if expires_minutes is not None
+        else settings.JWT_PASSWORD_RESET_EXPIRE_MINUTES
+    )
+    return _create_token(
+        subject,
+        token_type=TOKEN_TYPE_PASSWORD_RESET,
+        expires_delta=timedelta(minutes=minutes),
     )
 
 

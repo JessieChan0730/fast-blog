@@ -1,0 +1,20 @@
+:root {
+  --td-brand-color-1: hsl(var(--primary-50));
+  --td-brand-color-2: hsl(var(--primary-100));
+  --td-brand-color-3: hsl(var(--primary-200));
+  --td-brand-color-4: hsl(var(--primary-300));
+  --td-brand-color-5: hsl(var(--primary-400));
+  --td-brand-color-6: hsl(var(--primary-500));
+  --td-brand-color-7: hsl(var(--primary));
+  --td-brand-color-8: hsl(var(--primary-600));
+  --td-brand-color-9: hsl(var(--primary-700));
+  --td-brand-color-10: hsl(var(--primary-800));
+
+  --td-brand-color: hsl(var(--primary));
+  --td-brand-color-hover: hsl(var(--primary-400));
+  --td-brand-color-active: hsl(var(--primary-600));
+  --td-brand-color-focus: hsl(var(--primary-100));
+  --td-brand-color-disabled: hsl(var(--primary-200));
+  --td-brand-color-light: hsl(var(--primary-50));
+  --td-brand-color-light-hover: hsl(var(--primary-100));
+}

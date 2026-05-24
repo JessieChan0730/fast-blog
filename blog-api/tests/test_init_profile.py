@@ -20,10 +20,12 @@ PROFILE_SETTING_KEYS = (
     "PROFILE_MBTI",
     "PROFILE_JOB",
     "PROFILE_TAGS",
-    "CONTACT_X",
-    "CONTACT_INS",
+    "CONTACT_TWITTER",
+    "CONTACT_INSTAGRAM",
     "CONTACT_STEAM",
     "CONTACT_GITHUB",
+    "CONTACT_X",
+    "CONTACT_INS",
 )
 
 
@@ -66,10 +68,10 @@ async def test_init_profile_creates_full_payload(
         PROFILE_MBTI="INTJ",
         PROFILE_JOB="Operator",
         PROFILE_TAGS="FastAPI, Python, FastAPI",
-        CONTACT_X="https://x.com/neo",
-        CONTACT_INS="https://instagram.com/neo",
-        CONTACT_STEAM="https://steamcommunity.com/id/neo",
         CONTACT_GITHUB="https://github.com/neo",
+        CONTACT_TWITTER="https://twitter.com/neo",
+        CONTACT_INSTAGRAM="https://instagram.com/neo",
+        CONTACT_STEAM="https://steamcommunity.com/id/neo",
     )
 
     await init_script._init_profile(db_session)
@@ -91,22 +93,22 @@ async def test_init_profile_creates_full_payload(
         .all()
     )
     assert [contact.platform_key for contact in contacts] == [
-        "x",
-        "ins",
-        "steam",
         "github",
+        "twitter",
+        "instagram",
+        "steam",
     ]
     assert [contact.label for contact in contacts] == [
-        "x@Neo",
-        "ins@Neo",
-        "steam@Neo",
         "github@Neo",
+        "twitter@Neo",
+        "instagram@Neo",
+        "steam@Neo",
     ]
     assert [contact.icon for contact in contacts] == [
+        "/static/icons/github.svg",
         "/static/icons/twitter.svg",
         "/static/icons/ins.svg",
         "/static/icons/steam.svg",
-        "/static/icons/github.svg",
     ]
 
     tags = (await db_session.execute(select(Tag).order_by(Tag.id.asc()))).scalars().all()
@@ -145,6 +147,33 @@ async def test_init_profile_is_idempotent(
     assert await count_rows(db_session, Tag) == 2
 
 
+async def test_init_profile_maps_legacy_contact_env_names_to_canonical_keys(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_profile_settings(
+        monkeypatch,
+        PROFILE_NICKNAME="Neo",
+        CONTACT_X="https://x.com/neo",
+        CONTACT_INS="https://instagram.com/neo",
+    )
+
+    await init_script._init_profile(db_session)
+
+    contacts = (
+        (await db_session.execute(select(ProfileContact).order_by(ProfileContact.sort.asc())))
+        .scalars()
+        .all()
+    )
+    assert [contact.platform_key for contact in contacts] == [
+        "twitter",
+        "instagram",
+    ]
+    assert [contact.url for contact in contacts] == [
+        "https://x.com/neo",
+        "https://instagram.com/neo",
+    ]
+
+
 async def test_init_profile_fills_only_missing_existing_values(
     db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -161,7 +190,7 @@ async def test_init_profile_fills_only_missing_existing_values(
                 url="https://old.example/github",
                 sort=9,
             ),
-            ProfileContact(platform_key="x", label=None, icon=None, url="", sort=7),
+            ProfileContact(platform_key="twitter", label=None, icon=None, url="", sort=7),
         ],
     )
     db_session.add_all([fastapi, profile])
@@ -173,8 +202,8 @@ async def test_init_profile_fills_only_missing_existing_values(
         PROFILE_AVATAR="/static/new-avatar.png",
         PROFILE_SIGNATURE="replace me",
         PROFILE_TAGS="FastAPI,Docker",
-        CONTACT_X="https://x.com/existing",
         CONTACT_GITHUB="https://github.com/new",
+        CONTACT_TWITTER="https://twitter.com/existing",
     )
 
     await init_script._init_profile(db_session)
@@ -193,9 +222,9 @@ async def test_init_profile_fills_only_missing_existing_values(
     assert contacts["github"].label == "custom"
     assert contacts["github"].icon == "/custom.svg"
     assert contacts["github"].url == "https://old.example/github"
-    assert contacts["x"].label == "x@Existing"
-    assert contacts["x"].icon == "/static/icons/twitter.svg"
-    assert contacts["x"].url == "https://x.com/existing"
+    assert contacts["twitter"].label == "twitter@Existing"
+    assert contacts["twitter"].icon == "/static/icons/twitter.svg"
+    assert contacts["twitter"].url == "https://twitter.com/existing"
 
     tags = (await db_session.execute(select(Tag).order_by(Tag.name))).scalars().all()
     assert [(tag.name, tag.slug) for tag in tags] == [

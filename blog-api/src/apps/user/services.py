@@ -18,16 +18,34 @@ Conventions:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fastapi import BackgroundTasks
+from redis.asyncio import Redis
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from src.apps.notification import services as notification_services
+from src.apps.notification.models import NotificationType
 from src.apps.user.models import Permission, Role, User
+from src.core.codes import generate_numeric_code
+from src.core.config import settings
 from src.core.constants import PERMISSION_LABELS, ROLE_DEFINITIONS, Permissions, UserStatus
-from src.core.security import hash_password, verify_password
+from src.core.email import (
+    send_password_reset_admin_notice_email,
+    send_password_reset_code_email,
+)
+from src.core.security import (
+    TOKEN_TYPE_PASSWORD_RESET,
+    TokenError,
+    create_password_reset_token,
+    decode_token,
+    hash_password,
+    verify_password,
+)
 
 # ---------------------------------------------------------------------------
 # Errors
@@ -48,6 +66,14 @@ class ConflictError(ServiceError):
 
 class AuthError(ServiceError):
     """Bad credentials, disabled account, etc."""
+
+
+class PasswordResetRequestError(ServiceError):
+    """Invalid forgot-password request."""
+
+
+class LastSuperAdminError(ServiceError):
+    """Refuse to delete/demote the only remaining active super-admin."""
 
 
 # ---------------------------------------------------------------------------
@@ -78,16 +104,25 @@ async def get_user_by_username(
     return result.scalar_one_or_none()
 
 
+async def get_user_by_email(
+    db: AsyncSession, email: str, *, include_deleted: bool = False
+) -> User | None:
+    stmt = _user_query(include_deleted=include_deleted).where(User.email == email)
+    result = await db.execute(stmt)
+    return result.scalar_one_or_none()
+
+
 async def list_users(
     db: AsyncSession,
     *,
     page: int = 1,
     size: int = 20,
     keyword: str | None = None,
+    status: str | None = None,
     include_deleted: bool = False,
 ) -> tuple[list[User], int]:
     """Returns (items, total). Filters on username/email/nickname when
-    `keyword` is provided.
+    `keyword` is provided, and on `User.status` when `status` is given.
     """
     page = max(page, 1)
     size = max(min(size, 100), 1)
@@ -102,6 +137,8 @@ async def list_users(
                 User.nickname.like(like),
             )
         )
+    if status:
+        base = base.where(User.status == status)
 
     # total count — strip the eager-loads and order
     count_stmt = select(func.count()).select_from(base.order_by(None).subquery())
@@ -170,12 +207,32 @@ async def update_user(
     db: AsyncSession,
     user: User,
     *,
+    username: str | None = None,
     email: str | None = None,
     nickname: str | None = None,
     avatar: str | None = None,
     status: str | None = None,
     is_super: bool | None = None,
 ) -> User:
+    # Guard: refuse to demote or disable the last active super-admin.
+    demoting = is_super is False and user.is_super
+    disabling = (
+        status is not None
+        and status != UserStatus.NORMAL
+        and user.status == UserStatus.NORMAL
+        and user.is_super
+    )
+    if demoting or disabling:
+        if await _count_active_super_admins(db) <= 1:
+            raise LastSuperAdminError("cannot demote or disable the last active super-admin")
+
+    if username is not None and username != user.username:
+        existing = (
+            await db.execute(select(User).where(User.username == username, User.id != user.id))
+        ).scalar_one_or_none()
+        if existing:
+            raise ConflictError(f"username already taken: {username!r}")
+        user.username = username
     if email is not None and email != user.email:
         existing = (
             await db.execute(select(User).where(User.email == email, User.id != user.id))
@@ -199,6 +256,13 @@ async def update_user(
 
 
 async def soft_delete_user(db: AsyncSession, user: User) -> None:
+    if (
+        user.is_super
+        and user.status == UserStatus.NORMAL
+        and user.deleted_at is None
+        and await _count_active_super_admins(db) <= 1
+    ):
+        raise LastSuperAdminError("cannot delete the last active super-admin")
     user.deleted_at = datetime.now(UTC)
     user.status = UserStatus.DISABLED
     await db.commit()
@@ -265,6 +329,228 @@ async def record_login(db: AsyncSession, user: User, *, ip: str | None = None) -
     user.last_login_ip = ip
     user.failed_login_count = 0
     await db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Password reset (forgot-password flow)
+# ---------------------------------------------------------------------------
+
+
+_REDIS_KEY_CODE = "pwd_reset:code:{user_id}"
+_REDIS_KEY_COOLDOWN = "pwd_reset:cooldown:{user_id}"
+
+
+async def _list_super_users(db: AsyncSession) -> list[User]:
+    """Active super-users with a usable email. Recipients for the
+    admin-notice email and the in-app notifications."""
+    stmt = (
+        select(User)
+        .where(
+            User.deleted_at.is_(None),
+            User.status == UserStatus.NORMAL,
+            User.is_super.is_(True),
+        )
+        .order_by(User.id.asc())
+    )
+    return list((await db.execute(stmt)).scalars().all())
+
+
+async def _count_active_super_admins(db: AsyncSession) -> int:
+    """Count of active super-admins (used by the last-super guard)."""
+    stmt = select(func.count(User.id)).where(
+        User.deleted_at.is_(None),
+        User.status == UserStatus.NORMAL,
+        User.is_super.is_(True),
+    )
+    return (await db.execute(stmt)).scalar_one()
+
+
+async def _start_reset_cycle(
+    db: AsyncSession,
+    redis: Redis,
+    background: BackgroundTasks,
+    user: User,
+    *,
+    notify_admins: bool,
+) -> None:
+    """Common body of both forgot-password paths.
+
+    Generates a 6-digit code, applies the cooldown, and dispatches it
+    through the appropriate channel:
+        - `notify_admins=False`: email the user themselves (super path).
+        - `notify_admins=True`: email every super_user and insert one
+          in-app notification per super_user (normal path).
+    """
+    cooldown_key = _REDIS_KEY_COOLDOWN.format(user_id=user.id)
+    acquired = await redis.set(
+        cooldown_key, "1", ex=settings.PASSWORD_RESET_COOLDOWN_SECONDS, nx=True
+    )
+    if not acquired:
+        return
+
+    code = generate_numeric_code(6)
+    await redis.set(
+        _REDIS_KEY_CODE.format(user_id=user.id),
+        code,
+        ex=settings.PASSWORD_RESET_CODE_TTL_SECONDS,
+    )
+
+    ttl_minutes = max(1, settings.PASSWORD_RESET_CODE_TTL_SECONDS // 60)
+
+    if not notify_admins:
+        if user.email:
+            background.add_task(
+                send_password_reset_code_email,
+                to=user.email,
+                code=code,
+                username=user.username,
+                ttl_minutes=ttl_minutes,
+            )
+        return
+
+    super_users = await _list_super_users(db)
+    if not super_users:
+        return
+
+    expires_at = (
+        datetime.now(UTC) + timedelta(seconds=settings.PASSWORD_RESET_CODE_TTL_SECONDS)
+    ).isoformat()
+    notification_payload = json.dumps(
+        {
+            "user_id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "code": code,
+            "expires_at": expires_at,
+        },
+        ensure_ascii=False,
+    )
+    notification_title = f"密码重置申请：{user.username}"
+
+    for admin in super_users:
+        await notification_services.create_notification(
+            db,
+            recipient_id=admin.id,
+            type=NotificationType.PASSWORD_RESET_REQUEST,
+            title=notification_title,
+            content=notification_payload,
+            commit=False,
+        )
+        if admin.email:
+            background.add_task(
+                send_password_reset_admin_notice_email,
+                to=admin.email,
+                code=code,
+                requesting_username=user.username,
+                requesting_email=user.email or "",
+                ttl_minutes=ttl_minutes,
+            )
+    await db.commit()
+
+
+async def request_password_reset_for_super(
+    db: AsyncSession,
+    redis: Redis,
+    background: BackgroundTasks,
+    *,
+    username: str,
+) -> None:
+    """Super-admin path: the requester typed a username. If that active
+    user is a super-admin, email the code straight to their email.
+
+    Raises PasswordResetRequestError when the username doesn't resolve
+    to an active super-user with an email.
+    """
+    user = await get_user_by_username(db, username)
+    if user is None or user.status != UserStatus.NORMAL or not user.is_super:
+        raise PasswordResetRequestError("No matching super-admin user was found")
+    if not user.email:
+        raise PasswordResetRequestError("This super-admin account has no email configured")
+    await _start_reset_cycle(db, redis, background, user, notify_admins=False)
+
+
+async def request_password_reset_for_normal(
+    db: AsyncSession,
+    redis: Redis,
+    background: BackgroundTasks,
+    *,
+    username: str,
+) -> None:
+    """Normal-user path: the requester typed their own username. Fan out
+    to every active super-admin (email + in-app notification) so an
+    administrator can relay the code out-of-band.
+
+    Raises PasswordResetRequestError when the username doesn't resolve
+    to an active normal user.
+    """
+    user = await get_user_by_username(db, username)
+    if user is None or user.status != UserStatus.NORMAL or user.is_super:
+        raise PasswordResetRequestError("No matching normal user was found")
+    await _start_reset_cycle(db, redis, background, user, notify_admins=True)
+
+
+async def verify_password_reset_code(
+    db: AsyncSession,
+    redis: Redis,
+    *,
+    username: str,
+    code: str,
+) -> str:
+    """Verify a 6-digit code against the one stored in Redis for this
+    user and return a short-lived JWT that `/auth/password/reset` will
+    accept.
+
+    Raises `AuthError("invalid or expired code")` on every failure path
+    (unknown username, disabled user, missing or mismatched code) so the
+    route can map all of them to a single generic 400.
+    """
+    user = await get_user_by_username(db, username)
+    if user is None or user.status != UserStatus.NORMAL:
+        raise AuthError("invalid or expired code")
+
+    redis_key = _REDIS_KEY_CODE.format(user_id=user.id)
+    stored = await redis.get(redis_key)
+    if stored is None or stored != code:
+        raise AuthError("invalid or expired code")
+
+    # Single-use — delete before minting the JWT so a race can't reuse it.
+    await redis.delete(redis_key)
+
+    return create_password_reset_token(
+        user.id,
+        expires_minutes=settings.JWT_PASSWORD_RESET_AFTER_CODE_EXPIRE_MINUTES,
+    )
+
+
+async def reset_password_with_token(db: AsyncSession, *, token: str, new_password: str) -> User:
+    """Verify a password-reset JWT and replace the user's password.
+
+    Raises `AuthError` for any failure mode (bad/expired/wrong-type
+    token, missing user, disabled account) so routes can map all of
+    them to a single 401.
+    """
+    try:
+        payload = decode_token(token, expected_type=TOKEN_TYPE_PASSWORD_RESET)
+    except TokenError as exc:
+        raise AuthError("invalid or expired reset token") from exc
+
+    sub = payload.get("sub")
+    if sub is None:
+        raise AuthError("invalid or expired reset token")
+    try:
+        user_id = int(sub)
+    except (TypeError, ValueError) as exc:
+        raise AuthError("invalid or expired reset token") from exc
+
+    user = await get_user_by_id(db, user_id)
+    if user is None or user.status != UserStatus.NORMAL:
+        raise AuthError("invalid or expired reset token")
+
+    user.password_hash = hash_password(new_password)
+    user.failed_login_count = 0
+    user.locked_until = None
+    await db.commit()
+    return user
 
 
 # ---------------------------------------------------------------------------

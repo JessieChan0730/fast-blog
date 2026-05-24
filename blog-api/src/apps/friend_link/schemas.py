@@ -7,6 +7,7 @@ Field aliases use camelCase so the JSON contract matches
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -73,3 +74,30 @@ class FriendLinkApply(BaseModel):
 
 class FriendLinkApplyResult(BaseModel):
     id: int
+
+
+class FriendLinkAdminItem(BaseModel):
+    id: int
+    name: str
+    url: str
+    avatar: str | None = None
+    description: str | None = None
+    email: str | None = None
+    status: str
+    reject_reason: str | None = None
+    sort: int
+    reviewed_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class FriendLinkReview(BaseModel):
+    status: Literal["approved", "rejected"]
+    reject_reason: str | None = Field(default=None, max_length=255)
+
+    @field_validator("reject_reason", mode="before")
+    @classmethod
+    def normalize_reject_reason(cls, value: object) -> object:
+        return _blank_to_none(value)

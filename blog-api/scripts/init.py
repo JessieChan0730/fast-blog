@@ -5,6 +5,8 @@ Currently performs:
     - RBAC seed: align `permission` / `role` / `role_permission` with
       `Permissions` and `ROLE_DEFINITIONS` constants
       (`src.core.constants`). See `services.sync_rbac` for the contract.
+    - CMS menu seed: insert missing admin route/menu definitions used by
+      the mixed router in blog-cms.
     - Profile seed: read README/profile fields, contacts, and tags from
       `.env.<APP_ENV>` and insert missing `profile`, `profile_contact`,
       `tag`, and `profile_tag` rows.
@@ -26,8 +28,6 @@ Usage:
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import re
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,18 +36,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # strings can resolve when mappers initialize. Same reason as in
 # create_superuser.py / sync_rbac.py.
 import src.registry  # noqa: F401
+from src.apps.cms_menu import services as cms_menu_services
 from src.apps.profile.models import Profile, ProfileContact, ProfileTag
 from src.apps.profile.services import PROFILE_SINGLETON_ID
 from src.apps.tag.models import Tag
+from src.apps.tag.services import _unique_tag_slug
 from src.apps.user import services
 from src.core.config import settings
 from src.core.database import AsyncSessionLocal
 
 CONTACT_CONFIG = (
-    ("x", "CONTACT_X", "/static/icons/twitter.svg"),
-    ("ins", "CONTACT_INS", "/static/icons/ins.svg"),
-    ("steam", "CONTACT_STEAM", "/static/icons/steam.svg"),
-    ("github", "CONTACT_GITHUB", "/static/icons/github.svg"),
+    ("github", ("CONTACT_GITHUB",), "/static/icons/github.svg"),
+    ("twitter", ("CONTACT_TWITTER", "CONTACT_X"), "/static/icons/twitter.svg"),
+    ("instagram", ("CONTACT_INSTAGRAM", "CONTACT_INS"), "/static/icons/ins.svg"),
+    ("steam", ("CONTACT_STEAM",), "/static/icons/steam.svg"),
 )
 
 
@@ -69,29 +71,6 @@ def _profile_tags() -> list[str]:
         names.append(name)
         seen.add(key)
     return names
-
-
-def _slug_base(name: str) -> str:
-    slug = name.strip().casefold()
-    slug = re.sub(r"\s+", "-", slug)
-    slug = re.sub(r"[^a-z0-9_-]+", "", slug)
-    slug = re.sub(r"-{2,}", "-", slug).strip("-_")
-    return slug
-
-
-async def _unique_tag_slug(db: AsyncSession, name: str) -> str:
-    base = _slug_base(name)
-    if not base:
-        base = f"tag-{hashlib.sha1(name.encode('utf-8')).hexdigest()[:8]}"
-
-    slug = base
-    suffix = 1
-    while (
-        await db.execute(select(Tag.id).where(Tag.slug == slug))
-    ).scalar_one_or_none() is not None:
-        suffix += 1
-        slug = f"{base}-{suffix}"
-    return slug
 
 
 async def _get_or_create_tag(db: AsyncSession, name: str) -> Tag:
@@ -131,6 +110,20 @@ async def _init_rbac(db: AsyncSession) -> None:
             print(f"    {role_code} -> {perm_code}")
     else:
         print("= no new role-permission bindings")
+
+
+async def _init_cms_menus(db: AsyncSession) -> None:
+    """Step: CMS menu seed (backend route tree for mixed routing)."""
+    print("==> initializing CMS menus")
+    result = await cms_menu_services.sync_default_menus(db)
+
+    if result["added_menus"]:
+        print(
+            f"+ inserted {len(result['added_menus'])} CMS menu(s): "
+            f"{', '.join(result['added_menus'])}"
+        )
+    else:
+        print("= no CMS menus to insert")
 
 
 async def _init_profile(db: AsyncSession) -> None:
@@ -181,8 +174,15 @@ async def _init_profile(db: AsyncSession) -> None:
     }
     added_contacts: list[str] = []
     updated_contacts: list[str] = []
-    for sort, (platform_key, env_key, icon) in enumerate(CONTACT_CONFIG):
-        url = _clean(getattr(settings, env_key))
+    for sort, (platform_key, env_keys, icon) in enumerate(CONTACT_CONFIG):
+        url = next(
+            (
+                cleaned
+                for env_key in env_keys
+                if (cleaned := _clean(getattr(settings, env_key))) is not None
+            ),
+            None,
+        )
         if url is None:
             continue
 
@@ -272,6 +272,7 @@ async def _init_profile(db: AsyncSession) -> None:
 async def _run() -> int:
     async with AsyncSessionLocal() as db:
         await _init_rbac(db)
+        await _init_cms_menus(db)
         await _init_profile(db)
     return 0
 

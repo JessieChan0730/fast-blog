@@ -74,6 +74,46 @@ class Permissions:
     PERMISSION_UPDATE = "permission:update"
     PERMISSION_DELETE = "permission:delete"
 
+    # CMS menu
+    CMS_MENU_READ = "cms_menu:read"
+    CMS_MENU_UPDATE = "cms_menu:update"
+
+    # Content
+    ARTICLE_READ = "article:read"
+    CATEGORY_READ = "category:read"
+    CATEGORY_CREATE = "category:create"
+    CATEGORY_UPDATE = "category:update"
+    CATEGORY_DELETE = "category:delete"
+    COMMENT_READ = "comment:read"
+    COMMENT_CREATE = "comment:create"
+    COMMENT_DELETE = "comment:delete"
+
+    # Photos
+    PHOTO_READ = "photo:read"
+    PHOTO_CREATE = "photo:create"
+    PHOTO_UPDATE = "photo:update"
+    PHOTO_DELETE = "photo:delete"
+
+    # Friend links
+    FRIEND_LINK_READ = "friend_link:read"
+    FRIEND_LINK_UPDATE = "friend_link:update"
+    FRIEND_LINK_DELETE = "friend_link:delete"
+
+    # Tag
+    TAG_READ = "tag:read"
+    TAG_CREATE = "tag:create"
+    TAG_UPDATE = "tag:update"
+    TAG_DELETE = "tag:delete"
+
+    # Site
+    SITE_PROFILE_READ = "site_profile:read"
+    SITE_PROFILE_UPDATE = "site_profile:update"
+    SITE_CONFIG_READ = "site_config:read"
+
+    # Notification
+    NOTIFICATION_READ = "notification:read"
+    NOTIFICATION_DELETE = "notification:delete"
+
     @classmethod
     def all(cls) -> list[str]:
         """Every defined permission code, in declaration order."""
@@ -96,6 +136,32 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.PERMISSION_CREATE: "新增权限",
     Permissions.PERMISSION_UPDATE: "编辑权限",
     Permissions.PERMISSION_DELETE: "删除权限",
+    Permissions.CMS_MENU_READ: "查看路由",
+    Permissions.CMS_MENU_UPDATE: "编辑路由",
+    Permissions.ARTICLE_READ: "查看文章",
+    Permissions.CATEGORY_READ: "查看分类",
+    Permissions.CATEGORY_CREATE: "新增分类",
+    Permissions.CATEGORY_UPDATE: "编辑分类",
+    Permissions.CATEGORY_DELETE: "删除分类",
+    Permissions.COMMENT_READ: "查看评论",
+    Permissions.COMMENT_CREATE: "管理员回复",
+    Permissions.COMMENT_DELETE: "删除评论",
+    Permissions.PHOTO_READ: "查看相册",
+    Permissions.PHOTO_CREATE: "新增照片",
+    Permissions.PHOTO_UPDATE: "编辑照片",
+    Permissions.PHOTO_DELETE: "删除照片",
+    Permissions.FRIEND_LINK_READ: "查看友链",
+    Permissions.FRIEND_LINK_UPDATE: "审核友链",
+    Permissions.FRIEND_LINK_DELETE: "删除友链",
+    Permissions.TAG_READ: "查看标签",
+    Permissions.TAG_CREATE: "新增标签",
+    Permissions.TAG_UPDATE: "编辑标签",
+    Permissions.TAG_DELETE: "删除标签",
+    Permissions.SITE_PROFILE_READ: "查看站点资料",
+    Permissions.SITE_PROFILE_UPDATE: "编辑站点资料",
+    Permissions.SITE_CONFIG_READ: "查看站点配置",
+    Permissions.NOTIFICATION_READ: "查看通知",
+    Permissions.NOTIFICATION_DELETE: "删除通知",
 }
 
 
@@ -140,7 +206,7 @@ ROLE_DEFINITIONS: list[dict[str, object]] = [
     {
         "code": Roles.NORMAL_USER,
         "name": "普通用户",
-        "description": "Front-end / blog reader. Currently only user:read.",
-        "permissions": [Permissions.USER_READ],
+        "description": "Front-end / blog reader. Can read notifications by default.",
+        "permissions": [Permissions.NOTIFICATION_READ],
     },
 ]
