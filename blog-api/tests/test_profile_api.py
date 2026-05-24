@@ -366,9 +366,7 @@ async def test_patch_profile_returns_404_when_not_configured(
     assert response.json() == {"code": 404, "err": "Profile not configured"}
 
 
-async def test_patch_profile_requires_auth(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
+async def test_patch_profile_requires_auth(client: AsyncClient, db_session: AsyncSession) -> None:
     await seed_full_profile(db_session)
 
     response = await client.patch(f"{API}/profile", json={"nickname": "x"})

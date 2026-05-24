@@ -78,9 +78,7 @@ def to_profile_read(profile: Profile) -> ProfileRead:
     )
 
 
-async def update_profile(
-    db: AsyncSession, profile: Profile, payload: ProfileUpdate
-) -> Profile:
+async def update_profile(db: AsyncSession, profile: Profile, payload: ProfileUpdate) -> Profile:
     """Apply a partial update to the profile singleton.
 
     Scalar fields follow PATCH semantics (only fields the client
@@ -113,9 +111,7 @@ async def update_profile(
         tag_ids = values["tag_ids"] or []
         if tag_ids:
             existing_ids = set(
-                (
-                    await db.execute(select(Tag.id).where(Tag.id.in_(tag_ids)))
-                ).scalars().all()
+                (await db.execute(select(Tag.id).where(Tag.id.in_(tag_ids)))).scalars().all()
             )
             missing = [tid for tid in tag_ids if tid not in existing_ids]
             if missing:

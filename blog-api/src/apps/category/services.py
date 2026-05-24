@@ -118,9 +118,7 @@ async def _unique_category_slug(
 async def get_category(db: AsyncSession, category_id: int) -> Category:
     category = await db.get(Category, category_id)
     if category is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Category not found"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
     return category
 
 
@@ -158,9 +156,7 @@ async def _category_usage_counts(
 
 
 async def get_category_usage(db: AsyncSession, category_id: int) -> CategoryUsage:
-    return (await _category_usage_counts(db, [category_id])).get(
-        category_id, CategoryUsage()
-    )
+    return (await _category_usage_counts(db, [category_id])).get(category_id, CategoryUsage())
 
 
 def _to_detail(category: Category, usage: CategoryUsage) -> CategoryDetail:
@@ -256,9 +252,7 @@ async def create_category(db: AsyncSession, payload: CategoryCreate) -> Category
     if raw_slug:
         normalized = _slug_base(raw_slug)
         if not normalized:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid slug"
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid slug")
         await _ensure_slug_unique(db, category_type, normalized)
         slug = normalized
     else:
@@ -292,13 +286,9 @@ async def update_category(
         if raw_slug:
             normalized = _slug_base(raw_slug)
             if not normalized:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid slug"
-                )
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid slug")
             if normalized != category.slug:
-                await _ensure_slug_unique(
-                    db, category.type, normalized, exclude_id=category.id
-                )
+                await _ensure_slug_unique(db, category.type, normalized, exclude_id=category.id)
                 category.slug = normalized
         else:
             category.slug = await _unique_category_slug(

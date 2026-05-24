@@ -158,9 +158,7 @@ async def create_tag(db: AsyncSession, payload: TagCreate) -> TagDetail:
     if raw_slug:
         normalized = _slug_base(raw_slug)
         if not normalized:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid slug"
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid slug")
         await _ensure_slug_unique(db, normalized)
         slug = normalized
     else:
@@ -193,9 +191,7 @@ async def update_tag(db: AsyncSession, tag: Tag, payload: TagUpdate) -> TagDetai
         if raw_slug:
             normalized = _slug_base(raw_slug)
             if not normalized:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid slug"
-                )
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid slug")
             if normalized != tag.slug:
                 await _ensure_slug_unique(db, normalized, exclude_id=tag.id)
                 tag.slug = normalized
