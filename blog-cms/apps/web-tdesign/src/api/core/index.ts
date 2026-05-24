@@ -1,5 +1,6 @@
 export * from './auth';
 export * from './category';
+export * from './friendLink';
 export * from './notifications';
 export * from './permission';
 export * from './role';

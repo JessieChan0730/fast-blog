@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from datetime import UTC, datetime
+
+from fastapi import HTTPException, status
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.friend_link.models import FriendLink
-from src.apps.friend_link.schemas import FriendLinkApply, FriendLinkRead
+from src.apps.friend_link.schemas import (
+    FriendLinkAdminItem,
+    FriendLinkApply,
+    FriendLinkRead,
+    FriendLinkReview,
+)
 from src.core.constants import FriendLinkStatus
 
 
@@ -48,3 +56,66 @@ def to_friend_link_read(friend_link: FriendLink) -> FriendLinkRead:
         approved=friend_link.status == FriendLinkStatus.APPROVED,
         created_at=friend_link.created_at,
     )
+
+
+_ALLOWED_FILTER_STATUSES = {
+    FriendLinkStatus.PENDING,
+    FriendLinkStatus.APPROVED,
+    FriendLinkStatus.REJECTED,
+}
+
+
+async def list_admin_friend_links(
+    db: AsyncSession,
+    *,
+    status: str | None = None,
+    q: str | None = None,
+) -> list[FriendLink]:
+    stmt = select(FriendLink)
+    if status:
+        if status not in _ALLOWED_FILTER_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid status: {status}")
+        stmt = stmt.where(FriendLink.status == status)
+    if q:
+        pattern = f"%{q.strip()}%"
+        if pattern != "%%":
+            stmt = stmt.where(or_(FriendLink.name.ilike(pattern), FriendLink.url.ilike(pattern)))
+    stmt = stmt.order_by(FriendLink.created_at.desc(), FriendLink.id.desc())
+    return list((await db.execute(stmt)).scalars().all())
+
+
+async def get_friend_link(db: AsyncSession, friend_link_id: int) -> FriendLink:
+    friend_link = await db.get(FriendLink, friend_link_id)
+    if friend_link is None:
+        raise HTTPException(status_code=404, detail="Friend link not found")
+    return friend_link
+
+
+async def review_friend_link(
+    db: AsyncSession,
+    friend_link: FriendLink,
+    payload: FriendLinkReview,
+) -> FriendLink:
+    if payload.status == FriendLinkStatus.REJECTED and not payload.reject_reason:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="reject_reason is required when rejecting a friend link",
+        )
+
+    friend_link.status = payload.status
+    friend_link.reject_reason = (
+        payload.reject_reason if payload.status == FriendLinkStatus.REJECTED else None
+    )
+    friend_link.reviewed_at = datetime.now(UTC).replace(tzinfo=None)
+    await db.commit()
+    await db.refresh(friend_link)
+    return friend_link
+
+
+async def delete_friend_link(db: AsyncSession, friend_link: FriendLink) -> None:
+    await db.delete(friend_link)
+    await db.commit()
+
+
+def to_friend_link_admin_item(friend_link: FriendLink) -> FriendLinkAdminItem:
+    return FriendLinkAdminItem.model_validate(friend_link)

@@ -91,6 +91,8 @@ class Permissions:
 
     # Friend links
     FRIEND_LINK_READ = "friend_link:read"
+    FRIEND_LINK_UPDATE = "friend_link:update"
+    FRIEND_LINK_DELETE = "friend_link:delete"
 
     # Tag
     TAG_READ = "tag:read"
@@ -139,6 +141,8 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.COMMENT_READ: "查看评论",
     Permissions.PHOTO_READ: "查看相册",
     Permissions.FRIEND_LINK_READ: "查看友链",
+    Permissions.FRIEND_LINK_UPDATE: "审核友链",
+    Permissions.FRIEND_LINK_DELETE: "删除友链",
     Permissions.TAG_READ: "查看标签",
     Permissions.TAG_CREATE: "新增标签",
     Permissions.TAG_UPDATE: "编辑标签",
