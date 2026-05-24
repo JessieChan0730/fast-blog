@@ -88,6 +88,9 @@ class Permissions:
 
     # Photos
     PHOTO_READ = "photo:read"
+    PHOTO_CREATE = "photo:create"
+    PHOTO_UPDATE = "photo:update"
+    PHOTO_DELETE = "photo:delete"
 
     # Friend links
     FRIEND_LINK_READ = "friend_link:read"
@@ -140,6 +143,9 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.CATEGORY_DELETE: "删除分类",
     Permissions.COMMENT_READ: "查看评论",
     Permissions.PHOTO_READ: "查看相册",
+    Permissions.PHOTO_CREATE: "新增照片",
+    Permissions.PHOTO_UPDATE: "编辑照片",
+    Permissions.PHOTO_DELETE: "删除照片",
     Permissions.FRIEND_LINK_READ: "查看友链",
     Permissions.FRIEND_LINK_UPDATE: "审核友链",
     Permissions.FRIEND_LINK_DELETE: "删除友链",

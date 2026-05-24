@@ -3,6 +3,7 @@ export * from './category';
 export * from './friendLink';
 export * from './notifications';
 export * from './permission';
+export * from './photo';
 export * from './role';
 export * from './site';
 export * from './tag';
