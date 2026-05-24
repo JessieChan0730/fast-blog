@@ -85,6 +85,8 @@ class Permissions:
     CATEGORY_UPDATE = "category:update"
     CATEGORY_DELETE = "category:delete"
     COMMENT_READ = "comment:read"
+    COMMENT_CREATE = "comment:create"
+    COMMENT_DELETE = "comment:delete"
 
     # Photos
     PHOTO_READ = "photo:read"
@@ -142,6 +144,8 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.CATEGORY_UPDATE: "编辑分类",
     Permissions.CATEGORY_DELETE: "删除分类",
     Permissions.COMMENT_READ: "查看评论",
+    Permissions.COMMENT_CREATE: "管理员回复",
+    Permissions.COMMENT_DELETE: "删除评论",
     Permissions.PHOTO_READ: "查看相册",
     Permissions.PHOTO_CREATE: "新增照片",
     Permissions.PHOTO_UPDATE: "编辑照片",

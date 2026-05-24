@@ -56,3 +56,53 @@ class CommentCreate(BaseModel):
     subscribe_reply: bool = Field(default=False, alias="subscribeReply")
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+# ---------------------------------------------------------------------------
+# Admin schemas
+# ---------------------------------------------------------------------------
+
+
+class CommentAdminItem(BaseModel):
+    """A single comment in the admin tree response.
+
+    `children` is recursive so the front-end can render an arbitrarily
+    deep reply tree directly through TDesign's tree-mode table.
+    """
+
+    id: int
+    blog_id: int
+    parent_id: int | None = None
+    root_id: int | None = None
+    nickname: str
+    email: str
+    avatar: str | None = None
+    content: str
+    is_admin: bool
+    status: str
+    ip: str | None = None
+    user_agent: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    children: list[CommentAdminItem] = Field(default_factory=list)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+CommentAdminItem.model_rebuild()
+
+
+class PaginatedCommentsAdmin(BaseModel):
+    list: list[CommentAdminItem]
+    total: int
+    page: int
+    page_size: int = Field(alias="pageSize")
+    has_more: bool = Field(alias="hasMore")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class AdminCommentReply(BaseModel):
+    """Payload for an admin replying to an existing comment."""
+
+    content: str = Field(min_length=1, max_length=2000)

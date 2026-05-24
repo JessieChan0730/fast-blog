@@ -10,6 +10,7 @@ from fastapi import APIRouter
 from src.apps.blog.routes import router as blog_router
 from src.apps.category.routes import router as category_router
 from src.apps.cms_menu.routes import router as cms_menu_router
+from src.apps.comment.routes import admin_router as comment_admin_router
 from src.apps.comment.routes import router as comment_router
 from src.apps.friend_link.routes import router as friend_link_router
 from src.apps.media.routes import router as media_router
@@ -45,3 +46,4 @@ api_router.include_router(notification_router, prefix="/notifications", tags=["n
 # Comment routes are nested under /blogs/{blog_id}/comments — declared on
 # each handler, so the router is mounted at the api root without a prefix.
 api_router.include_router(comment_router, tags=["comments"])
+api_router.include_router(comment_admin_router, prefix="/comments", tags=["comments-admin"])

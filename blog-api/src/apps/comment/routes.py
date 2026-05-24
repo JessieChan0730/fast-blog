@@ -4,27 +4,44 @@ Comment endpoints sit under the blog they belong to (`/blogs/{blog_id}/comments`
 because that's how the blog-view client addresses them. The router is
 mounted at the api root with no prefix; the full path is declared on
 each handler.
+
+The `admin_router` is mounted separately at `/comments` for CMS use:
+listing, replying as admin, and cascade deletion across the whole site.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from src.apps.blog.services import get_public_blog_by_id
+from src.apps.comment.models import Comment
 from src.apps.comment.schemas import (
+    AdminCommentReply,
+    CommentAdminItem,
     CommentCreate,
     CommentRead,
     PaginatedComments,
+    PaginatedCommentsAdmin,
 )
 from src.apps.comment.services import (
+    create_admin_reply,
     create_comment,
+    delete_comment_cascade,
+    get_admin_comment,
+    list_admin_comments,
     list_blog_comments,
+    to_comment_admin_item,
     to_comment_read,
 )
-from src.core.deps import DBSession
+from src.apps.user.models import User
+from src.core.constants import Permissions
+from src.core.deps import DBSession, require_permission
 from src.core.schemas import ApiResponse, success
 
 router = APIRouter()
+admin_router = APIRouter()
 
 
 @router.get(
@@ -79,3 +96,78 @@ async def create_blog_comment_endpoint(
         user_agent=user_agent,
     )
     return success(to_comment_read(comment))
+
+
+# ---------------------------------------------------------------------------
+# Admin endpoints (mounted at /comments via admin_router)
+# ---------------------------------------------------------------------------
+
+
+@admin_router.get("/admin", response_model=ApiResponse[PaginatedCommentsAdmin])
+async def list_admin_comments_endpoint(
+    db: DBSession,
+    _: Annotated[User, Depends(require_permission(Permissions.COMMENT_READ))],
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, alias="pageSize", ge=1, le=100),
+    status_filter: str | None = Query(None, alias="status"),
+    blog_id: int | None = Query(None, alias="blogId"),
+    q: str | None = Query(None),
+) -> ApiResponse[PaginatedCommentsAdmin]:
+    items, total = await list_admin_comments(
+        db,
+        page=page,
+        page_size=page_size,
+        status=status_filter,
+        blog_id=blog_id,
+        q=q,
+    )
+    return success(
+        PaginatedCommentsAdmin(
+            list=items,
+            total=total,
+            page=page,
+            page_size=page_size,
+            has_more=page * page_size < total,
+        )
+    )
+
+
+@admin_router.get("/admin/{comment_id}", response_model=ApiResponse[CommentAdminItem])
+async def get_admin_comment_endpoint(
+    comment_id: int,
+    db: DBSession,
+    _: Annotated[User, Depends(require_permission(Permissions.COMMENT_READ))],
+) -> ApiResponse[CommentAdminItem]:
+    item = await get_admin_comment(db, comment_id)
+    return success(item)
+
+
+@admin_router.post(
+    "/admin/{comment_id}/reply",
+    response_model=ApiResponse[CommentAdminItem],
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_admin_reply_endpoint(
+    comment_id: int,
+    payload: AdminCommentReply,
+    db: DBSession,
+    current_user: Annotated[User, Depends(require_permission(Permissions.COMMENT_CREATE))],
+) -> ApiResponse[CommentAdminItem]:
+    parent = await db.get(Comment, comment_id)
+    if parent is None:
+        raise HTTPException(status_code=404, detail="Parent comment not found")
+    reply = await create_admin_reply(db, parent=parent, user=current_user, payload=payload)
+    return success(to_comment_admin_item(reply))
+
+
+@admin_router.delete("/admin/{comment_id}", response_model=ApiResponse[None])
+async def delete_admin_comment_endpoint(
+    comment_id: int,
+    db: DBSession,
+    _: Annotated[User, Depends(require_permission(Permissions.COMMENT_DELETE))],
+) -> ApiResponse[None]:
+    comment = await db.get(Comment, comment_id)
+    if comment is None:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    await delete_comment_cascade(db, comment)
+    return success(None)
