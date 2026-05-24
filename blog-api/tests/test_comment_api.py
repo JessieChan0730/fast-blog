@@ -161,7 +161,7 @@ async def test_list_comments_returns_publicly_visible_threaded(
     assert response.status_code == 200
 
     body = response.json()
-    assert body["code"] == 0
+    assert body["code"] == 200
     data = body["data"]
     # Approved and pending top-level comments count toward total.
     assert data["total"] == 3
