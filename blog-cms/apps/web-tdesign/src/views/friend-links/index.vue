@@ -357,7 +357,6 @@ onMounted(load);
 
     <TDrawer
       :close-btn="true"
-      :footer="false"
       :header="
         viewing
           ? $t('page.friendLinks.friendLinkForm.viewHeader', [viewing.name])
@@ -375,15 +374,20 @@ onMounted(load);
             :src="viewing.avatar"
             class="size-14 rounded-full border object-cover"
           />
-          <div>
-            <div class="text-base font-semibold">{{ viewing.name }}</div>
-            <TTag
-              :theme="statusTheme(viewing.status)"
-              size="small"
-              variant="light"
-            >
-              {{ statusLabel(viewing.status) }}
-            </TTag>
+          <div class="min-w-0">
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="truncate text-base font-semibold">
+                {{ viewing.name }}
+              </span>
+              <TTag
+                :theme="statusTheme(viewing.status)"
+                class="shrink-0"
+                size="small"
+                variant="light"
+              >
+                {{ statusLabel(viewing.status) }}
+              </TTag>
+            </div>
           </div>
         </div>
         <div class="grid grid-cols-[120px_1fr] gap-y-2">
@@ -443,6 +447,24 @@ onMounted(load);
           <span>{{ formatDate(viewing.updated_at) }}</span>
         </div>
       </div>
+      <template #footer>
+        <div class="flex justify-start">
+          <TPopconfirm
+            v-if="viewing && canDelete"
+            :content="
+              $t('page.friendLinks.friendLinkForm.deleteConfirm', [
+                viewing.name,
+              ])
+            "
+            theme="danger"
+            @confirm="handleDelete(viewing)"
+          >
+            <TButton theme="danger">
+              {{ $t('page.friendLinks.friendLinkForm.delete') }}
+            </TButton>
+          </TPopconfirm>
+        </div>
+      </template>
     </TDrawer>
 
     <TDialog

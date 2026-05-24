@@ -519,7 +519,6 @@ onMounted(load);
 
     <TDrawer
       :close-btn="true"
-      :footer="false"
       :header="
         viewing
           ? $t('page.content.commentForm.viewHeader', [viewing.nickname])
@@ -537,25 +536,29 @@ onMounted(load);
             :src="commentAvatar(viewing)"
             class="size-14 rounded-full border object-cover"
           />
-          <div>
-            <div class="flex items-center gap-2 text-base font-semibold">
-              {{ viewing.nickname }}
+          <div class="min-w-0">
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="truncate text-base font-semibold">
+                {{ viewing.nickname }}
+              </span>
               <TTag
                 v-if="viewing.is_admin"
+                class="shrink-0"
                 size="small"
                 theme="primary"
                 variant="light"
               >
                 {{ $t('page.content.commentForm.adminBadge') }}
               </TTag>
+              <TTag
+                :theme="statusTheme(viewing.status)"
+                class="shrink-0"
+                size="small"
+                variant="light"
+              >
+                {{ statusLabel(viewing.status) }}
+              </TTag>
             </div>
-            <TTag
-              :theme="statusTheme(viewing.status)"
-              size="small"
-              variant="light"
-            >
-              {{ statusLabel(viewing.status) }}
-            </TTag>
           </div>
         </div>
         <div class="grid grid-cols-[120px_1fr] gap-y-2">
@@ -600,6 +603,20 @@ onMounted(load);
           </div>
         </div>
       </div>
+      <template #footer>
+        <div class="flex justify-start">
+          <TPopconfirm
+            v-if="viewing && canDelete"
+            :content="`${$t('page.content.commentForm.deleteConfirm')} ${$t('page.content.commentForm.deleteCascadeWarning')}`"
+            theme="danger"
+            @confirm="handleDelete(viewing)"
+          >
+            <TButton theme="danger">
+              {{ $t('page.content.commentForm.delete') }}
+            </TButton>
+          </TPopconfirm>
+        </div>
+      </template>
     </TDrawer>
 
     <TDialog
