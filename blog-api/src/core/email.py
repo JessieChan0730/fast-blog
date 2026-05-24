@@ -1,23 +1,27 @@
 """SMTP / outbound email.
 
-Wraps `fastapi-mail` with a lazy singleton and two helpers for the
-password-reset code flow:
+Wraps `fastapi-mail` with a lazy singleton and a small set of helpers:
 
 - `send_password_reset_code_email` — emails the 6-digit code directly to
   the requesting super-user.
 - `send_password_reset_admin_notice_email` — notifies every super-user
   when a normal user requests a reset, including the code they need to
   relay back to the requester.
+- `send_friend_link_rejection_email` — notifies a friend-link applicant
+  that their submission was rejected, including the reason the admin
+  entered during review.
 
 If `MAIL_SERVER` or `MAIL_FROM` is blank the mailer is intentionally
-not constructed and both helpers become no-ops — the password-reset
-endpoint still returns 204 so account existence isn't leaked. The code
-is logged at WARNING level in that case so a developer running without
-SMTP can still complete the flow by reading it from the log.
+not constructed and all helpers become no-ops — endpoints still return
+their normal status so caller behavior doesn't leak SMTP configuration.
+The relevant payload is logged at WARNING level in that case so a
+developer running without SMTP can still complete the flow by reading
+it from the log.
 """
 
 from __future__ import annotations
 
+import html
 import logging
 from functools import lru_cache
 
@@ -184,3 +188,66 @@ async def send_password_reset_admin_notice_email(
         await mailer.send_message(msg)
     except Exception:
         logger.exception("Failed to send password-reset admin notice to %s", to)
+
+
+_FRIEND_LINK_REJECTION_HTML_TEMPLATE = """\
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
+  <h2 style="color: #111; margin: 0 0 16px;">{app_name} 友情链接申请审核结果</h2>
+  <p style="color: #333;">你好 <strong>{applicant_name}</strong>，</p>
+  <p style="color: #333;">
+    感谢你向 <strong>{app_name}</strong> 提交友情链接申请。很遗憾，
+    本次申请未能通过审核。
+  </p>
+  <table style="margin: 16px 0; color: #333;">
+    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">站点</td>
+        <td><a href="{site_url_attr}" style="color: #2563eb; word-break: break-all;">{site_url_text}</a></td></tr>
+    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">拒绝原因</td>
+        <td style="white-space: pre-wrap;">{reason}</td></tr>
+  </table>
+  <p style="color: #333;">
+    如果你认为以上原因可以改进，欢迎调整后再次提交申请。
+  </p>
+  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+  <p style="color: #999; font-size: 12px;">
+    此邮件由 {app_name} 自动发送，请勿直接回复。
+  </p>
+</div>
+"""
+
+
+async def send_friend_link_rejection_email(
+    *, to: str, applicant_name: str, site_url: str, reason: str
+) -> None:
+    """Notify a friend-link applicant that their submission was rejected,
+    including the reason the reviewing admin entered. Silently no-ops
+    when SMTP isn't configured.
+    """
+    mailer = _mailer()
+    if mailer is None:
+        logger.warning(
+            "MAIL_SERVER not configured; skipping friend-link rejection email to %s. "
+            "Applicant: %s <%s>. Reason: %s",
+            to,
+            applicant_name,
+            site_url,
+            reason,
+        )
+        return
+
+    body = _FRIEND_LINK_REJECTION_HTML_TEMPLATE.format(
+        app_name=html.escape(settings.APP_NAME),
+        applicant_name=html.escape(applicant_name),
+        site_url_attr=html.escape(site_url, quote=True),
+        site_url_text=html.escape(site_url),
+        reason=html.escape(reason),
+    )
+    msg = MessageSchema(
+        subject=f"[{settings.APP_NAME}] 你的友情链接申请未通过",
+        recipients=[to],
+        body=body,
+        subtype=MessageType.html,
+    )
+    try:
+        await mailer.send_message(msg)
+    except Exception:
+        logger.exception("Failed to send friend-link rejection email to %s", to)

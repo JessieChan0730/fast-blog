@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,7 @@ from src.apps.friend_link.schemas import (
     FriendLinkReview,
 )
 from src.core.constants import FriendLinkStatus
+from src.core.email import send_friend_link_rejection_email
 
 
 async def list_public_friend_links(db: AsyncSession) -> list[FriendLink]:
@@ -95,6 +96,7 @@ async def review_friend_link(
     db: AsyncSession,
     friend_link: FriendLink,
     payload: FriendLinkReview,
+    background: BackgroundTasks,
 ) -> FriendLink:
     if payload.status == FriendLinkStatus.REJECTED and not payload.reject_reason:
         raise HTTPException(
@@ -109,6 +111,16 @@ async def review_friend_link(
     friend_link.reviewed_at = datetime.now(UTC).replace(tzinfo=None)
     await db.commit()
     await db.refresh(friend_link)
+
+    if payload.status == FriendLinkStatus.REJECTED and friend_link.email and payload.reject_reason:
+        background.add_task(
+            send_friend_link_rejection_email,
+            to=friend_link.email,
+            applicant_name=friend_link.name,
+            site_url=friend_link.url,
+            reason=payload.reject_reason,
+        )
+
     return friend_link
 
 
