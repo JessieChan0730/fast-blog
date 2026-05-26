@@ -24,6 +24,18 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        name: 'ContentArticleEdit',
+        path: '/content/articles/edit/:id?',
+        component: () => import('#/views/content/articles/edit.vue'),
+        meta: {
+          accessCodes: ['article:read'],
+          activePath: '/content/articles',
+          hideInMenu: true,
+          icon: 'lucide:file-text',
+          title: $t('page.content.articleEdit'),
+        },
+      },
+      {
         name: 'ContentCategories',
         path: '/content/categories',
         component: () => import('#/views/content/categories/index.vue'),

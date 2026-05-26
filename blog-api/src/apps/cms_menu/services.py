@@ -84,6 +84,17 @@ DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
     },
     {
         "parent": "Content",
+        "name": "ContentArticleEdit",
+        "path": "/content/articles/edit/:id?",
+        "component": "/content/articles/edit.vue",
+        "title": "编辑文章",
+        "icon": "lucide:file-text",
+        "order": 0,
+        "hide_in_menu": True,
+        "access_codes": [Permissions.ARTICLE_READ],
+    },
+    {
+        "parent": "Content",
         "name": "ContentCategories",
         "path": "/content/categories",
         "component": "/content/categories/index.vue",

@@ -71,3 +71,96 @@ class PaginatedBlogs(BaseModel):
     page_size: int = Field(alias="pageSize")
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+# ---------------------------------------------------------------------------
+# Admin schemas
+# ---------------------------------------------------------------------------
+
+
+class BlogAdminCategoryRef(BaseModel):
+    id: int
+    name: str
+    slug: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BlogAdminTagRef(BaseModel):
+    id: int
+    name: str
+    slug: str
+    color: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BlogAdminAuthorRef(BaseModel):
+    id: int
+    username: str
+    nickname: str | None = None
+    avatar: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BlogAdminItem(BaseModel):
+    id: int
+    title: str
+    slug: str
+    summary: str | None = None
+    content: str
+    category_id: int
+    category: BlogAdminCategoryRef | None = None
+    author: BlogAdminAuthorRef | None = None
+    tags: list[BlogAdminTagRef] = Field(default_factory=list)
+    status: str
+    is_pinned: bool = False
+    is_featured: bool = False
+    allow_comment: bool = True
+    word_count: int = 0
+    reading_minutes: int = 0
+    views: int = 0
+    likes: int = 0
+    published_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class PaginatedBlogsAdmin(BaseModel):
+    list: list[BlogAdminItem]
+    total: int
+    page: int
+    page_size: int = Field(alias="pageSize")
+    has_more: bool = Field(alias="hasMore")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class BlogAdminCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+    content: str = Field(..., min_length=1)
+    category_id: int
+    slug: str | None = Field(default=None, max_length=255)
+    summary: str | None = Field(default=None, max_length=512)
+    status: str = Field(default="draft")
+    is_pinned: bool = False
+    is_featured: bool = False
+    allow_comment: bool = True
+    tag_ids: list[int] = Field(default_factory=list)
+    published_at: datetime | None = None
+
+
+class BlogAdminUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    content: str | None = Field(default=None, min_length=1)
+    category_id: int | None = None
+    slug: str | None = Field(default=None, max_length=255)
+    summary: str | None = Field(default=None, max_length=512)
+    status: str | None = None
+    is_pinned: bool | None = None
+    is_featured: bool | None = None
+    allow_comment: bool | None = None
+    # `None` means "leave tags as-is"; an explicit `[]` clears them.
+    tag_ids: list[int] | None = None
+    published_at: datetime | None = None

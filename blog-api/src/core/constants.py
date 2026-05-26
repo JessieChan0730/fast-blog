@@ -80,6 +80,9 @@ class Permissions:
 
     # Content
     ARTICLE_READ = "article:read"
+    ARTICLE_CREATE = "article:create"
+    ARTICLE_UPDATE = "article:update"
+    ARTICLE_DELETE = "article:delete"
     CATEGORY_READ = "category:read"
     CATEGORY_CREATE = "category:create"
     CATEGORY_UPDATE = "category:update"
@@ -139,6 +142,9 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.CMS_MENU_READ: "查看路由",
     Permissions.CMS_MENU_UPDATE: "编辑路由",
     Permissions.ARTICLE_READ: "查看文章",
+    Permissions.ARTICLE_CREATE: "新增文章",
+    Permissions.ARTICLE_UPDATE: "编辑文章",
+    Permissions.ARTICLE_DELETE: "删除文章",
     Permissions.CATEGORY_READ: "查看分类",
     Permissions.CATEGORY_CREATE: "新增分类",
     Permissions.CATEGORY_UPDATE: "编辑分类",
