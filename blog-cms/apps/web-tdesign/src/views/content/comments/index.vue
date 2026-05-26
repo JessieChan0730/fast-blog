@@ -15,6 +15,7 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 
 import {
   Button as TButton,
+  Checkbox as TCheckbox,
   Dialog as TDialog,
   Drawer as TDrawer,
   EnhancedTable as TEnhancedTable,
@@ -64,7 +65,7 @@ const viewing = ref<CommentAdminItemRaw | null>(null);
 const replyDialogVisible = ref(false);
 const replying = ref<CommentAdminItemRaw | null>(null);
 const replySubmitting = ref(false);
-const replyForm = reactive({ content: '' });
+const replyForm = reactive({ content: '', subscribeReply: false });
 
 // Controlled tree expansion so the state survives `load()` reassigning items.
 const expandedTreeNodes = ref<(number | string)[]>([]);
@@ -308,6 +309,7 @@ function openView(row: CommentAdminItemRaw) {
 function openReply(row: CommentAdminItemRaw) {
   replying.value = row;
   replyForm.content = '';
+  replyForm.subscribeReply = false;
   replyDialogVisible.value = true;
 }
 
@@ -322,7 +324,10 @@ async function handleReplyConfirm() {
   try {
     const parentId = replying.value.id;
     const expandPath = findCommentPath(items.value, parentId) ?? [parentId];
-    await replyCommentAdminApi(parentId, { content });
+    await replyCommentAdminApi(parentId, {
+      content,
+      subscribeReply: replyForm.subscribeReply,
+    });
     message.success($t('page.content.commentForm.replySuccess'));
     replyDialogVisible.value = false;
     await load();
@@ -342,10 +347,7 @@ onMounted(load);
 </script>
 
 <template>
-  <Page
-    :title="$t('page.content.commentForm.title')"
-    :description="$t('page.content.commentForm.description')"
-  >
+  <Page :title="$t('page.content.commentForm.title')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
         <span class="text-muted-foreground whitespace-nowrap text-sm">
@@ -429,6 +431,15 @@ onMounted(load);
                 {{ $t('page.content.commentForm.adminBadge') }}
               </TTag>
               <TTag
+                v-if="row.subscribe_reply"
+                class="shrink-0"
+                size="small"
+                theme="warning"
+                variant="light"
+              >
+                {{ $t('page.content.commentForm.subscribeReplyBadge') }}
+              </TTag>
+              <TTag
                 v-if="row._isDepthCapped"
                 class="shrink-0"
                 size="small"
@@ -438,12 +449,6 @@ onMounted(load);
                 {{ depthLabel(row) }}
               </TTag>
             </div>
-            <span
-              v-if="row._parentNickname"
-              class="text-muted-foreground max-w-44 truncate text-xs"
-            >
-              @{{ row._parentNickname }}
-            </span>
             <span class="text-muted-foreground max-w-44 truncate text-xs">
               {{ row.email }}
             </span>
@@ -452,14 +457,14 @@ onMounted(load);
       </template>
 
       <template #content="{ row }">
-        <div v-if="row" class="min-w-0 text-sm">
+        <div v-if="row" class="flex min-w-0 items-center text-sm">
           <span
             v-if="row._parentNickname"
-            class="text-muted-foreground mr-1 whitespace-nowrap"
+            class="text-muted-foreground mr-1 shrink-0"
           >
             @{{ row._parentNickname }}
           </span>
-          <span class="line-clamp-3 whitespace-pre-wrap">
+          <span class="min-w-0 flex-1 truncate">
             {{ row.content }}
           </span>
         </div>
@@ -585,6 +590,23 @@ onMounted(load);
           </span>
 
           <span class="text-muted-foreground">
+            {{ $t('page.content.commentForm.fieldSubscribeReply') }}
+          </span>
+          <span>
+            <TTag
+              :theme="viewing.subscribe_reply ? 'warning' : 'default'"
+              size="small"
+              variant="light"
+            >
+              {{
+                viewing.subscribe_reply
+                  ? $t('page.content.commentForm.subscribeReplyYes')
+                  : $t('page.content.commentForm.subscribeReplyNo')
+              }}
+            </TTag>
+          </span>
+
+          <span class="text-muted-foreground">
             {{ $t('page.content.commentForm.fieldCreatedAt') }}
           </span>
           <span>{{ formatDate(viewing.created_at) }}</span>
@@ -647,12 +669,34 @@ onMounted(load);
           :maxlength="2000"
           :placeholder="$t('page.content.commentForm.replyPlaceholder')"
         />
+        <TCheckbox v-model="replyForm.subscribeReply">
+          {{ $t('page.content.commentForm.replySubscribe') }}
+        </TCheckbox>
       </div>
     </TDialog>
   </Page>
 </template>
 
 <style scoped>
+:deep(.t-table__tree-col),
+:deep(.t-table__tree-leaf-node) {
+  position: relative;
+  overflow: visible;
+  transform: translateX(20px);
+}
+
+:deep(.t-table__tree-col > .t-table__tree-op-icon) {
+  position: absolute;
+  left: -21px;
+  top: 50%;
+  margin-right: 0;
+  transform: translateY(-50%);
+}
+
+:deep(.t-table__tree-leaf-node > .t-table__tree-op-icon) {
+  display: none;
+}
+
 :deep(.comment-tree-depth-capped .t-table__tree-col),
 :deep(.comment-tree-depth-capped .t-table__tree-leaf-node) {
   padding-left: 48px !important;

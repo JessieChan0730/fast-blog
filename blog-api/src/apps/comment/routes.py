@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 
 from src.apps.blog.services import get_public_blog_by_id
 from src.apps.comment.models import Comment
@@ -77,6 +77,7 @@ async def list_blog_comments_endpoint(
 async def create_blog_comment_endpoint(
     db: DBSession,
     request: Request,
+    background: BackgroundTasks,
     blog_id: int,
     payload: CommentCreate,
 ) -> ApiResponse[CommentRead]:
@@ -92,6 +93,7 @@ async def create_blog_comment_endpoint(
         db,
         blog_id=blog_id,
         payload=payload,
+        background=background,
         ip=ip,
         user_agent=user_agent,
     )
@@ -151,12 +153,15 @@ async def create_admin_reply_endpoint(
     comment_id: int,
     payload: AdminCommentReply,
     db: DBSession,
+    background: BackgroundTasks,
     current_user: Annotated[User, Depends(require_permission(Permissions.COMMENT_CREATE))],
 ) -> ApiResponse[CommentAdminItem]:
     parent = await db.get(Comment, comment_id)
     if parent is None:
         raise HTTPException(status_code=404, detail="Parent comment not found")
-    reply = await create_admin_reply(db, parent=parent, user=current_user, payload=payload)
+    reply = await create_admin_reply(
+        db, parent=parent, user=current_user, payload=payload, background=background
+    )
     return success(to_comment_admin_item(reply))
 
 

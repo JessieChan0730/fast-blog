@@ -120,11 +120,13 @@
       "replySubmit": "发送回复",
       "replySuccess": "回复已发送",
       "replyEmpty": "请输入回复内容",
+      "replySubscribe": "若有人回复我，邮件通知",
       "delete": "删除",
       "deleteConfirm": "确认删除该评论？",
       "deleteCascadeWarning": "将同时删除其下所有子回复，且不可恢复。",
       "deleteSuccess": "评论已删除",
       "adminBadge": "管理员",
+      "subscribeReplyBadge": "已订阅",
       "empty": "—",
       "fieldNickname": "昵称",
       "fieldEmail": "邮箱",
@@ -133,6 +135,9 @@
       "fieldUserAgent": "User-Agent",
       "fieldContent": "内容",
       "fieldStatus": "状态",
+      "fieldSubscribeReply": "订阅回复",
+      "subscribeReplyYes": "是",
+      "subscribeReplyNo": "否",
       "fieldCreatedAt": "创建时间",
       "fieldUpdatedAt": "更新时间"
     }

@@ -17,6 +17,7 @@ export interface CommentAdminItemRaw {
   parent_id: null | number;
   root_id: null | number;
   status: CommentStatus;
+  subscribe_reply: boolean;
   updated_at: string;
   user_agent: null | string;
 }
@@ -40,6 +41,7 @@ export interface ListCommentsAdminParams {
 
 export interface AdminReplyPayload {
   content: string;
+  subscribeReply?: boolean;
 }
 
 /** CMS 评论列表（顶层评论 + 嵌套子回复）。需要 comment:read 权限。 */

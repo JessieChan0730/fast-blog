@@ -120,11 +120,13 @@
       "replySubmit": "Send reply",
       "replySuccess": "Reply sent",
       "replyEmpty": "Reply content is required",
+      "replySubscribe": "Notify me by email when someone replies",
       "delete": "Delete",
       "deleteConfirm": "Delete this comment?",
       "deleteCascadeWarning": "All child replies will be removed and cannot be recovered.",
       "deleteSuccess": "Comment deleted",
       "adminBadge": "Admin",
+      "subscribeReplyBadge": "Subscribed",
       "empty": "—",
       "fieldNickname": "Nickname",
       "fieldEmail": "Email",
@@ -133,6 +135,9 @@
       "fieldUserAgent": "User-Agent",
       "fieldContent": "Content",
       "fieldStatus": "Status",
+      "fieldSubscribeReply": "Subscribe to replies",
+      "subscribeReplyYes": "Yes",
+      "subscribeReplyNo": "No",
       "fieldCreatedAt": "Created at",
       "fieldUpdatedAt": "Updated at"
     }

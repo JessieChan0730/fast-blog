@@ -78,6 +78,7 @@ class CommentAdminItem(BaseModel):
     email: str
     avatar: str | None = None
     content: str
+    subscribe_reply: bool = False
     is_admin: bool
     status: str
     ip: str | None = None
@@ -106,3 +107,6 @@ class AdminCommentReply(BaseModel):
     """Payload for an admin replying to an existing comment."""
 
     content: str = Field(min_length=1, max_length=2000)
+    subscribe_reply: bool = Field(default=False, alias="subscribeReply")
+
+    model_config = ConfigDict(populate_by_name=True)

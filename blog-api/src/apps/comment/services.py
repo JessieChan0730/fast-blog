@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,7 @@ from src.apps.comment.schemas import (
 )
 from src.apps.user.models import User
 from src.core.constants import CommentStatus
+from src.core.email import send_comment_reply_notification_email
 from src.core.sensitive_words import get_sensitive_word_filter
 
 PUBLIC_COMMENT_STATUSES = (CommentStatus.APPROVED, CommentStatus.PENDING)
@@ -104,6 +105,7 @@ async def create_comment(
     *,
     blog_id: int,
     payload: CommentCreate,
+    background: BackgroundTasks | None = None,
     ip: str | None = None,
     user_agent: str | None = None,
 ) -> Comment:
@@ -148,6 +150,9 @@ async def create_comment(
     comment.root_id = parent.root_id if parent is not None else comment.id
     await db.commit()
     await db.refresh(comment)
+
+    _maybe_notify_parent_subscriber(background, parent=parent, reply=comment)
+
     return comment
 
 
@@ -180,6 +185,7 @@ def to_comment_admin_item(
         email=comment.email,
         avatar=comment.avatar,
         content=comment.content,
+        subscribe_reply=comment.subscribe_reply,
         is_admin=comment.is_admin,
         status=comment.status,
         ip=comment.ip,
@@ -336,6 +342,7 @@ async def create_admin_reply(
     parent: Comment,
     user: User,
     payload: AdminCommentReply,
+    background: BackgroundTasks | None = None,
 ) -> Comment:
     """Insert an admin reply under `parent`. Auto-approved, is_admin=True."""
     if parent.status in (CommentStatus.REJECTED, CommentStatus.SPAM):
@@ -357,14 +364,53 @@ async def create_admin_reply(
         email=email,
         avatar=avatar,
         content=get_sensitive_word_filter().filter(payload.content)["filtered_content"],
-        subscribe_reply=False,
+        subscribe_reply=payload.subscribe_reply,
         is_admin=True,
         status=CommentStatus.APPROVED,
     )
     db.add(reply)
     await db.commit()
     await db.refresh(reply)
+
+    _maybe_notify_parent_subscriber(background, parent=parent, reply=reply)
+
     return reply
+
+
+_REPLY_EXCERPT_MAX = 280
+
+
+def _maybe_notify_parent_subscriber(
+    background: BackgroundTasks | None,
+    *,
+    parent: Comment | None,
+    reply: Comment,
+) -> None:
+    """Schedule a reply-notification email when the parent subscribed.
+
+    Skips when there is no parent, the parent didn't subscribe, the parent
+    has no email on file, or the parent's email matches the reply's email
+    (someone replying to their own comment shouldn't notify themselves).
+    """
+    if background is None or parent is None:
+        return
+    if not parent.subscribe_reply or not parent.email:
+        return
+    if parent.email.lower() == (reply.email or "").lower():
+        return
+
+    excerpt = reply.content
+    if len(excerpt) > _REPLY_EXCERPT_MAX:
+        excerpt = excerpt[:_REPLY_EXCERPT_MAX].rstrip() + "…"
+
+    background.add_task(
+        send_comment_reply_notification_email,
+        to=parent.email,
+        recipient_name=parent.nickname,
+        blog_id=parent.blog_id,
+        reply_author=reply.nickname,
+        reply_excerpt=excerpt,
+    )
 
 
 async def delete_comment_cascade(db: AsyncSession, comment: Comment) -> None:

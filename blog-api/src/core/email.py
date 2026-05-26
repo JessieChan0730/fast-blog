@@ -10,6 +10,9 @@ Wraps `fastapi-mail` with a lazy singleton and a small set of helpers:
 - `send_friend_link_rejection_email` — notifies a friend-link applicant
   that their submission was rejected, including the reason the admin
   entered during review.
+- `send_comment_reply_notification_email` — notifies a commenter that
+  someone replied to their comment, when they originally subscribed
+  to replies on that comment.
 
 If `MAIL_SERVER` or `MAIL_FROM` is blank the mailer is intentionally
 not constructed and all helpers become no-ops — endpoints still return
@@ -251,3 +254,74 @@ async def send_friend_link_rejection_email(
         await mailer.send_message(msg)
     except Exception:
         logger.exception("Failed to send friend-link rejection email to %s", to)
+
+
+_COMMENT_REPLY_HTML_TEMPLATE = """\
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
+  <h2 style="color: #111; margin: 0 0 16px;">{app_name} 评论回复通知</h2>
+  <p style="color: #333;">你好 <strong>{recipient_name}</strong>，</p>
+  <p style="color: #333;">
+    你在 <strong>{app_name}</strong> 上订阅的评论收到了新的回复。
+  </p>
+  <table style="margin: 16px 0; color: #333;">
+    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">文章</td>
+        <td>#{blog_id}</td></tr>
+    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">回复者</td>
+        <td><strong>{reply_author}</strong></td></tr>
+    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">回复内容</td>
+        <td style="white-space: pre-wrap;">{reply_excerpt}</td></tr>
+  </table>
+  <p style="color: #333;">
+    欢迎前往文章页查看完整回复并继续参与讨论。
+  </p>
+  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+  <p style="color: #999; font-size: 12px;">
+    你收到此邮件是因为发表评论时勾选了「订阅回复」。此邮件由 {app_name}
+    自动发送，请勿直接回复。
+  </p>
+</div>
+"""
+
+
+async def send_comment_reply_notification_email(
+    *,
+    to: str,
+    recipient_name: str,
+    blog_id: int,
+    reply_author: str,
+    reply_excerpt: str,
+) -> None:
+    """Notify a commenter that someone replied to their comment.
+
+    Triggered for any reply (visitor or admin) when the parent commenter
+    set `subscribe_reply=True`. Silently no-ops when SMTP isn't configured.
+    """
+    mailer = _mailer()
+    if mailer is None:
+        logger.warning(
+            "MAIL_SERVER not configured; skipping comment-reply notification to %s. "
+            "Recipient: %s. Blog: %s. Reply author: %s.",
+            to,
+            recipient_name,
+            blog_id,
+            reply_author,
+        )
+        return
+
+    body = _COMMENT_REPLY_HTML_TEMPLATE.format(
+        app_name=html.escape(settings.APP_NAME),
+        recipient_name=html.escape(recipient_name),
+        blog_id=blog_id,
+        reply_author=html.escape(reply_author),
+        reply_excerpt=html.escape(reply_excerpt),
+    )
+    msg = MessageSchema(
+        subject=f"[{settings.APP_NAME}] 你的评论收到了新回复",
+        recipients=[to],
+        body=body,
+        subtype=MessageType.html,
+    )
+    try:
+        await mailer.send_message(msg)
+    except Exception:
+        logger.exception("Failed to send comment-reply notification email to %s", to)
