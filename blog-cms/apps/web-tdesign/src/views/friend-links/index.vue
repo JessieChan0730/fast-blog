@@ -205,6 +205,12 @@ async function handleRejectConfirm() {
   }
 }
 
+async function handleRelist(row: FriendLinkAdminItemRaw) {
+  await reviewFriendLinkApi(row.id, { status: 'approved' });
+  message.success($t('page.friendLinks.friendLinkForm.relistSuccess'));
+  await load();
+}
+
 async function handleDelete(row: FriendLinkAdminItemRaw) {
   await deleteFriendLinkApi(row.id);
   message.success($t('page.friendLinks.friendLinkForm.deleteSuccess'));
@@ -217,7 +223,6 @@ onMounted(load);
 <template>
   <Page
     :title="$t('page.friendLinks.title')"
-    :description="$t('page.friendLinks.description')"
   >
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
@@ -260,7 +265,7 @@ onMounted(load);
           v-if="row?.avatar"
           :alt="row?.name"
           :src="row.avatar"
-          class="size-8 rounded-full border object-cover"
+          class="size-10 rounded-full border object-cover"
         />
         <span v-else class="text-muted-foreground text-xs">
           {{ $t('page.friendLinks.friendLinkForm.empty') }}
@@ -338,6 +343,24 @@ onMounted(load);
             @click="openReject(row)"
           >
             {{ $t('page.friendLinks.friendLinkForm.reject') }}
+          </TButton>
+          <TButton
+            v-if="canReview && row.status === 'rejected'"
+            size="small"
+            theme="success"
+            variant="text"
+            @click="handleRelist(row)"
+          >
+            {{ $t('page.friendLinks.friendLinkForm.relist') }}
+          </TButton>
+          <TButton
+            v-if="canReview && row.status === 'approved'"
+            size="small"
+            theme="warning"
+            variant="text"
+            @click="openReject(row)"
+          >
+            {{ $t('page.friendLinks.friendLinkForm.unlist') }}
           </TButton>
           <TPopconfirm
             v-if="canDelete"

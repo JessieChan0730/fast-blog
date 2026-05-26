@@ -239,7 +239,7 @@ onMounted(load);
 </script>
 
 <template>
-  <Page :title="$t('page.system.roles')" description="">
+  <Page :title="$t('page.system.roles')">
     <div class="mb-3 flex items-center justify-end gap-2">
       <TButton theme="primary" variant="outline" @click="load">刷新</TButton>
       <TButton v-if="canCreate" theme="primary" @click="openCreate">

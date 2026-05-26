@@ -429,7 +429,7 @@ onMounted(load);
 </script>
 
 <template>
-  <Page :title="$t('page.system.users')" description="">
+  <Page :title="$t('page.system.users')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
         <TInput

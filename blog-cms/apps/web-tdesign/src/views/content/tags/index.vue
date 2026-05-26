@@ -209,7 +209,7 @@ onMounted(load);
 </script>
 
 <template>
-  <Page :title="$t('page.content.tags')" description="">
+  <Page :title="$t('page.content.tags')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
         <span class="text-muted-foreground whitespace-nowrap text-sm">

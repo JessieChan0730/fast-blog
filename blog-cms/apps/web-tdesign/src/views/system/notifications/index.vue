@@ -121,7 +121,7 @@ onMounted(load);
 </script>
 
 <template>
-  <Page :title="$t('page.system.notifications')" description="">
+  <Page :title="$t('page.system.notifications')">
     <div class="mb-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2 text-sm">
         <span class="text-muted-foreground">仅看未读</span>

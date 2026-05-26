@@ -200,7 +200,7 @@ onMounted(load);
 </script>
 
 <template>
-  <Page :title="$t('page.system.cmsMenus')" description="">
+  <Page :title="$t('page.system.cmsMenus')">
     <div class="mb-3 flex items-center justify-end gap-3">
       <TButton theme="primary" variant="outline" @click="load">刷新</TButton>
     </div>

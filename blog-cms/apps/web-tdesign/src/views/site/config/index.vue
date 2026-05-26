@@ -9,7 +9,7 @@ defineOptions({ name: 'SiteConfig' });
 </script>
 
 <template>
-  <Page :title="$t('page.site.config')" description="">
+  <Page :title="$t('page.site.config')">
     <TCard :bordered="false">
       <div class="text-muted-foreground text-sm">
         {{ $t('page.site.configPlaceholder') }}

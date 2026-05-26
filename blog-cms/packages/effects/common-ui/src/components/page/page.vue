@@ -62,14 +62,22 @@ onMounted(() => {
       ref="headerRef"
       :class="
         cn(
-          'relative flex items-end border-b border-border bg-card px-6 py-4',
+          'relative flex items-center border-b border-border bg-card px-6 py-4',
           headerClass,
         )
       "
     >
       <div class="flex-auto">
         <slot name="title">
-          <div v-if="title" class="mb-2 flex text-lg font-semibold">
+          <div
+            v-if="title"
+            :class="
+              cn(
+                'flex text-lg font-semibold',
+                (description || $slots.description) && 'mb-2',
+              )
+            "
+          >
             {{ title }}
           </div>
         </slot>

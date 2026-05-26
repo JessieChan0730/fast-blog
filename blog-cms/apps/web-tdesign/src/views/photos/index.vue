@@ -426,7 +426,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <Page :title="$t('page.photos.title')" description="">
+  <Page :title="$t('page.photos.title')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
         <span class="text-muted-foreground whitespace-nowrap text-sm">

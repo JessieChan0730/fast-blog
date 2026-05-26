@@ -1,0 +1,6 @@
+/* 覆盖 TDesign ImageViewer 默认的关闭按钮位置：
+ * 默认 top: 100px / right: 40px 偏离右上角太多，调整为常见的 20px / 20px。 */
+.t-image-viewer__modal-icon.t-image-viewer__modal-close-bt {
+  top: 20px;
+  right: 20px;
+}

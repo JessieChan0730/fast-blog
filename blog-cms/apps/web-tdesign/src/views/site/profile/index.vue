@@ -458,7 +458,7 @@ onMounted(load);
 </script>
 
 <template>
-  <Page :title="$t('page.site.profile')" description="">
+  <Page :title="$t('page.site.profile')">
     <div
       v-if="notConfigured"
       class="rounded border border-yellow-400 bg-yellow-50 p-4 text-yellow-800 dark:border-yellow-600 dark:bg-yellow-950/40 dark:text-yellow-300"
