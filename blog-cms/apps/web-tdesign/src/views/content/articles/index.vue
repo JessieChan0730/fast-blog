@@ -281,13 +281,11 @@ onMounted(() => {
       @page-change="handlePageChange"
     >
       <template #title="{ row }">
-        <div v-if="row" class="flex flex-col gap-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-medium">
-              {{ row.title || $t('page.content.articleForm.untitled') }}
-            </span>
+        <div v-if="row" class="flex min-w-0 flex-col gap-1">
+          <div class="flex min-w-0 items-center gap-2">
             <TTag
               v-if="row.is_pinned"
+              class="shrink-0"
               size="small"
               theme="warning"
               variant="light"
@@ -296,12 +294,16 @@ onMounted(() => {
             </TTag>
             <TTag
               v-if="row.is_featured"
+              class="shrink-0"
               size="small"
               theme="success"
               variant="light"
             >
               {{ $t('page.content.articleForm.featuredBadge') }}
             </TTag>
+            <span class="min-w-0 truncate font-medium">
+              {{ row.title || $t('page.content.articleForm.untitled') }}
+            </span>
           </div>
           <div
             v-if="row.summary"

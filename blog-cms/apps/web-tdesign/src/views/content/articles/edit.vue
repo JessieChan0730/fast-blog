@@ -39,10 +39,12 @@ import {
   listCategoriesApi,
   listTagsApi,
   updateBlogApi,
+  uploadMediaApi,
 } from '#/api/core';
 import RequiredMark from '#/components/required-mark/index.vue';
 import { $t } from '#/locales';
 
+import type { UploadImgCallBack } from 'md-editor-v3';
 import { MdEditor } from 'md-editor-v3';
 
 import 'md-editor-v3/lib/style.css';
@@ -58,6 +60,9 @@ const preferences = usePreferences();
 const STATUS_DRAFT = 'draft';
 const STATUS_PUBLISHED = 'published';
 const STATUS_ARCHIVED = 'archived';
+const EDITOR_DRAFT_STORAGE_PREFIX = 'blog-cms:article-editor-draft';
+const EDITOR_IMAGE_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+const EDITOR_IMAGE_TYPE_PATTERN = /^image\/(png|jpe?g|webp|gif)$/i;
 
 interface ArticleFormState {
   allowComment: boolean;
@@ -71,6 +76,11 @@ interface ArticleFormState {
   summary: string;
   tagIds: number[];
   title: string;
+}
+
+interface ArticleEditorDraftPayload {
+  form: ArticleFormState;
+  savedAt: string;
 }
 
 function blankForm(): ArticleFormState {
@@ -124,6 +134,10 @@ const isEditMode = computed(() => editingId.value !== null);
 
 const canSave = computed(() =>
   isEditMode.value ? canUpdate.value : canCreate.value,
+);
+
+const editorDraftStorageKey = computed(
+  () => `${EDITOR_DRAFT_STORAGE_PREFIX}:${editingId.value ?? 'create'}`,
 );
 
 const headerTitle = computed(() => {
@@ -181,6 +195,158 @@ function applyArticleToForm(blog: BlogAdminRaw) {
     initializing = false;
     dirty.value = false;
   }, 0);
+}
+
+function snapshotForm(content = form.content): ArticleFormState {
+  return {
+    allowComment: form.allowComment,
+    categoryId: form.categoryId,
+    content,
+    isFeatured: form.isFeatured,
+    isPinned: form.isPinned,
+    publishedAt: form.publishedAt,
+    slug: form.slug,
+    status: form.status,
+    summary: form.summary,
+    tagIds: [...form.tagIds],
+    title: form.title,
+  };
+}
+
+function applySnapshotToForm(snapshot: ArticleFormState) {
+  initializing = true;
+  form.allowComment = snapshot.allowComment;
+  form.categoryId = snapshot.categoryId;
+  form.content = snapshot.content;
+  form.isFeatured = snapshot.isFeatured;
+  form.isPinned = snapshot.isPinned;
+  form.publishedAt = snapshot.publishedAt;
+  form.slug = snapshot.slug;
+  form.status = snapshot.status;
+  form.summary = snapshot.summary;
+  form.tagIds = [...snapshot.tagIds];
+  form.title = snapshot.title;
+  setTimeout(() => {
+    initializing = false;
+    dirty.value = true;
+  }, 0);
+}
+
+function normalizeDraftForm(value: unknown): ArticleFormState | null {
+  if (!value || typeof value !== 'object') return null;
+  const maybeForm = (value as { form?: unknown }).form;
+  if (!maybeForm || typeof maybeForm !== 'object') return null;
+  const draft = maybeForm as Partial<ArticleFormState>;
+  const fallback = blankForm();
+  return {
+    ...fallback,
+    allowComment:
+      typeof draft.allowComment === 'boolean'
+        ? draft.allowComment
+        : fallback.allowComment,
+    categoryId:
+      typeof draft.categoryId === 'number' && Number.isFinite(draft.categoryId)
+        ? draft.categoryId
+        : undefined,
+    content: typeof draft.content === 'string' ? draft.content : '',
+    isFeatured:
+      typeof draft.isFeatured === 'boolean' ? draft.isFeatured : false,
+    isPinned: typeof draft.isPinned === 'boolean' ? draft.isPinned : false,
+    publishedAt:
+      typeof draft.publishedAt === 'string' ? draft.publishedAt : '',
+    slug: typeof draft.slug === 'string' ? draft.slug : '',
+    status: typeof draft.status === 'string' ? draft.status : STATUS_DRAFT,
+    summary: typeof draft.summary === 'string' ? draft.summary : '',
+    tagIds: Array.isArray(draft.tagIds)
+      ? draft.tagIds.filter(
+          (id): id is number => typeof id === 'number' && Number.isFinite(id),
+        )
+      : [],
+    title: typeof draft.title === 'string' ? draft.title : '',
+  };
+}
+
+function clearEditorDraft() {
+  try {
+    window.localStorage.removeItem(editorDraftStorageKey.value);
+  } catch {
+    // Ignore localStorage failures; server-side saves must not be blocked by
+    // browser privacy settings or storage quota issues.
+  }
+}
+
+function restoreEditorDraft() {
+  let raw: null | string = null;
+  try {
+    raw = window.localStorage.getItem(editorDraftStorageKey.value);
+  } catch {
+    message.warning('浏览器保存的编辑内容读取失败');
+    return;
+  }
+  if (!raw) return;
+  clearEditorDraft();
+
+  try {
+    const draft = normalizeDraftForm(JSON.parse(raw));
+    if (!draft) {
+      message.warning('浏览器保存的编辑内容已失效');
+      return;
+    }
+    applySnapshotToForm(draft);
+    message.success('已恢复上次保存的编辑内容');
+  } catch {
+    message.warning('浏览器保存的编辑内容已失效');
+  }
+}
+
+function handleEditorSave(content: string) {
+  const payload: ArticleEditorDraftPayload = {
+    form: snapshotForm(content),
+    savedAt: new Date().toISOString(),
+  };
+  try {
+    window.localStorage.setItem(
+      editorDraftStorageKey.value,
+      JSON.stringify(payload),
+    );
+    dirty.value = false;
+    message.success('已保存到浏览器，下次进入此页面会自动恢复');
+  } catch {
+    message.error('浏览器保存失败');
+  }
+}
+
+async function handleEditorUploadImages(
+  files: File[],
+  callback: UploadImgCallBack,
+) {
+  const uploaded: Array<{ alt: string; title: string; url: string }> = [];
+
+  for (const file of files) {
+    if (!EDITOR_IMAGE_TYPE_PATTERN.test(file.type)) {
+      message.error($t('page.photos.photoForm.imageTypeError'));
+      continue;
+    }
+    if (file.size > EDITOR_IMAGE_MAX_SIZE_BYTES) {
+      message.error($t('page.photos.photoForm.imageSizeError'));
+      continue;
+    }
+
+    try {
+      const { url } = await uploadMediaApi(file);
+      uploaded.push({
+        alt: file.name,
+        title: file.name,
+        url,
+      });
+    } catch (error: any) {
+      message.error(
+        extractError(error, $t('page.photos.photoForm.imageUploadFailed')),
+      );
+    }
+  }
+
+  if (uploaded.length > 0) callback(uploaded);
 }
 
 watch(
@@ -282,6 +448,7 @@ async function persist(): Promise<boolean> {
       message.success($t('page.content.articleForm.createSuccess'));
     }
     dirty.value = false;
+    clearEditorDraft();
     return true;
   } catch (error: any) {
     message.error(
@@ -337,6 +504,7 @@ onMounted(async () => {
   window.addEventListener('beforeunload', beforeWindowUnload);
   await loadOptions();
   await loadArticle();
+  restoreEditorDraft();
 });
 
 onBeforeUnmount(() => {
@@ -372,7 +540,7 @@ onBeforeUnmount(() => {
           {{ $t('page.content.articleForm.saveDraft') }}
         </TButton>
         <TButton
-          v-if="canSave && form.status !== STATUS_ARCHIVED"
+          v-if="canSave && form.status === STATUS_PUBLISHED"
           :loading="saving"
           theme="warning"
           variant="outline"
@@ -562,6 +730,8 @@ onBeforeUnmount(() => {
         <MdEditor
           v-model="form.content"
           :language="editorLanguage"
+          :on-save="handleEditorSave"
+          :on-upload-img="handleEditorUploadImages"
           :placeholder="$t('page.content.articleForm.contentPlaceholder')"
           :theme="editorTheme"
           class="size-full"
