@@ -1,5 +1,12 @@
-import { BarChart, LineChart, PieChart, RadarChart } from 'echarts/charts';
 import {
+  BarChart,
+  HeatmapChart,
+  LineChart,
+  PieChart,
+  RadarChart,
+} from 'echarts/charts';
+import {
+  CalendarComponent,
   DatasetComponent,
   GridComponent,
   LegendComponent,
@@ -7,6 +14,7 @@ import {
   ToolboxComponent,
   TooltipComponent,
   TransformComponent,
+  VisualMapComponent,
 } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import {
@@ -20,8 +28,10 @@ echarts.use([
   TitleComponent,
   PieChart,
   RadarChart,
+  HeatmapChart,
   TooltipComponent,
   GridComponent,
+  CalendarComponent,
   DatasetComponent,
   TransformComponent,
   BarChart,
@@ -32,6 +42,7 @@ echarts.use([
   CanvasRenderer,
   LegendComponent,
   ToolboxComponent,
+  VisualMapComponent,
 ]);
 export type { ECOption } from './types';
 

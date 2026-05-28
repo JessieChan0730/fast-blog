@@ -49,16 +49,20 @@ DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
         "affix_tab": True,
         "access_codes": [],
     },
-    {
-        "parent": "Dashboard",
-        "name": "Workspace",
-        "path": "/workspace",
-        "component": "/dashboard/workspace/index.vue",
-        "title": "工作台",
-        "icon": "carbon:workspace",
-        "order": 1,
-        "access_codes": [],
-    },
+    # Workspace is intentionally commented out for now. The blog CMS uses
+    # Analytics as the default home page; re-enable this menu when daily
+    # operations such as comment review, friend-link review, draft
+    # collaboration, or task queues need a separate workbench.
+    # {
+    #     "parent": "Dashboard",
+    #     "name": "Workspace",
+    #     "path": "/workspace",
+    #     "component": "/dashboard/workspace/index.vue",
+    #     "title": "工作台",
+    #     "icon": "carbon:workspace",
+    #     "order": 1,
+    #     "access_codes": [],
+    # },
     {
         "name": "Content",
         "path": "/content",

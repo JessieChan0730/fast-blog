@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from src.apps.analysis.routes import router as analysis_router
 from src.apps.blog.routes import router as blog_router
 from src.apps.category.routes import router as category_router
 from src.apps.cms_menu.routes import router as cms_menu_router
@@ -34,6 +35,7 @@ api_router.include_router(user_router, prefix="/users", tags=["users"])
 api_router.include_router(role_router, prefix="/roles", tags=["roles"])
 api_router.include_router(permission_router, prefix="/permissions", tags=["permissions"])
 api_router.include_router(cms_menu_router, prefix="/cms-menus", tags=["cms-menus"])
+api_router.include_router(analysis_router, prefix="/analysis", tags=["analysis"])
 api_router.include_router(blog_router, prefix="/blogs", tags=["blogs"])
 api_router.include_router(category_router, prefix="/categories", tags=["categories"])
 api_router.include_router(tag_router, prefix="/tags", tags=["tags"])

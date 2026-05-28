@@ -1,4 +1,5 @@
 export * from './auth';
+export * from './analysis';
 export * from './blog';
 export * from './category';
 export * from './comment';
