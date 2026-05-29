@@ -3,7 +3,7 @@ import type { Component } from 'vue';
 
 import { computed } from 'vue';
 
-import { IconDefault, IconifyIcon } from '@vben-core/icons';
+import { IconDefault, IconifyIcon, resolveLucideIcon } from '@vben-core/icons';
 import {
   isFunction,
   isHttpUrl,
@@ -25,11 +25,14 @@ const isComponent = computed(() => {
   const { icon } = props;
   return !isString(icon) && (isObject(icon) || isFunction(icon));
 });
+
+const lucideIcon = computed(() => resolveLucideIcon(props.icon));
 </script>
 
 <template>
   <component :is="icon as Component" v-if="isComponent" v-bind="$attrs" />
   <img v-else-if="isRemoteIcon" :src="icon as string" v-bind="$attrs" />
+  <component :is="lucideIcon" v-else-if="lucideIcon" v-bind="$attrs" />
   <IconifyIcon v-else-if="icon" v-bind="$attrs" :icon="icon as string" />
   <IconDefault v-else-if="fallback" v-bind="$attrs" />
 </template>
