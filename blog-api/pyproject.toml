@@ -23,6 +23,8 @@ dependencies = [
     "tzdata>=2026.2",
     "flashtext>=2.7",
     "redis>=5.0.0",
+    "oss2>=2.18.0",
+    "cos-python-sdk-v5>=1.9.30",
 ]
 
 [tool.fastapi]
