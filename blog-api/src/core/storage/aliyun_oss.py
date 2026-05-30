@@ -17,22 +17,30 @@ def _with_scheme(endpoint: str) -> str:
 class AliyunOSSStorage(BaseStorage):
     storage_type = "aliyun"
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        access_key_id: str | None = None,
+        access_key_secret: str | None = None,
+        bucket: str | None = None,
+        endpoint: str | None = None,
+        domain: str | None = None,
+    ) -> None:
         try:
             import oss2
         except ImportError as exc:
             raise RuntimeError("oss2 is required when STORAGE_TYPE=aliyun") from exc
 
         auth = oss2.Auth(
-            settings.ALIYUN_OSS_ACCESS_KEY_ID,
-            settings.ALIYUN_OSS_ACCESS_KEY_SECRET,
+            access_key_id or settings.ALIYUN_OSS_ACCESS_KEY_ID,
+            access_key_secret or settings.ALIYUN_OSS_ACCESS_KEY_SECRET,
         )
         self.bucket = oss2.Bucket(
             auth,
-            _with_scheme(settings.ALIYUN_OSS_ENDPOINT),
-            settings.ALIYUN_OSS_BUCKET,
+            _with_scheme(endpoint or settings.ALIYUN_OSS_ENDPOINT),
+            bucket or settings.ALIYUN_OSS_BUCKET,
         )
-        self.domain = settings.ALIYUN_OSS_DOMAIN.rstrip("/")
+        self.domain = (domain or settings.ALIYUN_OSS_DOMAIN).rstrip("/")
 
     async def upload_file(
         self,

@@ -9,6 +9,8 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.media.services import MAX_IMAGE_SIZE_BYTES
+from src.apps.site_config.models import SiteConfig
+from src.apps.site_config.services import clear_site_config_cache
 from src.apps.user import services as user_services
 from src.apps.user.models import User
 from src.core.config import settings
@@ -69,25 +71,36 @@ async def test_upload_image_uses_local_storage_by_default(
     tmp_path: Path,
 ) -> None:
     user = await _make_user(db_session)
-    original_dir = settings.STATIC_DIR
-    original_url = settings.STATIC_URL
-    original_type = settings.STORAGE_TYPE
-    settings.STATIC_DIR = str(tmp_path)
-    settings.STATIC_URL = "/static-test"
-    settings.STORAGE_TYPE = "local"
-    get_storage.cache_clear()
+    clear_site_config_cache()
+    db_session.add_all(
+        [
+            SiteConfig(
+                config_key="storage.type",
+                config_value="local",
+                group="storage",
+                label="Storage type",
+            ),
+            SiteConfig(
+                config_key="storage.local.static_dir",
+                config_value=str(tmp_path),
+                group="storage_local",
+                label="Local static directory",
+            ),
+            SiteConfig(
+                config_key="storage.local.static_url",
+                config_value="/static-test",
+                group="storage_local",
+                label="Local static URL",
+            ),
+        ]
+    )
+    await db_session.commit()
 
-    try:
-        response = await client.post(
-            f"{API}/media/upload",
-            headers=_auth(user),
-            files={"file": ("avatar.png", b"png-bytes", "image/png")},
-        )
-    finally:
-        settings.STATIC_DIR = original_dir
-        settings.STATIC_URL = original_url
-        settings.STORAGE_TYPE = original_type
-        get_storage.cache_clear()
+    response = await client.post(
+        f"{API}/media/upload",
+        headers=_auth(user),
+        files={"file": ("avatar.png", b"png-bytes", "image/png")},
+    )
 
     assert response.status_code == 201
     data = response.json()["data"]
@@ -150,8 +163,8 @@ async def test_upload_image_can_return_cloud_storage_url(
     user = await _make_user(db_session)
     storage = RecordingStorage()
     monkeypatch.setattr(
-        "src.apps.media.services.get_storage",
-        lambda: storage,
+        "src.apps.media.services.build_storage",
+        lambda _: storage,
     )
 
     response = await client.post(

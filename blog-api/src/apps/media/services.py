@@ -7,10 +7,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.media.schemas import MediaUploadRead
+from src.apps.site_config.services import get_dynamic_storage_config
 from src.core.storage.base import BaseStorage
-from src.core.storage.factory import get_storage
+from src.core.storage.factory import build_storage, get_storage
 
 ALLOWED_IMAGE_MIME = {
     "image/png": ".png",
@@ -23,8 +25,14 @@ _CHUNK_SIZE = 1024 * 1024
 
 
 class MediaUploadService:
-    def __init__(self, storage: BaseStorage | None = None) -> None:
-        self.storage = storage or get_storage()
+    def __init__(
+        self,
+        storage: BaseStorage | None = None,
+        *,
+        db: AsyncSession | None = None,
+    ) -> None:
+        self.storage = storage
+        self.db = db
 
     async def upload_image(self, file: UploadFile) -> MediaUploadRead:
         mime = (file.content_type or "").lower()
@@ -37,7 +45,8 @@ class MediaUploadService:
         path = self._build_path(self._extension_for(file, mime))
         try:
             content = await self._read_limited(file)
-            result = await self.storage.upload_file(content, path, content_type=mime)
+            storage = await self._get_storage()
+            result = await storage.upload_file(content, path, content_type=mime)
         finally:
             await file.close()
 
@@ -78,3 +87,10 @@ class MediaUploadService:
     def _build_path(ext: str) -> str:
         now = datetime.now(UTC)
         return f"uploads/{now.year:04d}/{now.month:02d}/{now.day:02d}/{uuid.uuid4().hex}{ext}"
+
+    async def _get_storage(self) -> BaseStorage:
+        if self.storage is not None:
+            return self.storage
+        if self.db is None:
+            return get_storage()
+        return build_storage(await get_dynamic_storage_config(self.db))

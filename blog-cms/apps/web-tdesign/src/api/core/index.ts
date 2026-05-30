@@ -9,5 +9,6 @@ export * from './permission';
 export * from './photo';
 export * from './role';
 export * from './site';
+export * from './site-config';
 export * from './tag';
 export * from './user';

@@ -11,20 +11,28 @@ from src.core.storage.base import BaseStorage, StorageUploadResult
 class TencentCOSStorage(BaseStorage):
     storage_type = "tencent_cos"
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        secret_id: str | None = None,
+        secret_key: str | None = None,
+        region: str | None = None,
+        bucket: str | None = None,
+        domain: str | None = None,
+    ) -> None:
         try:
             from qcloud_cos import CosConfig, CosS3Client
         except ImportError as exc:
             raise RuntimeError("cos-python-sdk-v5 is required when STORAGE_TYPE=cos") from exc
 
         config = CosConfig(
-            Region=settings.TENCENT_COS_REGION,
-            SecretId=settings.TENCENT_COS_SECRET_ID,
-            SecretKey=settings.TENCENT_COS_SECRET_KEY,
+            Region=region or settings.TENCENT_COS_REGION,
+            SecretId=secret_id or settings.TENCENT_COS_SECRET_ID,
+            SecretKey=secret_key or settings.TENCENT_COS_SECRET_KEY,
         )
         self.client = CosS3Client(config)
-        self.bucket = settings.TENCENT_COS_BUCKET
-        self.domain = settings.TENCENT_COS_DOMAIN.rstrip("/")
+        self.bucket = bucket or settings.TENCENT_COS_BUCKET
+        self.domain = (domain or settings.TENCENT_COS_DOMAIN).rstrip("/")
 
     async def upload_file(
         self,

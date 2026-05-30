@@ -106,6 +106,14 @@ class Settings(BaseSettings):
     TENCENT_COS_BUCKET: str = ""
     TENCENT_COS_DOMAIN: str = ""
 
+    # --- Dynamic site config ----------------------------------------------
+    SITE_COPYRIGHT_TEXT: str = ""
+    SITE_ICP_RECORD: str = ""
+    # Used to encrypt secret values stored in `site_config`. Set this in
+    # production before saving COS/OSS keys from the CMS.
+    SITE_CONFIG_SECRET_KEY: str = ""
+    SITE_CONFIG_CACHE_TTL_SECONDS: int = 60
+
     # --- Sensitive words ---------------------------------------------------
     SENSITIVE_WORDS_DIR: str = "resources/sensitive_words.local"
 

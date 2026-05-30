@@ -39,6 +39,7 @@ import src.registry  # noqa: F401
 from src.apps.cms_menu import services as cms_menu_services
 from src.apps.profile.models import Profile, ProfileContact, ProfileTag
 from src.apps.profile.services import PROFILE_SINGLETON_ID
+from src.apps.site_config import services as site_config_services
 from src.apps.tag.models import Tag
 from src.apps.tag.services import _unique_tag_slug
 from src.apps.user import services
@@ -269,11 +270,23 @@ async def _init_profile(db: AsyncSession) -> None:
         print("= no profile tags to link")
 
 
+async def _init_site_configs(db: AsyncSession) -> None:
+    """Step: site config seed from .env.<APP_ENV>."""
+    print("==> initializing site configs")
+    added_keys = await site_config_services.ensure_default_site_configs(db)
+
+    if added_keys:
+        print(f"+ inserted {len(added_keys)} site config(s): {', '.join(added_keys)}")
+    else:
+        print("= no site configs to insert")
+
+
 async def _run() -> int:
     async with AsyncSessionLocal() as db:
         await _init_rbac(db)
         await _init_cms_menus(db)
         await _init_profile(db)
+        await _init_site_configs(db)
     return 0
 
 

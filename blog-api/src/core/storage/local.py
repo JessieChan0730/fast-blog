@@ -12,13 +12,17 @@ class LocalStorage(BaseStorage):
     storage_type = "local"
 
     def __init__(self, root: Path | None = None, base_url: str | None = None) -> None:
-        self.root = root or self._static_root()
+        self.root = self._resolve_root(root) if root is not None else self._static_root()
         self.root.mkdir(parents=True, exist_ok=True)
         self.base_url = (base_url or settings.STATIC_URL).rstrip("/")
 
     @staticmethod
     def _static_root() -> Path:
         root = Path(settings.STATIC_DIR)
+        return LocalStorage._resolve_root(root)
+
+    @staticmethod
+    def _resolve_root(root: Path) -> Path:
         if not root.is_absolute():
             root = Path(__file__).resolve().parents[3] / root
         return root.resolve()

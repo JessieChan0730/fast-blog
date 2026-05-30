@@ -1,12 +1,24 @@
-"""HTTP routes for public site-config APIs."""
+"""HTTP routes for site-config APIs."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import Annotated
 
-from src.apps.site_config.schemas import PublicSiteConfigRead
-from src.apps.site_config.services import get_public_site_config
-from src.core.deps import DBSession
+from fastapi import APIRouter, Depends
+
+from src.apps.site_config.schemas import (
+    PublicSiteConfigRead,
+    SiteConfigBatchUpdate,
+    SiteConfigItemRead,
+)
+from src.apps.site_config.services import (
+    get_public_site_config,
+    list_site_configs,
+    update_site_configs,
+)
+from src.apps.user.models import User
+from src.core.constants import Permissions
+from src.core.deps import DBSession, require_permission
 from src.core.schemas import ApiResponse, success
 
 router = APIRouter()
@@ -17,3 +29,20 @@ async def get_public_site_config_endpoint(
     db: DBSession,
 ) -> ApiResponse[PublicSiteConfigRead]:
     return success(await get_public_site_config(db))
+
+
+@router.get("", response_model=ApiResponse[list[SiteConfigItemRead]])
+async def list_site_configs_endpoint(
+    db: DBSession,
+    _: Annotated[User, Depends(require_permission(Permissions.SITE_CONFIG_READ))],
+) -> ApiResponse[list[SiteConfigItemRead]]:
+    return success(await list_site_configs(db))
+
+
+@router.patch("", response_model=ApiResponse[list[SiteConfigItemRead]])
+async def update_site_configs_endpoint(
+    payload: SiteConfigBatchUpdate,
+    db: DBSession,
+    _: Annotated[User, Depends(require_permission(Permissions.SITE_CONFIG_UPDATE))],
+) -> ApiResponse[list[SiteConfigItemRead]]:
+    return success(await update_site_configs(db, payload))

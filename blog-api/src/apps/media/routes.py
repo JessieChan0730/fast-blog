@@ -8,7 +8,7 @@ from fastapi import APIRouter, File, UploadFile, status
 
 from src.apps.media.schemas import MediaUploadRead
 from src.apps.media.services import MediaUploadService
-from src.core.deps import CurrentUser
+from src.core.deps import CurrentUser, DBSession
 from src.core.schemas import ApiResponse, success
 
 router = APIRouter()
@@ -22,7 +22,8 @@ router = APIRouter()
 )
 async def upload_file(
     _: CurrentUser,
+    db: DBSession,
     file: Annotated[UploadFile, File(...)],
 ) -> ApiResponse[MediaUploadRead]:
-    service = MediaUploadService()
+    service = MediaUploadService(db=db)
     return success(await service.upload_image(file))
