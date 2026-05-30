@@ -5,28 +5,13 @@ import { profileService } from '@/services/profile.service'
 import { siteConfigService } from '@/services/siteConfig.service'
 import type { ProfileRead } from '@/types/profile'
 import type { PublicSiteConfigRead } from '@/types/siteConfig'
+import { resolveAssetUrl } from '@/utils/asset'
 
 export interface SocialLink {
   key: string
   url: string
   account?: string | null
   icon?: string | null
-}
-
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-const assetBaseUrl =
-  import.meta.env.VITE_STATIC_BASE_URL ||
-  (apiBaseUrl.startsWith('http')
-    ? new URL(apiBaseUrl).origin
-    : import.meta.env.DEV
-      ? 'http://localhost:8000'
-      : '')
-
-function resolveAssetUrl(url?: string | null) {
-  if (!url) return url
-  if (/^(https?:)?\/\//.test(url) || url.startsWith('data:') || url.startsWith('blob:')) return url
-  if (!url.startsWith('/')) return url
-  return assetBaseUrl ? `${assetBaseUrl}${url}` : url
 }
 
 function resolveSocialIcons(socials: SocialLink[]) {

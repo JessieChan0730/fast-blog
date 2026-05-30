@@ -40,7 +40,7 @@ class AliyunOSSStorage(BaseStorage):
             _with_scheme(endpoint or settings.ALIYUN_OSS_ENDPOINT),
             bucket or settings.ALIYUN_OSS_BUCKET,
         )
-        self.domain = (domain or settings.ALIYUN_OSS_DOMAIN).rstrip("/")
+        self.domain = _with_scheme(domain or settings.ALIYUN_OSS_DOMAIN).rstrip("/")
 
     async def upload_file(
         self,

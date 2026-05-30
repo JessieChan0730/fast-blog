@@ -8,6 +8,12 @@ from src.core.config import settings
 from src.core.storage.base import BaseStorage, StorageUploadResult
 
 
+def _with_scheme(domain: str) -> str:
+    if "://" in domain:
+        return domain
+    return f"https://{domain}"
+
+
 class TencentCOSStorage(BaseStorage):
     storage_type = "tencent_cos"
 
@@ -32,7 +38,7 @@ class TencentCOSStorage(BaseStorage):
         )
         self.client = CosS3Client(config)
         self.bucket = bucket or settings.TENCENT_COS_BUCKET
-        self.domain = (domain or settings.TENCENT_COS_DOMAIN).rstrip("/")
+        self.domain = _with_scheme(domain or settings.TENCENT_COS_DOMAIN).rstrip("/")
 
     async def upload_file(
         self,
