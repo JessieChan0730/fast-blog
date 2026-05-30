@@ -4,7 +4,7 @@ import type {
   UpdateSiteConfigItemPayload,
 } from '#/api/core/site-config';
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 import { LockKeyhole, RotateCw, Settings } from '@vben/icons';
@@ -232,6 +232,7 @@ function validate(): boolean {
 }
 
 async function handleSave() {
+  if (saving.value) return;
   if (!canEdit.value) {
     message.warning($t('page.site.configForm.noEditPermission'));
     return;
@@ -258,7 +259,26 @@ function secretStatus(state: SecretState): string {
     : $t('page.site.configForm.secretNotConfigured');
 }
 
-onMounted(load);
+function handleShortcutKeydown(event: KeyboardEvent) {
+  const isSaveShortcut =
+    (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's';
+
+  if (!isSaveShortcut) return;
+
+  event.preventDefault();
+  if (event.repeat) return;
+
+  void handleSave();
+}
+
+onMounted(() => {
+  void load();
+  window.addEventListener('keydown', handleShortcutKeydown);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleShortcutKeydown);
+});
 </script>
 
 <template>

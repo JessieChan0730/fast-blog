@@ -437,6 +437,7 @@ function buildUpdatePayload(): UpdateBlogPayload {
 }
 
 async function persist(): Promise<boolean> {
+  if (saving.value) return false;
   if (!validate()) return false;
   saving.value = true;
   try {
@@ -461,18 +462,21 @@ async function persist(): Promise<boolean> {
 }
 
 async function handleSaveDraft() {
+  if (!canSave.value) return;
   form.status = STATUS_DRAFT;
   const ok = await persist();
   if (ok) router.replace('/content/articles');
 }
 
 async function handlePublish() {
+  if (saving.value) return;
   form.status = STATUS_PUBLISHED;
   const ok = await persist();
   if (ok) router.replace('/content/articles');
 }
 
 async function handleArchive() {
+  if (saving.value) return;
   form.status = STATUS_ARCHIVED;
   const ok = await persist();
   if (ok) router.replace('/content/articles');
@@ -500,8 +504,22 @@ function beforeWindowUnload(event: BeforeUnloadEvent) {
   }
 }
 
+function handleShortcutKeydown(event: KeyboardEvent) {
+  const isSaveShortcut =
+    (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's';
+
+  if (!isSaveShortcut) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.repeat) return;
+
+  handleEditorSave(form.content);
+}
+
 onMounted(async () => {
   window.addEventListener('beforeunload', beforeWindowUnload);
+  window.addEventListener('keydown', handleShortcutKeydown, { capture: true });
   await loadOptions();
   await loadArticle();
   restoreEditorDraft();
@@ -509,6 +527,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', beforeWindowUnload);
+  window.removeEventListener('keydown', handleShortcutKeydown, { capture: true });
 });
 </script>
 
