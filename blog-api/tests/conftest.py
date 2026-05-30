@@ -38,6 +38,17 @@ TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 
 @pytest.fixture(autouse=True)
+def site_config_cache():
+    from src.apps.site_config.services import clear_site_config_cache
+
+    clear_site_config_cache()
+    try:
+        yield
+    finally:
+        clear_site_config_cache()
+
+
+@pytest.fixture(autouse=True)
 def sensitive_words_dir(tmp_path: Path):
     words_dir = tmp_path / "sensitive_words"
     words_dir.mkdir()

@@ -91,6 +91,29 @@ class Settings(BaseSettings):
     STATIC_DIR: str = "static"
     STATIC_URL: str = "/static"
 
+    # --- Upload storage ----------------------------------------------------
+    STORAGE_TYPE: str = "local"
+
+    ALIYUN_OSS_ACCESS_KEY_ID: str = ""
+    ALIYUN_OSS_ACCESS_KEY_SECRET: str = ""
+    ALIYUN_OSS_BUCKET: str = ""
+    ALIYUN_OSS_ENDPOINT: str = ""
+    ALIYUN_OSS_DOMAIN: str = ""
+
+    TENCENT_COS_SECRET_ID: str = ""
+    TENCENT_COS_SECRET_KEY: str = ""
+    TENCENT_COS_REGION: str = ""
+    TENCENT_COS_BUCKET: str = ""
+    TENCENT_COS_DOMAIN: str = ""
+
+    # --- Dynamic site config ----------------------------------------------
+    SITE_COPYRIGHT_TEXT: str = ""
+    SITE_ICP_RECORD: str = ""
+    # Used to encrypt secret values stored in `site_config`. Set this in
+    # production before saving COS/OSS keys from the CMS.
+    SITE_CONFIG_SECRET_KEY: str = ""
+    SITE_CONFIG_CACHE_TTL_SECONDS: int = 60
+
     # --- Sensitive words ---------------------------------------------------
     SENSITIVE_WORDS_DIR: str = "resources/sensitive_words.local"
 

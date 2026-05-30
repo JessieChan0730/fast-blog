@@ -327,14 +327,11 @@ onMounted(loadAnalysis);
 </script>
 
 <template>
-  <div class="p-5">
-    <div class="mb-4 flex items-center justify-between gap-3">
-      <div>
-        <h1 class="text-xl font-semibold">博客分析</h1>
-        <p class="text-muted-foreground mt-1 text-sm">
-          基于当前文章、评论、分类与浏览统计实时汇总
-        </p>
-      </div>
+  <div class="relative flex min-h-full flex-col">
+    <div
+      class="bg-card border-border relative flex items-center justify-between border-b px-6 py-4"
+    >
+      <h1 class="text-lg font-semibold">博客分析</h1>
       <TButton :loading="loading" theme="primary" variant="outline" @click="refreshAnalysis">
         <template #icon>
           <RotateCw class="size-4" />
@@ -343,12 +340,53 @@ onMounted(loadAnalysis);
       </TButton>
     </div>
 
-    <AnalysisOverview :items="overviewItems" />
+    <div class="h-full p-4">
+      <AnalysisOverview :items="overviewItems" />
 
-    <div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2">
-      <AnalysisChartCard title="分类下文章数量">
-        <div class="relative">
-          <EchartsUI ref="categoryChartRef" height="360px" />
+      <div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <AnalysisChartCard title="分类下文章数量">
+          <div class="relative">
+            <EchartsUI ref="categoryChartRef" height="360px" />
+            <div
+              v-if="loading"
+              class="bg-background/70 absolute inset-0 flex items-center justify-center text-sm"
+            >
+              加载中...
+            </div>
+          </div>
+        </AnalysisChartCard>
+
+        <AnalysisChartCard title="近 30 天访问量">
+          <div class="relative">
+            <EchartsUI ref="visitsChartRef" height="330px" />
+            <div
+              v-if="loading"
+              class="bg-background/70 absolute inset-0 flex items-center justify-center text-sm"
+            >
+              加载中...
+            </div>
+          </div>
+          <p class="text-muted-foreground mt-2 text-xs">
+            当前后端没有每日访问明细，趋势按接口返回的零序列展示。
+          </p>
+        </AnalysisChartCard>
+      </div>
+
+      <AnalysisChartCard class="mt-5" title="博客写作热力图">
+        <template #actions>
+          <div class="flex items-center gap-2">
+            <span class="text-muted-foreground whitespace-nowrap text-sm">年份</span>
+            <TSelect
+              v-model="selectedHeatmapYear"
+              :disabled="loading"
+              :options="heatmapYearOptions"
+              class="w-32"
+              @change="handleHeatmapYearChange"
+            />
+          </div>
+        </template>
+        <div class="relative min-h-[260px] min-w-0">
+          <EchartsUI ref="heatmapChartRef" height="260px" />
           <div
             v-if="loading"
             class="bg-background/70 absolute inset-0 flex items-center justify-center text-sm"
@@ -356,46 +394,7 @@ onMounted(loadAnalysis);
             加载中...
           </div>
         </div>
-      </AnalysisChartCard>
-
-      <AnalysisChartCard title="近 30 天访问量">
-        <div class="relative">
-          <EchartsUI ref="visitsChartRef" height="330px" />
-          <div
-            v-if="loading"
-            class="bg-background/70 absolute inset-0 flex items-center justify-center text-sm"
-          >
-            加载中...
-          </div>
-        </div>
-        <p class="text-muted-foreground mt-2 text-xs">
-          当前后端没有每日访问明细，趋势按接口返回的零序列展示。
-        </p>
       </AnalysisChartCard>
     </div>
-
-    <AnalysisChartCard class="mt-5" title="博客写作热力图">
-      <template #actions>
-        <div class="flex items-center gap-2">
-          <span class="text-muted-foreground whitespace-nowrap text-sm">年份</span>
-          <TSelect
-            v-model="selectedHeatmapYear"
-            :disabled="loading"
-            :options="heatmapYearOptions"
-            class="w-32"
-            @change="handleHeatmapYearChange"
-          />
-        </div>
-      </template>
-      <div class="relative min-h-[260px] min-w-0">
-        <EchartsUI ref="heatmapChartRef" height="260px" />
-        <div
-          v-if="loading"
-          class="bg-background/70 absolute inset-0 flex items-center justify-center text-sm"
-        >
-          加载中...
-        </div>
-      </div>
-    </AnalysisChartCard>
   </div>
 </template>
