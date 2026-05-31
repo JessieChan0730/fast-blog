@@ -9,7 +9,9 @@ from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from src.apps.operation_log import services as log_services
 from src.core.config import settings
+from src.core.database import AsyncSessionLocal
 
 
 def _debug_data(
@@ -63,6 +65,7 @@ async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSON
     else:
         err = "Data constraint conflict; please check your input"
 
+    await _safe_record_exception(request, exc, status_code=status.HTTP_400_BAD_REQUEST)
     return _error_response(
         status_code=status.HTTP_400_BAD_REQUEST,
         err=err,
@@ -71,6 +74,7 @@ async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSON
 
 
 async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    await _safe_record_exception(request, exc, status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
     return _error_response(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         err="Database operation failed; please try again later",
@@ -79,8 +83,18 @@ async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError) -> JS
 
 
 async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    await _safe_record_exception(request, exc, status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
     return _error_response(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         err="Internal server error",
         data=_debug_data(request, exc, include_traceback=True),
     )
+
+
+async def _safe_record_exception(request: Request, exc: Exception, *, status_code: int) -> None:
+    try:
+        async with AsyncSessionLocal() as db:
+            await log_services.record_exception(db, request, exc, status_code=status_code)
+    except Exception:
+        # Exception logging must never replace the original API error response.
+        return

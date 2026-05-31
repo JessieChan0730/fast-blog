@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.notification.models import Notification
-from src.apps.operation_log.models import OperationLog
+from src.apps.operation_log.services import audit_operation
 
 
 async def create_notification(
@@ -102,7 +102,9 @@ async def delete_notification(
     actor_id: int,
     ip: str | None = None,
 ) -> None:
-    log = OperationLog(
+    await db.delete(notification)
+    await audit_operation(
+        db,
         user_id=actor_id,
         module="notification",
         action="delete",
@@ -115,9 +117,8 @@ async def delete_notification(
             "read": notification.read,
         },
         ip=ip,
+        commit=False,
     )
-    await db.delete(notification)
-    db.add(log)
     await db.commit()
 
 

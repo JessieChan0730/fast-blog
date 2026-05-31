@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from src.apps.cms_menu import services
 from src.apps.cms_menu.schemas import CmsMenuRead, CmsMenuUpdate, CmsRouteRead
+from src.apps.operation_log import services as log_services
 from src.apps.user import services as user_services
 from src.apps.user.models import User
 from src.apps.user.schemas import PermissionRead
@@ -50,10 +51,22 @@ async def list_cms_menu_permission_options_endpoint(
 async def update_cms_menu_endpoint(
     menu_id: int,
     payload: CmsMenuUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.CMS_MENU_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.CMS_MENU_UPDATE))],
 ) -> ApiResponse[CmsMenuRead]:
     menu = await services.get_menu_by_id(db, menu_id)
     if menu is None:
         raise HTTPException(status_code=404, detail="CMS menu not found")
-    return success(await services.update_menu(db, menu, payload))
+    updated = await services.update_menu(db, menu, payload)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="cms_menu",
+        action="update",
+        target_type="cms_menu",
+        target_id=menu_id,
+        detail={"changes": payload.model_dump(exclude_unset=True), "name": updated.name},
+        ip=log_services.get_client_ip(request),
+    )
+    return success(updated)

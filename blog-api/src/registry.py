@@ -26,8 +26,13 @@ from src.apps.media.models import Media  # noqa: F401
 # Notification
 from src.apps.notification.models import Notification  # noqa: F401
 
-# Operation log
-from src.apps.operation_log.models import OperationLog  # noqa: F401
+# Logs
+from src.apps.operation_log.models import (  # noqa: F401
+    ExceptionLog,
+    LoginLog,
+    OperationLog,
+    VisitorLog,
+)
 
 # Photo
 from src.apps.photo.models import Photo, photo_tag  # noqa: F401

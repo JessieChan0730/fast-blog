@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
 from src.apps.category.schemas import (
     CategoryCreate,
@@ -21,6 +21,7 @@ from src.apps.category.services import (
     list_categories_with_usage,
     update_category,
 )
+from src.apps.operation_log import services as log_services
 from src.apps.user.models import User
 from src.core.constants import Permissions
 from src.core.deps import DBSession, require_permission
@@ -51,10 +52,21 @@ async def list_categories_admin_endpoint(
 @router.post("", response_model=ApiResponse[CategoryDetail])
 async def create_category_endpoint(
     payload: CategoryCreate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.CATEGORY_CREATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.CATEGORY_CREATE))],
 ) -> ApiResponse[CategoryDetail]:
     detail = await create_category(db, payload)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="category",
+        action="create",
+        target_type="category",
+        target_id=detail.id,
+        detail={"name": detail.name, "type": detail.type},
+        ip=log_services.get_client_ip(request),
+    )
     return success(detail)
 
 
@@ -72,20 +84,43 @@ async def get_category_endpoint(
 async def update_category_endpoint(
     category_id: int,
     payload: CategoryUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.CATEGORY_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.CATEGORY_UPDATE))],
 ) -> ApiResponse[CategoryDetail]:
     category = await get_category(db, category_id)
     detail = await update_category(db, category, payload)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="category",
+        action="update",
+        target_type="category",
+        target_id=category_id,
+        detail={"changes": payload.model_dump(exclude_unset=True), "name": detail.name},
+        ip=log_services.get_client_ip(request),
+    )
     return success(detail)
 
 
 @router.delete("/{category_id}", response_model=ApiResponse[None])
 async def delete_category_endpoint(
     category_id: int,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.CATEGORY_DELETE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.CATEGORY_DELETE))],
 ) -> ApiResponse[None]:
     category = await get_category(db, category_id)
+    detail = {"name": category.name, "type": category.type}
     await delete_category(db, category)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="category",
+        action="delete",
+        target_type="category",
+        target_id=category_id,
+        detail=detail,
+        ip=log_services.get_client_ip(request),
+    )
     return success(None)

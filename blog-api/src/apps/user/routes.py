@@ -18,6 +18,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from fastapi.security import OAuth2PasswordRequestForm
 from redis.asyncio import Redis
 
+from src.apps.operation_log import services as log_services
 from src.apps.user import services
 from src.apps.user.models import User
 from src.apps.user.schemas import (
@@ -68,13 +69,34 @@ def _client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-async def _login_and_issue(db, *, username: str, password: str, ip: str | None) -> TokenResponse:
+async def _login_and_issue_from_request(
+    db,
+    request: Request,
+    *,
+    username: str,
+    password: str,
+) -> TokenResponse:
     try:
         user = await services.authenticate(db, username=username, password=password)
     except services.AuthError as exc:
+        await log_services.record_login(
+            db,
+            request,
+            username=username,
+            user_id=None,
+            success=False,
+            reason=str(exc),
+        )
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
-    await services.record_login(db, user, ip=ip)
+    await services.record_login(db, user, ip=_client_ip(request))
+    await log_services.record_login(
+        db,
+        request,
+        username=user.username,
+        user_id=user.id,
+        success=True,
+    )
     return TokenResponse(
         access_token=create_access_token(user.id),
         refresh_token=create_refresh_token(user.id),
@@ -91,8 +113,11 @@ async def login_form(
     request: Request,
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
 ) -> ApiResponse[TokenResponse]:
-    token = await _login_and_issue(
-        db, username=form.username, password=form.password, ip=_client_ip(request)
+    token = await _login_and_issue_from_request(
+        db,
+        request,
+        username=form.username,
+        password=form.password,
     )
     return success(token)
 
@@ -105,11 +130,11 @@ async def login_form(
 async def login_json(
     db: DBSession, request: Request, payload: LoginRequest
 ) -> ApiResponse[TokenResponse]:
-    token = await _login_and_issue(
+    token = await _login_and_issue_from_request(
         db,
+        request,
         username=payload.username,
         password=payload.password,
-        ip=_client_ip(request),
     )
     return success(token)
 
@@ -204,6 +229,7 @@ async def whoami(current_user: CurrentUser) -> ApiResponse[UserRead]:
 )
 async def update_me(
     db: DBSession,
+    request: Request,
     current_user: CurrentUser,
     payload: UserSelfUpdate,
 ) -> ApiResponse[UserRead]:
@@ -216,6 +242,16 @@ async def update_me(
             nickname=payload.nickname,
             avatar=payload.avatar,
         )
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="user",
+            action="update",
+            target_type="user",
+            target_id=current_user.id,
+            detail={"changes": payload.model_dump(exclude_unset=True), "scope": "self"},
+            ip=log_services.get_client_ip(request),
+        )
         return success(user)
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -227,7 +263,7 @@ async def update_me(
     summary="Change my own password",
 )
 async def change_my_password(
-    db: DBSession, current_user: CurrentUser, payload: PasswordChange
+    db: DBSession, request: Request, current_user: CurrentUser, payload: PasswordChange
 ) -> None:
     try:
         await services.change_password(
@@ -235,6 +271,16 @@ async def change_my_password(
             current_user,
             old_password=payload.old_password,
             new_password=payload.new_password,
+        )
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="user",
+            action="update",
+            target_type="user_password",
+            target_id=current_user.id,
+            detail={"scope": "self"},
+            ip=log_services.get_client_ip(request),
         )
     except services.AuthError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -291,8 +337,9 @@ async def get_user_endpoint(
     status_code=status.HTTP_201_CREATED,
 )
 async def create_user_endpoint(
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.USER_CREATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.USER_CREATE))],
     payload: UserCreate,
 ) -> ApiResponse[UserRead]:
     try:
@@ -306,6 +353,16 @@ async def create_user_endpoint(
             is_super=payload.is_super,
             role_ids=payload.role_ids,
         )
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="user",
+            action="create",
+            target_type="user",
+            target_id=user.id,
+            detail={"username": user.username, "email": user.email, "is_super": user.is_super},
+            ip=log_services.get_client_ip(request),
+        )
         return success(user)
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -317,8 +374,9 @@ async def create_user_endpoint(
 async def update_user_endpoint(
     user_id: int,
     payload: UserUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.USER_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.USER_UPDATE))],
 ) -> ApiResponse[UserRead]:
     user = await services.get_user_by_id(db, user_id)
     if user is None:
@@ -333,6 +391,16 @@ async def update_user_endpoint(
             status=payload.status,
             is_super=payload.is_super,
         )
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="user",
+            action="update",
+            target_type="user",
+            target_id=user_id,
+            detail={"changes": payload.model_dump(exclude_unset=True), "username": user.username},
+            ip=log_services.get_client_ip(request),
+        )
         return success(user)
     except services.ConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -344,27 +412,50 @@ async def update_user_endpoint(
 async def admin_reset_password_endpoint(
     user_id: int,
     payload: AdminPasswordReset,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.USER_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.USER_UPDATE))],
 ) -> None:
     user = await services.get_user_by_id(db, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     await services.admin_reset_password(db, user, payload.new_password)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="user",
+        action="update",
+        target_type="user_password",
+        target_id=user_id,
+        detail={"username": user.username, "scope": "admin"},
+        ip=log_services.get_client_ip(request),
+    )
 
 
 @user_router.put("/{user_id}/roles", response_model=ApiResponse[UserRead])
 async def assign_roles_endpoint(
     user_id: int,
     payload: UserRolesUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.USER_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.USER_UPDATE))],
 ) -> ApiResponse[UserRead]:
     user = await services.get_user_by_id(db, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     try:
-        return success(await services.assign_user_roles(db, user, payload.role_ids))
+        updated = await services.assign_user_roles(db, user, payload.role_ids)
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="user",
+            action="update",
+            target_type="user_roles",
+            target_id=user_id,
+            detail={"username": updated.username, "role_ids": payload.role_ids},
+            ip=log_services.get_client_ip(request),
+        )
+        return success(updated)
     except services.NotFoundError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -372,6 +463,7 @@ async def assign_roles_endpoint(
 @user_router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_user_endpoint(
     user_id: int,
+    request: Request,
     db: DBSession,
     current_user: Annotated[User, Depends(require_permission(Permissions.USER_DELETE))],
 ) -> None:
@@ -380,8 +472,19 @@ async def delete_user_endpoint(
     user = await services.get_user_by_id(db, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
+    detail = {"username": user.username, "email": user.email}
     try:
         await services.soft_delete_user(db, user)
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="user",
+            action="delete",
+            target_type="user",
+            target_id=user_id,
+            detail=detail,
+            ip=log_services.get_client_ip(request),
+        )
     except services.LastSuperAdminError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -416,8 +519,9 @@ async def get_role_endpoint(
 @role_router.post("", response_model=ApiResponse[RoleRead], status_code=status.HTTP_201_CREATED)
 async def create_role_endpoint(
     payload: RoleCreate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.ROLE_CREATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.ROLE_CREATE))],
 ):
     try:
         role = await services.create_role(
@@ -426,6 +530,16 @@ async def create_role_endpoint(
             name=payload.name,
             description=payload.description,
             permission_ids=payload.permission_ids,
+        )
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="role",
+            action="create",
+            target_type="role",
+            target_id=role.id,
+            detail={"code": role.code, "name": role.name},
+            ip=log_services.get_client_ip(request),
         )
         return success(role)
     except services.ConflictError as exc:
@@ -438,13 +552,24 @@ async def create_role_endpoint(
 async def update_role_endpoint(
     role_id: int,
     payload: RoleUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.ROLE_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.ROLE_UPDATE))],
 ):
     role = await services.get_role_by_id(db, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
     role = await services.update_role(db, role, name=payload.name, description=payload.description)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="role",
+        action="update",
+        target_type="role",
+        target_id=role_id,
+        detail={"changes": payload.model_dump(exclude_unset=True), "code": role.code},
+        ip=log_services.get_client_ip(request),
+    )
     return success(role)
 
 
@@ -452,14 +577,26 @@ async def update_role_endpoint(
 async def set_role_permissions_endpoint(
     role_id: int,
     payload: RolePermissionsUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.ROLE_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.ROLE_UPDATE))],
 ):
     role = await services.get_role_by_id(db, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
     try:
-        return success(await services.set_role_permissions(db, role, payload.permission_ids))
+        updated = await services.set_role_permissions(db, role, payload.permission_ids)
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="role",
+            action="update",
+            target_type="role_permissions",
+            target_id=role_id,
+            detail={"code": updated.code, "permission_ids": payload.permission_ids},
+            ip=log_services.get_client_ip(request),
+        )
+        return success(updated)
     except services.NotFoundError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -467,13 +604,25 @@ async def set_role_permissions_endpoint(
 @role_router.delete("/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_role_endpoint(
     role_id: int,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.ROLE_DELETE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.ROLE_DELETE))],
 ) -> None:
     role = await services.get_role_by_id(db, role_id)
     if role is None:
         raise HTTPException(status_code=404, detail="Role not found")
+    detail = {"code": role.code, "name": role.name}
     await services.delete_role(db, role)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="role",
+        action="delete",
+        target_type="role",
+        target_id=role_id,
+        detail=detail,
+        ip=log_services.get_client_ip(request),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -509,8 +658,9 @@ async def get_permission_endpoint(
 )
 async def create_permission_endpoint(
     payload: PermissionCreate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.PERMISSION_CREATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.PERMISSION_CREATE))],
 ):
     try:
         permission = await services.create_permission(
@@ -519,6 +669,16 @@ async def create_permission_endpoint(
             name=payload.name,
             group=payload.group,
             description=payload.description,
+        )
+        await log_services.audit_operation(
+            db,
+            user_id=current_user.id,
+            module="permission",
+            action="create",
+            target_type="permission",
+            target_id=permission.id,
+            detail={"code": permission.code, "name": permission.name},
+            ip=log_services.get_client_ip(request),
         )
         return success(permission)
     except services.ConflictError as exc:
@@ -529,33 +689,55 @@ async def create_permission_endpoint(
 async def update_permission_endpoint(
     permission_id: int,
     payload: PermissionUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.PERMISSION_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.PERMISSION_UPDATE))],
 ):
     perm = await services.get_permission_by_id(db, permission_id)
     if perm is None:
         raise HTTPException(status_code=404, detail="Permission not found")
-    return success(
-        await services.update_permission(
-            db,
-            perm,
-            name=payload.name,
-            group=payload.group,
-            description=payload.description,
-        )
+    updated = await services.update_permission(
+        db,
+        perm,
+        name=payload.name,
+        group=payload.group,
+        description=payload.description,
     )
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="permission",
+        action="update",
+        target_type="permission",
+        target_id=permission_id,
+        detail={"changes": payload.model_dump(exclude_unset=True), "code": updated.code},
+        ip=log_services.get_client_ip(request),
+    )
+    return success(updated)
 
 
 @permission_router.delete("/{permission_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_permission_endpoint(
     permission_id: int,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.PERMISSION_DELETE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.PERMISSION_DELETE))],
 ) -> None:
     perm = await services.get_permission_by_id(db, permission_id)
     if perm is None:
         raise HTTPException(status_code=404, detail="Permission not found")
+    detail = {"code": perm.code, "name": perm.name}
     await services.delete_permission(db, perm)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="permission",
+        action="delete",
+        target_type="permission",
+        target_id=permission_id,
+        detail=detail,
+        ip=log_services.get_client_ip(request),
+    )
 
 
 # Back-compat: `router` is the legacy name referenced from src/api.py before

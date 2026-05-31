@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from src.apps.blog.schemas import (
     BlogAdminCreate,
@@ -32,6 +32,7 @@ from src.apps.blog.services import (
     to_related_blog_read,
     update_blog,
 )
+from src.apps.operation_log import services as log_services
 from src.apps.user.models import User
 from src.core.constants import Permissions
 from src.core.deps import DBSession, require_permission
@@ -49,10 +50,21 @@ router = APIRouter()
 @router.post("", response_model=ApiResponse[BlogAdminItem])
 async def create_blog_endpoint(
     payload: BlogAdminCreate,
+    request: Request,
     db: DBSession,
     current_user: Annotated[User, Depends(require_permission(Permissions.ARTICLE_CREATE))],
 ) -> ApiResponse[BlogAdminItem]:
     item = await create_blog(db, payload, author_id=current_user.id)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="blog",
+        action="create",
+        target_type="blog",
+        target_id=item.id,
+        detail={"title": item.title, "status": item.status},
+        ip=log_services.get_client_ip(request),
+    )
     return success(item)
 
 
@@ -99,22 +111,45 @@ async def get_admin_blog_endpoint(
 async def update_blog_endpoint(
     blog_id: int,
     payload: BlogAdminUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.ARTICLE_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.ARTICLE_UPDATE))],
 ) -> ApiResponse[BlogAdminItem]:
     blog = await get_admin_blog(db, blog_id)
     item = await update_blog(blog=blog, db=db, payload=payload)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="blog",
+        action="update",
+        target_type="blog",
+        target_id=blog_id,
+        detail={"changes": payload.model_dump(exclude_unset=True), "title": item.title},
+        ip=log_services.get_client_ip(request),
+    )
     return success(item)
 
 
 @router.delete("/{blog_id}", response_model=ApiResponse[None])
 async def delete_blog_endpoint(
     blog_id: int,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.ARTICLE_DELETE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.ARTICLE_DELETE))],
 ) -> ApiResponse[None]:
     blog = await get_admin_blog(db, blog_id)
+    title = blog.title
     await soft_delete_blog(db, blog)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="blog",
+        action="delete",
+        target_type="blog",
+        target_id=blog_id,
+        detail={"title": title},
+        ip=log_services.get_client_ip(request),
+    )
     return success(None)
 
 

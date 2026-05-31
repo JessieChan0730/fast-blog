@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 
+from src.apps.operation_log import services as log_services
 from src.apps.photo.schemas import (
     PaginatedPhotos,
     PaginatedPhotosAdmin,
@@ -87,10 +88,21 @@ async def list_admin_photos_endpoint(
 @router.post("", response_model=ApiResponse[PhotoAdminItem])
 async def create_photo_endpoint(
     payload: PhotoCreate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.PHOTO_CREATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.PHOTO_CREATE))],
 ) -> ApiResponse[PhotoAdminItem]:
     item = await create_photo(db, payload)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="photo",
+        action="create",
+        target_type="photo",
+        target_id=item.id,
+        detail={"title": item.title, "is_visible": item.is_visible},
+        ip=log_services.get_client_ip(request),
+    )
     return success(item)
 
 
@@ -108,20 +120,43 @@ async def get_photo_endpoint(
 async def update_photo_endpoint(
     photo_id: int,
     payload: PhotoUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.PHOTO_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.PHOTO_UPDATE))],
 ) -> ApiResponse[PhotoAdminItem]:
     photo = await get_photo(db, photo_id)
     item = await update_photo(db, photo, payload)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="photo",
+        action="update",
+        target_type="photo",
+        target_id=photo_id,
+        detail={"changes": payload.model_dump(exclude_unset=True), "title": item.title},
+        ip=log_services.get_client_ip(request),
+    )
     return success(item)
 
 
 @router.delete("/{photo_id}", response_model=ApiResponse[None])
 async def delete_photo_endpoint(
     photo_id: int,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.PHOTO_DELETE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.PHOTO_DELETE))],
 ) -> ApiResponse[None]:
     photo = await get_photo(db, photo_id)
+    title = photo.title
     await soft_delete_photo(db, photo)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="photo",
+        action="delete",
+        target_type="photo",
+        target_id=photo_id,
+        detail={"title": title},
+        ip=log_services.get_client_ip(request),
+    )
     return success(None)

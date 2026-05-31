@@ -118,6 +118,16 @@ class Permissions:
     NOTIFICATION_READ = "notification:read"
     NOTIFICATION_DELETE = "notification:delete"
 
+    # Logs
+    OPERATION_LOG_READ = "operation_log:read"
+    OPERATION_LOG_DELETE = "operation_log:delete"
+    EXCEPTION_LOG_READ = "exception_log:read"
+    EXCEPTION_LOG_DELETE = "exception_log:delete"
+    VISITOR_LOG_READ = "visitor_log:read"
+    VISITOR_LOG_DELETE = "visitor_log:delete"
+    LOGIN_LOG_READ = "login_log:read"
+    LOGIN_LOG_DELETE = "login_log:delete"
+
     @classmethod
     def all(cls) -> list[str]:
         """Every defined permission code, in declaration order."""
@@ -170,6 +180,14 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.SITE_CONFIG_UPDATE: "Edit site config",
     Permissions.NOTIFICATION_READ: "查看通知",
     Permissions.NOTIFICATION_DELETE: "删除通知",
+    Permissions.OPERATION_LOG_READ: "查看操作日志",
+    Permissions.OPERATION_LOG_DELETE: "删除操作日志",
+    Permissions.EXCEPTION_LOG_READ: "查看错误日志",
+    Permissions.EXCEPTION_LOG_DELETE: "删除错误日志",
+    Permissions.VISITOR_LOG_READ: "查看访客日志",
+    Permissions.VISITOR_LOG_DELETE: "删除访客日志",
+    Permissions.LOGIN_LOG_READ: "查看登录日志",
+    Permissions.LOGIN_LOG_DELETE: "删除登录日志",
 }
 
 
