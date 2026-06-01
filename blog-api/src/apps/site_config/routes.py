@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
+from src.apps.operation_log import services as log_services
 from src.apps.site_config.schemas import (
     PublicSiteConfigRead,
     SiteConfigBatchUpdate,
@@ -42,7 +43,18 @@ async def list_site_configs_endpoint(
 @router.patch("", response_model=ApiResponse[list[SiteConfigItemRead]])
 async def update_site_configs_endpoint(
     payload: SiteConfigBatchUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.SITE_CONFIG_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.SITE_CONFIG_UPDATE))],
 ) -> ApiResponse[list[SiteConfigItemRead]]:
-    return success(await update_site_configs(db, payload))
+    items = await update_site_configs(db, payload)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="site_config",
+        action="update",
+        target_type="site_config",
+        detail={"keys": [item.config_key for item in payload.items]},
+        ip=log_services.get_client_ip(request),
+    )
+    return success(items)

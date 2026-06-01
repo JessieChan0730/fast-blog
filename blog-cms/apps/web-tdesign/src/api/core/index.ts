@@ -4,6 +4,7 @@ export * from './blog';
 export * from './category';
 export * from './comment';
 export * from './friendLink';
+export * from './logs';
 export * from './notifications';
 export * from './permission';
 export * from './photo';

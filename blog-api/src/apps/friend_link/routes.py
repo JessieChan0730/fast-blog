@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 
 from src.apps.friend_link.schemas import (
     FriendLinkAdminItem,
@@ -23,6 +23,7 @@ from src.apps.friend_link.services import (
     to_friend_link_admin_item,
     to_friend_link_read,
 )
+from src.apps.operation_log import services as log_services
 from src.apps.user.models import User
 from src.core.constants import Permissions
 from src.core.deps import DBSession, require_permission
@@ -45,10 +46,21 @@ async def list_friend_links_endpoint(
     status_code=status.HTTP_201_CREATED,
 )
 async def apply_friend_link_endpoint(
+    request: Request,
     db: DBSession,
     payload: FriendLinkApply,
 ) -> ApiResponse[FriendLinkApplyResult]:
     friend_link = await create_friend_link_application(db, payload)
+    await log_services.audit_operation(
+        db,
+        user_id=None,
+        module="friend_link",
+        action="create",
+        target_type="friend_link",
+        target_id=friend_link.id,
+        detail={"name": friend_link.name, "url": friend_link.url, "source": "public_apply"},
+        ip=log_services.get_client_ip(request),
+    )
     return success(FriendLinkApplyResult(id=friend_link.id))
 
 
@@ -80,21 +92,44 @@ async def get_admin_friend_link_endpoint(
 async def review_friend_link_endpoint(
     friend_link_id: int,
     payload: FriendLinkReview,
+    request: Request,
     db: DBSession,
     background: BackgroundTasks,
-    _: Annotated[User, Depends(require_permission(Permissions.FRIEND_LINK_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.FRIEND_LINK_UPDATE))],
 ) -> ApiResponse[FriendLinkAdminItem]:
     friend_link = await get_friend_link(db, friend_link_id)
     friend_link = await review_friend_link(db, friend_link, payload, background)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="friend_link",
+        action="update",
+        target_type="friend_link",
+        target_id=friend_link_id,
+        detail={"status": payload.status, "name": friend_link.name},
+        ip=log_services.get_client_ip(request),
+    )
     return success(to_friend_link_admin_item(friend_link))
 
 
 @router.delete("/{friend_link_id}", response_model=ApiResponse[None])
 async def delete_friend_link_endpoint(
     friend_link_id: int,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.FRIEND_LINK_DELETE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.FRIEND_LINK_DELETE))],
 ) -> ApiResponse[None]:
     friend_link = await get_friend_link(db, friend_link_id)
+    detail = {"name": friend_link.name, "url": friend_link.url}
     await delete_friend_link(db, friend_link)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="friend_link",
+        action="delete",
+        target_type="friend_link",
+        target_id=friend_link_id,
+        detail=detail,
+        ip=log_services.get_client_ip(request),
+    )
     return success(None)

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
+from src.apps.operation_log import services as log_services
 from src.apps.profile.schemas import ProfileRead, ProfileUpdate
 from src.apps.profile.services import (
     get_public_profile,
@@ -31,11 +32,22 @@ async def get_profile_endpoint(db: DBSession) -> ApiResponse[ProfileRead]:
 @router.patch("", response_model=ApiResponse[ProfileRead])
 async def update_profile_endpoint(
     payload: ProfileUpdate,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.SITE_PROFILE_UPDATE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.SITE_PROFILE_UPDATE))],
 ) -> ApiResponse[ProfileRead]:
     profile = await get_public_profile(db)
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not configured")
     updated = await update_profile(db, profile, payload)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="profile",
+        action="update",
+        target_type="profile",
+        target_id=updated.id,
+        detail={"changes": payload.model_dump(exclude_unset=True)},
+        ip=log_services.get_client_ip(request),
+    )
     return success(to_profile_read(updated))

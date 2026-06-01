@@ -35,6 +35,7 @@ from src.apps.comment.services import (
     to_comment_admin_item,
     to_comment_read,
 )
+from src.apps.operation_log import services as log_services
 from src.apps.user.models import User
 from src.core.constants import Permissions
 from src.core.deps import DBSession, require_permission
@@ -97,6 +98,21 @@ async def create_blog_comment_endpoint(
         ip=ip,
         user_agent=user_agent,
     )
+    await log_services.audit_operation(
+        db,
+        user_id=None,
+        module="comment",
+        action="create",
+        target_type="comment",
+        target_id=comment.id,
+        detail={
+            "blog_id": blog_id,
+            "parent_id": payload.parent_id,
+            "author_name": payload.author_name,
+            "source": "public_comment",
+        },
+        ip=ip,
+    )
     return success(to_comment_read(comment))
 
 
@@ -152,6 +168,7 @@ async def get_admin_comment_endpoint(
 async def create_admin_reply_endpoint(
     comment_id: int,
     payload: AdminCommentReply,
+    request: Request,
     db: DBSession,
     background: BackgroundTasks,
     current_user: Annotated[User, Depends(require_permission(Permissions.COMMENT_CREATE))],
@@ -162,17 +179,43 @@ async def create_admin_reply_endpoint(
     reply = await create_admin_reply(
         db, parent=parent, user=current_user, payload=payload, background=background
     )
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="comment",
+        action="create",
+        target_type="comment",
+        target_id=reply.id,
+        detail={"parent_id": comment_id, "blog_id": reply.blog_id},
+        ip=log_services.get_client_ip(request),
+    )
     return success(to_comment_admin_item(reply))
 
 
 @admin_router.delete("/admin/{comment_id}", response_model=ApiResponse[None])
 async def delete_admin_comment_endpoint(
     comment_id: int,
+    request: Request,
     db: DBSession,
-    _: Annotated[User, Depends(require_permission(Permissions.COMMENT_DELETE))],
+    current_user: Annotated[User, Depends(require_permission(Permissions.COMMENT_DELETE))],
 ) -> ApiResponse[None]:
     comment = await db.get(Comment, comment_id)
     if comment is None:
         raise HTTPException(status_code=404, detail="Comment not found")
+    detail = {
+        "blog_id": comment.blog_id,
+        "nickname": comment.nickname,
+        "status": comment.status,
+    }
     await delete_comment_cascade(db, comment)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="comment",
+        action="delete",
+        target_type="comment",
+        target_id=comment_id,
+        detail=detail,
+        ip=log_services.get_client_ip(request),
+    )
     return success(None)
