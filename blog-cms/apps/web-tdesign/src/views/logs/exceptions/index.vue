@@ -48,7 +48,7 @@ const columns: PrimaryTableCol[] = [
   { colKey: 'exception_type', title: '异常类型', width: 180 },
   { colKey: 'message', title: '消息', minWidth: 260 },
   { colKey: 'created_at', title: '时间', width: 180 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 140 },
+  { colKey: 'actions', fixed: 'right', title: '操作', width: 160 },
 ];
 
 function formatDate(value: string): string {
@@ -155,18 +155,18 @@ onMounted(load);
         <span class="line-clamp-2 text-xs">{{ row.message || '-' }}</span>
       </template>
       <template #actions="{ row }">
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-3">
           <TButton size="small" theme="primary" variant="text" @click="openDetail(row)">
             详情
           </TButton>
-        <TPopconfirm
-          v-if="canDelete"
-          content="确认删除这条错误日志？"
-          theme="danger"
-          @confirm="handleDelete(row)"
-        >
-          <TButton size="small" theme="danger" variant="text">删除</TButton>
-        </TPopconfirm>
+          <TPopconfirm
+            v-if="canDelete"
+            content="确认删除这条错误日志？"
+            theme="danger"
+            @confirm="handleDelete(row)"
+          >
+            <TButton size="small" theme="danger" variant="text">删除</TButton>
+          </TPopconfirm>
         </div>
       </template>
     </TPrimaryTable>

@@ -10,6 +10,7 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 
 import {
   Button as TButton,
+  Drawer as TDrawer,
   Input as TInput,
   Popconfirm as TPopconfirm,
   PrimaryTable as TPrimaryTable,
@@ -30,6 +31,8 @@ const size = ref(20);
 const total = ref(0);
 const ipFilter = ref('');
 const pathFilter = ref('');
+const detailDrawerVisible = ref(false);
+const viewing = ref<VisitorLogRaw | null>(null);
 
 const isSuper = computed(() => userStore.userRoles.includes('super'));
 const canDelete = computed(
@@ -42,9 +45,9 @@ const columns: PrimaryTableCol[] = [
   { colKey: 'path', title: '访问内容', minWidth: 240 },
   { colKey: 'browser', title: '浏览器', width: 120 },
   { colKey: 'os', title: '系统', width: 110 },
-  { colKey: 'referer', title: '来源', minWidth: 220 },
+  { colKey: 'referer', title: '来源', minWidth: 180 },
   { colKey: 'created_at', title: '时间', width: 180 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 90 },
+  { colKey: 'actions', fixed: 'right', title: '操作', width: 150 },
 ];
 
 function formatDate(value: string): string {
@@ -79,8 +82,18 @@ function handlePageChange(info: { current: number; pageSize: number }) {
   load();
 }
 
+function openDetail(row: VisitorLogRaw) {
+  viewing.value = row;
+  detailDrawerVisible.value = true;
+}
+
+function closeDetail() {
+  detailDrawerVisible.value = false;
+}
+
 async function handleDelete(row: VisitorLogRaw) {
   await deleteVisitorLogApi(row.id);
+  if (viewing.value?.id === row.id) closeDetail();
   message.success('访客日志已删除');
   if (items.value.length === 1 && page.value > 1) page.value -= 1;
   await load();
@@ -142,15 +155,72 @@ onMounted(load);
         <span class="line-clamp-1 font-mono text-xs">{{ row.referer || '-' }}</span>
       </template>
       <template #actions="{ row }">
-        <TPopconfirm
-          v-if="canDelete"
-          content="确认删除这条访客日志？"
-          theme="danger"
-          @confirm="handleDelete(row)"
-        >
-          <TButton size="small" theme="danger" variant="text">删除</TButton>
-        </TPopconfirm>
+        <div class="flex items-center gap-3">
+          <TButton size="small" theme="primary" variant="text" @click="openDetail(row)">
+            详情
+          </TButton>
+          <TPopconfirm
+            v-if="canDelete"
+            content="确认删除这条访客日志？"
+            theme="danger"
+            @confirm="handleDelete(row)"
+          >
+            <TButton size="small" theme="danger" variant="text">删除</TButton>
+          </TPopconfirm>
+        </div>
       </template>
     </TPrimaryTable>
+
+    <TDrawer
+      :close-btn="true"
+      :header="viewing ? `访客详情 #${viewing.id}` : '访客详情'"
+      :visible="detailDrawerVisible"
+      size="680px"
+      @close="closeDetail"
+    >
+      <div v-if="viewing" class="space-y-4 text-sm">
+        <div class="flex flex-wrap items-center gap-2">
+          <TTag size="small" variant="light">{{ viewing.browser || '-' }}</TTag>
+          <TTag size="small" variant="light">{{ viewing.os || '-' }}</TTag>
+          <span class="text-muted-foreground">{{ formatDate(viewing.created_at) }}</span>
+        </div>
+
+        <div class="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
+          <span class="text-muted-foreground">访问标题</span>
+          <span class="break-words">{{ viewing.title || '-' }}</span>
+
+          <span class="text-muted-foreground">请求方法</span>
+          <span class="font-mono">{{ viewing.method || '-' }}</span>
+
+          <span class="text-muted-foreground">访问路径</span>
+          <span class="break-all font-mono">{{ viewing.path || '-' }}</span>
+
+          <span class="text-muted-foreground">IP</span>
+          <span class="font-mono">{{ viewing.ip || '-' }}</span>
+
+          <span class="text-muted-foreground">来源</span>
+          <span class="break-all font-mono text-xs">{{ viewing.referer || '-' }}</span>
+        </div>
+
+        <div>
+          <div class="text-muted-foreground mb-1">User-Agent</div>
+          <div class="whitespace-pre-wrap break-all rounded border p-3 font-mono text-xs">
+            {{ viewing.user_agent || '-' }}
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-start">
+          <TPopconfirm
+            v-if="viewing && canDelete"
+            content="确认删除这条访客日志？"
+            theme="danger"
+            @confirm="handleDelete(viewing)"
+          >
+            <TButton theme="danger">删除</TButton>
+          </TPopconfirm>
+        </div>
+      </template>
+    </TDrawer>
   </Page>
 </template>

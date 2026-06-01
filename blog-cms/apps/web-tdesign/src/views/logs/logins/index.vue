@@ -10,6 +10,7 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 
 import {
   Button as TButton,
+  Drawer as TDrawer,
   Input as TInput,
   Popconfirm as TPopconfirm,
   PrimaryTable as TPrimaryTable,
@@ -31,6 +32,8 @@ const size = ref(20);
 const total = ref(0);
 const usernameFilter = ref('');
 const successFilter = ref<boolean | string>('');
+const detailDrawerVisible = ref(false);
+const viewing = ref<LoginLogRaw | null>(null);
 
 const isSuper = computed(() => userStore.userRoles.includes('super'));
 const canDelete = computed(
@@ -48,10 +51,10 @@ const columns: PrimaryTableCol[] = [
   { colKey: 'username', title: '用户', minWidth: 150 },
   { colKey: 'ip', title: 'IP', width: 140 },
   { colKey: 'success', title: '结果', width: 100 },
-  { colKey: 'reason', title: '失败原因', minWidth: 220 },
+  { colKey: 'reason', title: '失败原因', minWidth: 180 },
   { colKey: 'user_agent', title: 'User-Agent', minWidth: 260 },
   { colKey: 'created_at', title: '时间', width: 180 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 90 },
+  { colKey: 'actions', fixed: 'right', title: '操作', width: 150 },
 ];
 
 function formatDate(value: string): string {
@@ -86,8 +89,18 @@ function handlePageChange(info: { current: number; pageSize: number }) {
   load();
 }
 
+function openDetail(row: LoginLogRaw) {
+  viewing.value = row;
+  detailDrawerVisible.value = true;
+}
+
+function closeDetail() {
+  detailDrawerVisible.value = false;
+}
+
 async function handleDelete(row: LoginLogRaw) {
   await deleteLoginLogApi(row.id);
+  if (viewing.value?.id === row.id) closeDetail();
   message.success('登录日志已删除');
   if (items.value.length === 1 && page.value > 1) page.value -= 1;
   await load();
@@ -153,15 +166,70 @@ onMounted(load);
         <span class="line-clamp-1 font-mono text-xs">{{ row.user_agent || '-' }}</span>
       </template>
       <template #actions="{ row }">
-        <TPopconfirm
-          v-if="canDelete"
-          content="确认删除这条登录日志？"
-          theme="danger"
-          @confirm="handleDelete(row)"
-        >
-          <TButton size="small" theme="danger" variant="text">删除</TButton>
-        </TPopconfirm>
+        <div class="flex items-center gap-3">
+          <TButton size="small" theme="primary" variant="text" @click="openDetail(row)">
+            详情
+          </TButton>
+          <TPopconfirm
+            v-if="canDelete"
+            content="确认删除这条登录日志？"
+            theme="danger"
+            @confirm="handleDelete(row)"
+          >
+            <TButton size="small" theme="danger" variant="text">删除</TButton>
+          </TPopconfirm>
+        </div>
       </template>
     </TPrimaryTable>
+
+    <TDrawer
+      :close-btn="true"
+      :header="viewing ? `登录详情 #${viewing.id}` : '登录详情'"
+      :visible="detailDrawerVisible"
+      size="680px"
+      @close="closeDetail"
+    >
+      <div v-if="viewing" class="space-y-4 text-sm">
+        <div class="flex flex-wrap items-center gap-2">
+          <TTag :theme="viewing.success ? 'success' : 'danger'" variant="light">
+            {{ viewing.success ? '成功' : '失败' }}
+          </TTag>
+          <span class="text-muted-foreground">{{ formatDate(viewing.created_at) }}</span>
+        </div>
+
+        <div class="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
+          <span class="text-muted-foreground">用户</span>
+          <span>{{ viewing.username || '-' }}</span>
+
+          <span class="text-muted-foreground">用户ID</span>
+          <span class="font-mono">{{ viewing.user_id || '-' }}</span>
+
+          <span class="text-muted-foreground">IP</span>
+          <span class="font-mono">{{ viewing.ip || '-' }}</span>
+
+          <span class="text-muted-foreground">失败原因</span>
+          <span class="break-words">{{ viewing.reason || '-' }}</span>
+        </div>
+
+        <div>
+          <div class="text-muted-foreground mb-1">User-Agent</div>
+          <div class="whitespace-pre-wrap break-all rounded border p-3 font-mono text-xs">
+            {{ viewing.user_agent || '-' }}
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-start">
+          <TPopconfirm
+            v-if="viewing && canDelete"
+            content="确认删除这条登录日志？"
+            theme="danger"
+            @confirm="handleDelete(viewing)"
+          >
+            <TButton theme="danger">删除</TButton>
+          </TPopconfirm>
+        </div>
+      </template>
+    </TDrawer>
   </Page>
 </template>

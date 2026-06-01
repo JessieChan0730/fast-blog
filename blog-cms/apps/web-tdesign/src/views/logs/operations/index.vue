@@ -10,6 +10,7 @@ import { useAccessStore, useUserStore } from '@vben/stores';
 
 import {
   Button as TButton,
+  Drawer as TDrawer,
   Input as TInput,
   Popconfirm as TPopconfirm,
   PrimaryTable as TPrimaryTable,
@@ -30,6 +31,8 @@ const size = ref(20);
 const total = ref(0);
 const moduleFilter = ref('');
 const actionFilter = ref('');
+const detailDrawerVisible = ref(false);
+const viewing = ref<OperationLogRaw | null>(null);
 
 const isSuper = computed(() => userStore.userRoles.includes('super'));
 const canDelete = computed(
@@ -37,15 +40,15 @@ const canDelete = computed(
 );
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'id', title: '日志ID', width: 90 },
-  { colKey: 'user_id', title: '用户ID', width: 100 },
-  { colKey: 'ip', title: 'IP', width: 140 },
-  { colKey: 'module', title: '模块', width: 130 },
-  { colKey: 'action', title: '动作', width: 110 },
-  { colKey: 'target', title: '目标', width: 140 },
-  { colKey: 'detail', title: '详情', minWidth: 260 },
-  { colKey: 'created_at', title: '时间', width: 180 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 90 },
+  { colKey: 'id', ellipsis: true, title: '日志ID', width: 72 },
+  { colKey: 'user_id', ellipsis: true, title: '用户ID', width: 76 },
+  { colKey: 'ip', ellipsis: true, title: 'IP', width: 120 },
+  { colKey: 'module', ellipsis: true, title: '模块', width: 90 },
+  { colKey: 'action', title: '动作', width: 86 },
+  { colKey: 'target', ellipsis: true, title: '目标', width: 118 },
+  { colKey: 'detail', ellipsis: true, title: '详情', width: 160 },
+  { colKey: 'created_at', ellipsis: true, title: '时间', width: 150 },
+  { colKey: 'actions', title: '操作', width: 120 },
 ];
 
 function formatDate(value: string): string {
@@ -56,6 +59,11 @@ function formatDate(value: string): string {
 function formatDetailTitle(value: null | Record<string, any>): string {
   const title = value?.title;
   return typeof title === 'string' && title ? title : '----';
+}
+
+function formatDetail(value: null | Record<string, any>): string {
+  if (!value) return '-';
+  return JSON.stringify(value, null, 2);
 }
 
 function actionTheme(action: null | string) {
@@ -92,8 +100,18 @@ function handlePageChange(info: { current: number; pageSize: number }) {
   load();
 }
 
+function openDetail(row: OperationLogRaw) {
+  viewing.value = row;
+  detailDrawerVisible.value = true;
+}
+
+function closeDetail() {
+  detailDrawerVisible.value = false;
+}
+
 async function handleDelete(row: OperationLogRaw) {
   await deleteOperationLogApi(row.id);
+  if (viewing.value?.id === row.id) closeDetail();
   message.success('操作日志已删除');
   if (items.value.length === 1 && page.value > 1) page.value -= 1;
   await load();
@@ -139,6 +157,7 @@ onMounted(load);
       :pagination="{ current: page, pageSize: size, showJumper: true, showPageSize: true, total }"
       class="operation-log-table"
       row-key="id"
+      size="small"
       vertical-align="middle"
       @page-change="handlePageChange"
     >
@@ -149,31 +168,103 @@ onMounted(load);
         </TTag>
       </template>
       <template #target="{ row }">
-        <span class="font-mono text-xs">
+        <span class="block truncate font-mono text-xs">
           {{ row.target_type || '-' }}:{{ row.target_id || '-' }}
         </span>
       </template>
       <template #detail="{ row }">
-        <span class="line-clamp-2 text-xs">{{ formatDetailTitle(row.detail) }}</span>
+        <span class="block truncate text-xs">{{ formatDetailTitle(row.detail) }}</span>
       </template>
       <template #actions="{ row }">
-        <TPopconfirm
-          v-if="canDelete"
-          content="确认删除这条操作日志？"
-          theme="danger"
-          @confirm="handleDelete(row)"
-        >
-          <TButton size="small" theme="danger" variant="text">删除</TButton>
-        </TPopconfirm>
+        <div class="flex items-center gap-3">
+          <TButton size="small" theme="primary" variant="text" @click="openDetail(row)">
+            详情
+          </TButton>
+          <TPopconfirm
+            v-if="canDelete"
+            content="确认删除这条操作日志？"
+            theme="danger"
+            @confirm="handleDelete(row)"
+          >
+            <TButton size="small" theme="danger" variant="text">删除</TButton>
+          </TPopconfirm>
+        </div>
       </template>
     </TPrimaryTable>
+
+    <TDrawer
+      :close-btn="true"
+      :header="viewing ? `操作详情 #${viewing.id}` : '操作详情'"
+      :visible="detailDrawerVisible"
+      size="680px"
+      @close="closeDetail"
+    >
+      <div v-if="viewing" class="space-y-4 text-sm">
+        <div class="flex flex-wrap items-center gap-2">
+          <TTag :theme="actionTheme(viewing.action)" variant="light">
+            {{ viewing.action || '-' }}
+          </TTag>
+          <span class="text-muted-foreground">{{ formatDate(viewing.created_at) }}</span>
+        </div>
+
+        <div class="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
+          <span class="text-muted-foreground">用户ID</span>
+          <span class="font-mono">{{ viewing.user_id || '-' }}</span>
+
+          <span class="text-muted-foreground">IP</span>
+          <span class="font-mono">{{ viewing.ip || '-' }}</span>
+
+          <span class="text-muted-foreground">模块</span>
+          <span>{{ viewing.module || '-' }}</span>
+
+          <span class="text-muted-foreground">目标类型</span>
+          <span class="font-mono">{{ viewing.target_type || '-' }}</span>
+
+          <span class="text-muted-foreground">目标ID</span>
+          <span class="font-mono">{{ viewing.target_id || '-' }}</span>
+        </div>
+
+        <div>
+          <div class="text-muted-foreground mb-1">详情</div>
+          <pre class="operation-detail-json">{{ formatDetail(viewing.detail) }}</pre>
+        </div>
+      </div>
+      <template #footer>
+        <div class="flex justify-start">
+          <TPopconfirm
+            v-if="viewing && canDelete"
+            content="确认删除这条操作日志？"
+            theme="danger"
+            @confirm="handleDelete(viewing)"
+          >
+            <TButton theme="danger">删除</TButton>
+          </TPopconfirm>
+        </div>
+      </template>
+    </TDrawer>
   </Page>
 </template>
 
 <style scoped>
 :deep(.operation-log-table .t-table th),
 :deep(.operation-log-table .t-table td) {
-  padding-left: 36px;
-  padding-right: 36px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.operation-detail-json {
+  max-height: 52vh;
+  overflow: auto;
+  padding: 12px;
+  font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  background: hsl(var(--muted) / 0.35);
 }
 </style>
