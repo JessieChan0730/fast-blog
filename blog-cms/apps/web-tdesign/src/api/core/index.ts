@@ -8,6 +8,7 @@ export * from './logs';
 export * from './notifications';
 export * from './permission';
 export * from './photo';
+export * from './redis-cache';
 export * from './role';
 export * from './site';
 export * from './site-config';

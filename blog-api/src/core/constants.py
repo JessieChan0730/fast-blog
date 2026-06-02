@@ -118,6 +118,10 @@ class Permissions:
     NOTIFICATION_READ = "notification:read"
     NOTIFICATION_DELETE = "notification:delete"
 
+    # Redis cache
+    REDIS_CACHE_READ = "redis_cache:read"
+    REDIS_CACHE_DELETE = "redis_cache:delete"
+
     # Logs
     OPERATION_LOG_READ = "operation_log:read"
     OPERATION_LOG_DELETE = "operation_log:delete"
@@ -180,6 +184,8 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.SITE_CONFIG_UPDATE: "Edit site config",
     Permissions.NOTIFICATION_READ: "查看通知",
     Permissions.NOTIFICATION_DELETE: "删除通知",
+    Permissions.REDIS_CACHE_READ: "查看 Redis 缓存",
+    Permissions.REDIS_CACHE_DELETE: "删除 Redis 缓存",
     Permissions.OPERATION_LOG_READ: "查看操作日志",
     Permissions.OPERATION_LOG_DELETE: "删除操作日志",
     Permissions.EXCEPTION_LOG_READ: "查看错误日志",
