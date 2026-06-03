@@ -58,6 +58,23 @@ services:
     volumes:
       - ./static:/app/static
 
+  scheduler:
+    build: .
+    container_name: blog-scheduler-dev
+    restart: unless-stopped
+    env_file: .env.dev
+    environment:
+      APP_ENV: dev
+      DB_HOST: mysql
+      DB_NAME: blog_dev
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "src.scheduler_worker"]
+
 volumes:
   mysql_dev_data:
   redis_dev_data:

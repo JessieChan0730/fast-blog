@@ -39,6 +39,24 @@ class ConfigValueType:
     JSON = "json"
 
 
+class ScheduledTaskStatus:
+    ENABLED = "enabled"
+    DISABLED = "disabled"
+
+
+class ScheduledTaskTriggerType:
+    SCHEDULE = "schedule"
+    MANUAL = "manual"
+
+
+class ScheduledTaskRunStatus:
+    RUNNING = "running"
+    SUCCESS = "success"
+    FAILED = "failed"
+    TIMEOUT = "timeout"
+    SKIPPED = "skipped"
+
+
 class Permissions:
     """Application-defined permission codes (`resource:action`).
 
@@ -122,6 +140,13 @@ class Permissions:
     REDIS_CACHE_READ = "redis_cache:read"
     REDIS_CACHE_DELETE = "redis_cache:delete"
 
+    # Scheduled tasks
+    SCHEDULED_TASK_READ = "scheduled_task:read"
+    SCHEDULED_TASK_CREATE = "scheduled_task:create"
+    SCHEDULED_TASK_UPDATE = "scheduled_task:update"
+    SCHEDULED_TASK_DELETE = "scheduled_task:delete"
+    SCHEDULED_TASK_EXECUTE = "scheduled_task:execute"
+
     # Logs
     OPERATION_LOG_READ = "operation_log:read"
     OPERATION_LOG_DELETE = "operation_log:delete"
@@ -186,6 +211,11 @@ PERMISSION_LABELS: dict[str, str] = {
     Permissions.NOTIFICATION_DELETE: "删除通知",
     Permissions.REDIS_CACHE_READ: "查看 Redis 缓存",
     Permissions.REDIS_CACHE_DELETE: "删除 Redis 缓存",
+    Permissions.SCHEDULED_TASK_READ: "查看定时任务",
+    Permissions.SCHEDULED_TASK_CREATE: "新增定时任务",
+    Permissions.SCHEDULED_TASK_UPDATE: "编辑定时任务",
+    Permissions.SCHEDULED_TASK_DELETE: "删除定时任务",
+    Permissions.SCHEDULED_TASK_EXECUTE: "执行定时任务",
     Permissions.OPERATION_LOG_READ: "查看操作日志",
     Permissions.OPERATION_LOG_DELETE: "删除操作日志",
     Permissions.EXCEPTION_LOG_READ: "查看错误日志",

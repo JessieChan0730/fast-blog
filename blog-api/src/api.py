@@ -21,6 +21,7 @@ from src.apps.operation_log.routes import visitor_router
 from src.apps.photo.routes import router as photo_router
 from src.apps.profile.routes import router as profile_router
 from src.apps.redis_cache.routes import router as redis_cache_router
+from src.apps.scheduled_task.routes import router as scheduled_task_router
 from src.apps.site_config.routes import router as site_config_router
 from src.apps.tag.routes import router as tag_router
 from src.apps.user.routes import (
@@ -51,6 +52,11 @@ api_router.include_router(notification_router, prefix="/notifications", tags=["n
 api_router.include_router(log_router, prefix="/logs", tags=["logs"])
 api_router.include_router(visitor_router, prefix="/visitor-logs", tags=["visitor-logs"])
 api_router.include_router(redis_cache_router, prefix="/redis-cache", tags=["redis-cache"])
+api_router.include_router(
+    scheduled_task_router,
+    prefix="/scheduled-tasks",
+    tags=["scheduled-tasks"],
+)
 # Comment routes are nested under /blogs/{blog_id}/comments — declared on
 # each handler, so the router is mounted at the api root without a prefix.
 api_router.include_router(comment_router, tags=["comments"])
