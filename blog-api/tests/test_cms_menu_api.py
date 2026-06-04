@@ -398,12 +398,16 @@ async def test_sync_default_menus_inserts_current_cms_routes_idempotently(
         Permissions.CMS_MENU_READ,
         Permissions.NOTIFICATION_READ,
         Permissions.REDIS_CACHE_READ,
+        Permissions.SCHEDULED_TASK_READ,
     ]
     assert by_name["SystemCmsMenus"].component == "/system/cms-menus/index.vue"
     assert by_name["SystemCmsMenus"].access_codes == [Permissions.CMS_MENU_READ]
     assert by_name["SystemRedisCache"].component == "/system/redis-cache/index.vue"
     assert by_name["SystemRedisCache"].access_codes == [Permissions.REDIS_CACHE_READ]
     assert by_name["SystemRedisCache"].parent_id == by_name["System"].id
+    assert by_name["SystemScheduledTasks"].component == "/system/scheduled-tasks/index.vue"
+    assert by_name["SystemScheduledTasks"].access_codes == [Permissions.SCHEDULED_TASK_READ]
+    assert by_name["SystemScheduledTasks"].parent_id == by_name["System"].id
     assert by_name["Logs"].access_codes == [
         Permissions.OPERATION_LOG_READ,
         Permissions.EXCEPTION_LOG_READ,
@@ -429,4 +433,5 @@ async def test_init_script_step_seeds_default_cms_routes(
     assert "SystemCmsMenus" in route_names
     assert "SystemNotifications" in route_names
     assert "SystemRedisCache" in route_names
+    assert "SystemScheduledTasks" in route_names
     assert "LogOperations" in route_names

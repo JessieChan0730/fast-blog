@@ -10,6 +10,7 @@ export * from './permission';
 export * from './photo';
 export * from './redis-cache';
 export * from './role';
+export * from './scheduled-task';
 export * from './site';
 export * from './site-config';
 export * from './tag';

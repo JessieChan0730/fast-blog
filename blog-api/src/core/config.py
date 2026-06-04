@@ -114,6 +114,11 @@ class Settings(BaseSettings):
     SITE_CONFIG_SECRET_KEY: str = ""
     SITE_CONFIG_CACHE_TTL_SECONDS: int = 60
 
+    # --- Scheduled tasks ----------------------------------------------------
+    SCHEDULED_TASK_DEFAULT_TIMEOUT_SECONDS: int = 300
+    SCHEDULED_TASK_LOG_MAX_CHARS: int = 65_536
+    SCHEDULED_TASK_POLL_SECONDS: int = 30
+
     # --- Sensitive words ---------------------------------------------------
     SENSITIVE_WORDS_DIR: str = "resources/sensitive_words.local"
 

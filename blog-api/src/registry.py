@@ -44,6 +44,9 @@ from src.apps.profile.models import (  # noqa: F401
     ProfileTag,
 )
 
+# Scheduled task
+from src.apps.scheduled_task.models import ScheduledTask, ScheduledTaskRun  # noqa: F401
+
 # Site config
 from src.apps.site_config.models import SiteConfig  # noqa: F401
 

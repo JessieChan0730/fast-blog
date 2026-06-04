@@ -186,6 +186,7 @@ DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
             Permissions.CMS_MENU_READ,
             Permissions.NOTIFICATION_READ,
             Permissions.REDIS_CACHE_READ,
+            Permissions.SCHEDULED_TASK_READ,
         ],
     },
     {
@@ -247,6 +248,16 @@ DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
         "icon": "lucide:database",
         "order": 5,
         "access_codes": [Permissions.REDIS_CACHE_READ],
+    },
+    {
+        "parent": "System",
+        "name": "SystemScheduledTasks",
+        "path": "/system/scheduled-tasks",
+        "component": "/system/scheduled-tasks/index.vue",
+        "title": "定时任务",
+        "icon": "lucide:timer",
+        "order": 6,
+        "access_codes": [Permissions.SCHEDULED_TASK_READ],
     },
     {
         "name": "Logs",
