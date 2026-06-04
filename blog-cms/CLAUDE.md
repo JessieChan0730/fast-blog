@@ -29,12 +29,12 @@ Run from the repo root unless noted.
 | Unit tests | `pnpm test:unit` (Vitest with `--dom` / happy-dom) |
 | E2E tests | `pnpm test:e2e` (Playwright via Turbo) |
 | Run one Vitest file | `pnpm vitest run --dom path/to/file.test.ts` (or `pnpm -F <pkg> exec vitest run path/to/file.test.ts`) |
-| Typecheck one package | `pnpm -F <pkg-name> run typecheck` (e.g. `pnpm -F @vben/web-tdesign run typecheck`) |
+| Typecheck one package | `pnpm -F <pkg-name> run typecheck` (e.g. `pnpm -F @fastapi-blog/cms-web run typecheck`) |
 | Conventional Commit helper | `pnpm commit` (czg) |
 | Clean | `pnpm clean` (node `./scripts/clean.mjs`) |
 | Reinstall | `pnpm reinstall` |
 
-`pnpm -F @vben/<pkg> <script>` is the standard pattern to scope a command to one workspace package.
+`pnpm -F <pkg> <script>` is the standard pattern to scope a command to one workspace package; the CMS app package is `@fastapi-blog/cms-web`.
 
 ## Architecture
 

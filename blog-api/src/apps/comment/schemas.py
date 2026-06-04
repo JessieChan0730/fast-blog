@@ -7,6 +7,7 @@ existing `Comment` / `CommentCreatePayload` types in `blog-view`.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -44,8 +45,8 @@ class CommentCreate(BaseModel):
     """Payload for creating a top-level comment or a reply.
 
     `parent_id` is omitted (or null) for top-level comments. When set, the
-    server validates that the parent belongs to the same blog and is
-    currently approved.
+    server validates that the parent belongs to the same blog and is publicly
+    visible.
     """
 
     parent_id: int | None = Field(default=None, alias="parentId")
@@ -110,3 +111,9 @@ class AdminCommentReply(BaseModel):
     subscribe_reply: bool = Field(default=False, alias="subscribeReply")
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+class CommentStatusUpdate(BaseModel):
+    """Payload for moderating a single comment in the CMS."""
+
+    status: Literal["pending", "approved", "rejected", "spam"]

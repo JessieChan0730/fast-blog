@@ -44,6 +44,10 @@ export interface AdminReplyPayload {
   subscribeReply?: boolean;
 }
 
+export interface UpdateCommentStatusPayload {
+  status: CommentStatus;
+}
+
 /** CMS 评论列表（顶层评论 + 嵌套子回复）。需要 comment:read 权限。 */
 export async function listCommentsAdminApi(
   params?: ListCommentsAdminParams,
@@ -74,6 +78,20 @@ export async function replyCommentAdminApi(
   return requestClient.post<CommentAdminItemRaw>(
     `/comments/admin/${id}/reply`,
     payload,
+  );
+}
+
+/** 更新单条评论审核状态。需要 comment:update 权限。 */
+export async function updateCommentStatusAdminApi(
+  id: number,
+  payload: UpdateCommentStatusPayload,
+): Promise<CommentAdminItemRaw> {
+  return requestClient.request<CommentAdminItemRaw>(
+    `/comments/admin/${id}/status`,
+    {
+      data: payload,
+      method: 'PATCH',
+    },
   );
 }
 

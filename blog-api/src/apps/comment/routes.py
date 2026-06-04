@@ -22,6 +22,7 @@ from src.apps.comment.schemas import (
     CommentAdminItem,
     CommentCreate,
     CommentRead,
+    CommentStatusUpdate,
     PaginatedComments,
     PaginatedCommentsAdmin,
 )
@@ -34,6 +35,7 @@ from src.apps.comment.services import (
     list_blog_comments,
     to_comment_admin_item,
     to_comment_read,
+    update_comment_status,
 )
 from src.apps.operation_log import services as log_services
 from src.apps.user.models import User
@@ -190,6 +192,40 @@ async def create_admin_reply_endpoint(
         ip=log_services.get_client_ip(request),
     )
     return success(to_comment_admin_item(reply))
+
+
+@admin_router.patch(
+    "/admin/{comment_id}/status",
+    response_model=ApiResponse[CommentAdminItem],
+)
+async def update_admin_comment_status_endpoint(
+    comment_id: int,
+    payload: CommentStatusUpdate,
+    request: Request,
+    db: DBSession,
+    current_user: Annotated[User, Depends(require_permission(Permissions.COMMENT_UPDATE))],
+) -> ApiResponse[CommentAdminItem]:
+    comment = await db.get(Comment, comment_id)
+    if comment is None:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    old_status = comment.status
+    comment = await update_comment_status(db, comment, payload.status)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="comment",
+        action="update",
+        target_type="comment",
+        target_id=comment_id,
+        detail={
+            "blog_id": comment.blog_id,
+            "nickname": comment.nickname,
+            "old_status": old_status,
+            "status": comment.status,
+        },
+        ip=log_services.get_client_ip(request),
+    )
+    return success(to_comment_admin_item(comment))
 
 
 @admin_router.delete("/admin/{comment_id}", response_model=ApiResponse[None])

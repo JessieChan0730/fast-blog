@@ -1,6 +1,6 @@
 # fastapi-blog
 
-一个采用前后端分离架构的个人博客系统。后端基于 **FastAPI** 提供 RESTful API，前端使用 **Vue 3** 构建访客侧阅读界面，并规划独立的 CMS 控制台用于内容管理。
+一个采用前后端分离架构的个人博客系统。后端基于 **FastAPI** 提供 RESTful API，访客侧前端使用 **Vue 3** 构建阅读界面，管理侧提供独立的 **FastAPI Blog CMS** 控制台。
 
 ## 架构总览
 
@@ -32,6 +32,14 @@
 - **Vitest + happy-dom + @vue/test-utils** 单元测试
 - **ESLint + Prettier + Husky + lint-staged** 代码质量
 - **unplugin-auto-import** + **unplugin-vue-components** 自动注册
+
+### 管理后台 (blog-cms)
+
+- **Vue 3** + **Vite** + **TypeScript**
+- **TDesign Vue Next** 后台组件
+- **Pinia** + **Vue Router**
+- **Vben Admin** workspace 基础包
+- **pnpm workspace + Turbo** monorepo 工程化
 
 ## 仓库目录
 
@@ -69,12 +77,14 @@ fastapi-blog/
 │       ├── types/              # 全局 TS 类型
 │       └── utils/              # 纯函数工具
 │
-└── blog-cms/                   # 管理后台前端（规划中，目前为空）
+└── blog-cms/                   # 管理后台前端：FastAPI Blog CMS
+    └── apps/web-tdesign/       # CMS 应用入口：Vue 3 + Vite + TDesign
 ```
 
 > 各子项目内的开发约定与目录细则分别见：
 > - 后端：[`blog-api/CLAUDE.md`](./blog-api/CLAUDE.md)、[`blog-api/README.md`](./blog-api/README.md)
 > - 前端：[`blog-view/CLAUDE.md`](./blog-view/CLAUDE.md)
+> - 管理后台：[`blog-cms/CLAUDE.md`](./blog-cms/CLAUDE.md)、[`blog-cms/README.md`](./blog-cms/README.md)
 
 ## 当前进度
 
@@ -104,7 +114,14 @@ fastapi-blog/
 
 ### blog-cms (管理后台)
 
-🚧 规划中，尚未开始开发。
+已完成 `1.0.0-rc.1` 候选版：
+
+- 基础工程化：Vben Admin monorepo、Vue 3、Vite、TypeScript、TDesign Vue Next
+- 登录、刷新 token、动态 CMS 菜单、RBAC 权限控制
+- 内容管理：文章、分类、标签、评论列表 / 审核 / 回复 / 删除
+- 媒体与站点：照片墙、友链审核、主理人资料、站点配置、对象存储配置
+- 系统与运维：用户、角色、权限、通知、Redis 缓存、定时任务、日志、分析页
+- 生产构建：静态资源构建到 `apps/web-tdesign/dist`，默认通过 `/api` 对接后端
 
 ## 后续规划
 
@@ -126,15 +143,6 @@ fastapi-blog/
 - 移动端适配与无障碍细化
 - 性能优化：路由级懒加载、图片懒加载与占位
 
-### 管理后台 (blog-cms)
-
-- 选型与脚手架搭建（Vue 3 + Vite + 组件库）
-- 文章 / 分类 / 标签管理
-- 评论审核与敏感词词库管理
-- 照片墙、友链、站点配置可视化管理
-- 用户、角色、权限管理
-- 操作日志与数据看板
-
 ## 快速开始
 
 各子项目独立运行，详见对应目录下的 README：
@@ -145,12 +153,18 @@ cd blog-api
 uv sync
 APP_ENV=dev uv run alembic upgrade head
 APP_ENV=dev uv run python -m scripts.init
+APP_ENV=dev uv run python -m scripts.create_superuser
 APP_ENV=dev uv run fastapi dev src/main.py
 
 # 启动访客前端（默认 http://127.0.0.1:5173）
 cd blog-view
 pnpm install
 pnpm dev
+
+# 启动管理后台（默认 http://127.0.0.1:5999）
+cd blog-cms
+pnpm install
+pnpm dev:tdesign
 ```
 
 ## 许可协议

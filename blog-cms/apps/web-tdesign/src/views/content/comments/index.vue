@@ -31,6 +31,7 @@ import {
   deleteCommentAdminApi,
   listCommentsAdminApi,
   replyCommentAdminApi,
+  updateCommentStatusAdminApi,
 } from '#/api/core';
 import { $t } from '#/locales';
 
@@ -66,6 +67,7 @@ const replyDialogVisible = ref(false);
 const replying = ref<CommentAdminItemRaw | null>(null);
 const replySubmitting = ref(false);
 const replyForm = reactive({ content: '', subscribeReply: false });
+const reviewingIds = ref<Set<number>>(new Set());
 
 // Controlled tree expansion so the state survives `load()` reassigning items.
 const expandedTreeNodes = ref<(number | string)[]>([]);
@@ -74,12 +76,14 @@ const isSuper = computed(() => userStore.userRoles.includes('super'));
 const canReply = computed(
   () => accessStore.accessCodes.includes('comment:create') || isSuper.value,
 );
+const canReview = computed(
+  () => accessStore.accessCodes.includes('comment:update') || isSuper.value,
+);
 const canDelete = computed(
   () => accessStore.accessCodes.includes('comment:delete') || isSuper.value,
 );
 
-const statusOptions = computed(() => [
-  { label: $t('page.content.commentForm.statusAll'), value: '' },
+const moderationStatusOptions = computed(() => [
   {
     label: $t('page.content.commentForm.statusPending'),
     value: 'pending',
@@ -93,6 +97,11 @@ const statusOptions = computed(() => [
     value: 'rejected',
   },
   { label: $t('page.content.commentForm.statusSpam'), value: 'spam' },
+]);
+
+const statusOptions = computed(() => [
+  { label: $t('page.content.commentForm.statusAll'), value: '' },
+  ...moderationStatusOptions.value,
 ]);
 
 const columns = computed<PrimaryTableCol[]>(() => [
@@ -114,7 +123,7 @@ const columns = computed<PrimaryTableCol[]>(() => [
   {
     colKey: 'status',
     title: $t('page.content.commentForm.columns.status'),
-    width: 110,
+    width: 150,
   },
   {
     colKey: 'created_at',
@@ -179,6 +188,24 @@ function formatDate(value: null | string): string {
 
 function canReplyTo(row: CommentAdminItemRaw): boolean {
   return canReply.value && row.status !== 'rejected' && row.status !== 'spam';
+}
+
+function canSetStatus(row: CommentAdminItemRaw, status: CommentStatus): boolean {
+  return canReview.value && row.status !== status;
+}
+
+function isReviewing(row: CommentAdminItemRaw): boolean {
+  return reviewingIds.value.has(row.id);
+}
+
+function addReviewingId(id: number) {
+  reviewingIds.value = new Set([...reviewingIds.value, id]);
+}
+
+function removeReviewingId(id: number) {
+  const next = new Set(reviewingIds.value);
+  next.delete(id);
+  reviewingIds.value = next;
 }
 
 function commentAvatar(row: CommentAdminItemRaw): string {
@@ -343,6 +370,34 @@ async function handleDelete(row: CommentAdminItemRaw) {
   await load();
 }
 
+async function handleStatusUpdate(row: CommentAdminItemRaw, status: CommentStatus) {
+  if (!canSetStatus(row, status) || isReviewing(row)) return;
+  addReviewingId(row.id);
+  try {
+    const updated = await updateCommentStatusAdminApi(row.id, { status });
+    if (viewing.value?.id === updated.id) {
+      viewing.value = { ...viewing.value, ...updated };
+    }
+    message.success($t('page.content.commentForm.reviewSuccess'));
+    await load();
+  } catch (error: any) {
+    message.error(
+      String(
+        error?.response?.data?.err ??
+          error?.response?.data?.msg ??
+          error?.response?.data?.detail ??
+          error?.err ??
+          error?.msg ??
+          error?.detail ??
+          error?.message ??
+          $t('page.content.commentForm.reviewFailed'),
+      ),
+    );
+  } finally {
+    removeReviewingId(row.id);
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -475,8 +530,17 @@ onMounted(load);
       </template>
 
       <template #status="{ row }">
+        <TSelect
+          v-if="row?.status && canReview"
+          :disabled="isReviewing(row)"
+          :model-value="row.status"
+          :options="moderationStatusOptions"
+          class="w-32"
+          size="small"
+          @change="(value) => handleStatusUpdate(row, value as CommentStatus)"
+        />
         <TTag
-          v-if="row?.status"
+          v-else-if="row?.status"
           :theme="statusTheme(row.status)"
           size="small"
           variant="light"

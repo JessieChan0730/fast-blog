@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.apps.blog.models import Blog, BlogStat
 from src.apps.category.models import Category
 from src.apps.comment.models import Comment
-from src.apps.user.models import User
+from src.apps.user.models import Permission, Role, User
 from src.core.constants import BlogStatus, CategoryType, CommentStatus
 from src.core.security import create_access_token
 
@@ -29,6 +29,32 @@ def _find_admin_comment(items: list[dict], comment_id: int) -> dict | None:
         if found is not None:
             return found
     return None
+
+
+async def _make_user(
+    db_session: AsyncSession,
+    *,
+    is_super: bool = False,
+    permission_codes: list[str] | None = None,
+    username: str = "comment-user",
+) -> User:
+    permissions: list[Permission] = []
+    for code in permission_codes or []:
+        permission = Permission(code=code, name=code, group=code.split(":", 1)[0])
+        permissions.append(permission)
+    user = User(username=username, password_hash="hashed", is_super=is_super)
+    if permissions:
+        user.roles = [
+            Role(
+                code=f"{username}_role",
+                name=f"{username} role",
+                permissions=permissions,
+            )
+        ]
+    db_session.add(user)
+    await db_session.commit()
+    await db_session.refresh(user)
+    return user
 
 
 async def seed_comment_data(
@@ -551,3 +577,143 @@ async def test_admin_reply_to_child_with_missing_root_stays_visible_in_admin_lis
     assert list_response.status_code == 200
     top1 = next(item for item in list_response.json()["data"]["list"] if item["id"] == ids["top1"])
     assert _find_admin_comment([top1], reply["id"]) is not None
+
+
+async def test_update_admin_comment_status_requires_update_permission(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    ids = await seed_comment_data(db_session)
+    user = await _make_user(
+        db_session,
+        permission_codes=["comment:read"],
+        username="comment-reader",
+    )
+
+    response = await client.patch(
+        f"{API}/comments/admin/{ids['top_pending']}/status",
+        headers=_auth(user),
+        json={"status": CommentStatus.APPROVED},
+    )
+
+    assert response.status_code == 403
+
+
+async def test_update_admin_comment_status_updates_single_comment(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    ids = await seed_comment_data(db_session)
+    user = await _make_user(
+        db_session,
+        permission_codes=["comment:update"],
+        username="comment-reviewer",
+    )
+
+    response = await client.patch(
+        f"{API}/comments/admin/{ids['top_pending']}/status",
+        headers=_auth(user),
+        json={"status": CommentStatus.APPROVED},
+    )
+
+    assert response.status_code == 200
+    body = response.json()["data"]
+    assert body["id"] == ids["top_pending"]
+    assert body["status"] == CommentStatus.APPROVED
+    db_row = await db_session.get(Comment, ids["top_pending"])
+    assert db_row is not None
+    assert db_row.status == CommentStatus.APPROVED
+
+
+async def test_update_admin_comment_status_rejected_and_spam_hide_from_public_list(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    ids = await seed_comment_data(db_session)
+    user = await _make_user(
+        db_session,
+        permission_codes=["comment:update"],
+        username="comment-hider",
+    )
+
+    reject_response = await client.patch(
+        f"{API}/comments/admin/{ids['top_pending']}/status",
+        headers=_auth(user),
+        json={"status": CommentStatus.REJECTED},
+    )
+    assert reject_response.status_code == 200
+
+    public_response = await client.get(f"{API}/blogs/{ids['primary']}/comments")
+    assert public_response.status_code == 200
+    returned_ids = [item["id"] for item in public_response.json()["data"]["list"]]
+    assert ids["top_pending"] not in returned_ids
+
+    spam_response = await client.patch(
+        f"{API}/comments/admin/{ids['top_pending']}/status",
+        headers=_auth(user),
+        json={"status": CommentStatus.SPAM},
+    )
+    assert spam_response.status_code == 200
+
+    restore_response = await client.patch(
+        f"{API}/comments/admin/{ids['top_pending']}/status",
+        headers=_auth(user),
+        json={"status": CommentStatus.APPROVED},
+    )
+    assert restore_response.status_code == 200
+
+    restored_public = await client.get(f"{API}/blogs/{ids['primary']}/comments")
+    restored_ids = [item["id"] for item in restored_public.json()["data"]["list"]]
+    assert ids["top_pending"] in restored_ids
+
+
+async def test_update_admin_comment_status_does_not_cascade_to_children(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    ids = await seed_comment_data(db_session)
+    user = await _make_user(
+        db_session,
+        permission_codes=["comment:update"],
+        username="comment-noncascade",
+    )
+
+    response = await client.patch(
+        f"{API}/comments/admin/{ids['top1']}/status",
+        headers=_auth(user),
+        json={"status": CommentStatus.REJECTED},
+    )
+
+    assert response.status_code == 200
+    reply = await db_session.get(Comment, ids["reply1"])
+    pending_reply = await db_session.get(Comment, ids["reply_pending"])
+    assert reply is not None
+    assert pending_reply is not None
+    assert reply.status == CommentStatus.APPROVED
+    assert pending_reply.status == CommentStatus.PENDING
+
+
+async def test_update_admin_comment_status_rejects_missing_or_invalid_status(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    ids = await seed_comment_data(db_session)
+    user = await _make_user(
+        db_session,
+        permission_codes=["comment:update"],
+        username="comment-invalid-reviewer",
+    )
+
+    missing = await client.patch(
+        f"{API}/comments/admin/999999/status",
+        headers=_auth(user),
+        json={"status": CommentStatus.APPROVED},
+    )
+    assert missing.status_code == 404
+
+    invalid = await client.patch(
+        f"{API}/comments/admin/{ids['top_pending']}/status",
+        headers=_auth(user),
+        json={"status": "deleted"},
+    )
+    assert invalid.status_code == 422

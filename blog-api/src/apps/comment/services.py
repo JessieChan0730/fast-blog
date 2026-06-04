@@ -377,6 +377,18 @@ async def create_admin_reply(
     return reply
 
 
+async def update_comment_status(
+    db: AsyncSession,
+    comment: Comment,
+    status: str,
+) -> Comment:
+    """Update one comment's moderation status without touching descendants."""
+    comment.status = status
+    await db.commit()
+    await db.refresh(comment)
+    return comment
+
+
 _REPLY_EXCERPT_MAX = 280
 
 
