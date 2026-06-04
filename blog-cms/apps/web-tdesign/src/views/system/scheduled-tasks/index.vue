@@ -11,7 +11,7 @@ import type {
 import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
-import { RotateCw } from '@vben/icons';
+import { ArrowLeft, RotateCw } from '@vben/icons';
 import { useAccessStore, useUserStore } from '@vben/stores';
 
 import {
@@ -90,7 +90,6 @@ const runsSize = ref(20);
 const runsTotal = ref(0);
 const runsStatusFilter = ref('');
 
-const runDetailVisible = ref(false);
 const selectedRun = ref<null | ScheduledTaskRunRaw>(null);
 
 const form = reactive<ScheduledTaskFormState>({
@@ -121,6 +120,10 @@ const canExecute = computed(
 const drawerTitle = computed(() =>
   editingId.value === null ? '新建定时任务' : `编辑定时任务 #${editingId.value}`,
 );
+const runsDrawerTitle = computed(() => {
+  if (selectedRun.value) return `执行详情 #${selectedRun.value.id}`;
+  return runsTask.value ? `执行记录：${runsTask.value.name}` : '执行记录';
+});
 
 const statusOptions = [
   { label: '全部状态', value: '' },
@@ -430,7 +433,8 @@ async function handleRun(row: ScheduledTaskSummaryRaw) {
   try {
     const run = await runScheduledTaskApi(row.id);
     selectedRun.value = run;
-    runDetailVisible.value = true;
+    runsTask.value = row;
+    runsDrawerVisible.value = true;
     if (run.status === 'success') {
       message.success('定时任务执行完成');
     } else if (run.status === 'skipped') {
@@ -469,10 +473,20 @@ async function loadRuns() {
 
 function openRuns(row: ScheduledTaskSummaryRaw) {
   runsTask.value = row;
+  selectedRun.value = null;
   runsPage.value = 1;
   runsStatusFilter.value = '';
   runsDrawerVisible.value = true;
   loadRuns();
+}
+
+function closeRunsDrawer() {
+  runsDrawerVisible.value = false;
+  selectedRun.value = null;
+}
+
+function backToRuns() {
+  selectedRun.value = null;
 }
 
 function handleRunFilterChange() {
@@ -488,7 +502,6 @@ function handleRunPageChange(info: { current: number; pageSize: number }) {
 
 function openRunDetail(row: ScheduledTaskRunRaw) {
   selectedRun.value = row;
-  runDetailVisible.value = true;
 }
 
 onMounted(load);
@@ -714,84 +727,27 @@ onMounted(load);
 
     <TDrawer
       :close-btn="true"
-      :header="runsTask ? `执行记录：${runsTask.name}` : '执行记录'"
       :visible="runsDrawerVisible"
       size="920px"
-      @close="runsDrawerVisible = false"
+      @close="closeRunsDrawer"
     >
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <span class="text-muted-foreground whitespace-nowrap text-sm">状态</span>
-          <TSelect
-            v-model="runsStatusFilter"
-            :options="runStatusOptions"
-            class="w-32"
-            @change="handleRunFilterChange"
-          />
-        </div>
-        <TButton :loading="runsLoading" variant="outline" @click="loadRuns">
-          <template #icon>
-            <RotateCw class="size-4" />
-          </template>
-          刷新
-        </TButton>
-      </div>
-
-      <TPrimaryTable
-        :columns="runColumns"
-        :data="runs"
-        :loading="runsLoading"
-        :pagination="{
-          current: runsPage,
-          pageSize: runsSize,
-          showJumper: true,
-          showPageSize: true,
-          total: runsTotal,
-        }"
-        row-key="id"
-        size="small"
-        vertical-align="middle"
-        @page-change="handleRunPageChange"
-      >
-        <template #trigger_type="{ row }">
-          <span>{{ triggerLabel(row.trigger_type) }}</span>
-        </template>
-
-        <template #status="{ row }">
-          <TTag :theme="runStatusTheme(row.status)" size="small" variant="light">
-            {{ runStatusLabel(row.status) }}
-          </TTag>
-        </template>
-
-        <template #started_at="{ row }">
-          <span class="text-xs">{{ formatDate(row.started_at) }}</span>
-        </template>
-
-        <template #duration_ms="{ row }">
-          <span class="font-mono text-xs">{{ formatDuration(row.duration_ms) }}</span>
-        </template>
-
-        <template #error="{ row }">
-          <span class="block truncate text-xs">
-            {{ row.error || row.stderr || '-' }}
-          </span>
-        </template>
-
-        <template #actions="{ row }">
-          <TButton size="small" theme="primary" variant="text" @click="openRunDetail(row)">
-            详情
+      <template #header>
+        <div class="flex min-w-0 items-center gap-2">
+          <TButton
+            v-if="selectedRun"
+            shape="square"
+            size="small"
+            variant="text"
+            @click="backToRuns"
+          >
+            <template #icon>
+              <ArrowLeft class="size-4" />
+            </template>
           </TButton>
-        </template>
-      </TPrimaryTable>
-    </TDrawer>
+          <span class="truncate">{{ runsDrawerTitle }}</span>
+        </div>
+      </template>
 
-    <TDrawer
-      :close-btn="true"
-      :header="selectedRun ? `执行详情 #${selectedRun.id}` : '执行详情'"
-      :visible="runDetailVisible"
-      size="720px"
-      @close="runDetailVisible = false"
-    >
       <div v-if="selectedRun" class="space-y-4 text-sm">
         <div class="flex flex-wrap items-center gap-2">
           <TTag :theme="runStatusTheme(selectedRun.status)" variant="light">
@@ -842,6 +798,73 @@ onMounted(load);
           <pre class="run-output">{{ selectedRun.error || '-' }}</pre>
         </div>
       </div>
+
+      <template v-else>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-muted-foreground whitespace-nowrap text-sm">状态</span>
+            <TSelect
+              v-model="runsStatusFilter"
+              :options="runStatusOptions"
+              class="w-32"
+              @change="handleRunFilterChange"
+            />
+          </div>
+          <TButton :loading="runsLoading" variant="outline" @click="loadRuns">
+            <template #icon>
+              <RotateCw class="size-4" />
+            </template>
+            刷新
+          </TButton>
+        </div>
+
+        <TPrimaryTable
+          :columns="runColumns"
+          :data="runs"
+          :loading="runsLoading"
+          :pagination="{
+            current: runsPage,
+            pageSize: runsSize,
+            showJumper: true,
+            showPageSize: true,
+            total: runsTotal,
+          }"
+          row-key="id"
+          size="small"
+          vertical-align="middle"
+          @page-change="handleRunPageChange"
+        >
+          <template #trigger_type="{ row }">
+            <span>{{ triggerLabel(row.trigger_type) }}</span>
+          </template>
+
+          <template #status="{ row }">
+            <TTag :theme="runStatusTheme(row.status)" size="small" variant="light">
+              {{ runStatusLabel(row.status) }}
+            </TTag>
+          </template>
+
+          <template #started_at="{ row }">
+            <span class="text-xs">{{ formatDate(row.started_at) }}</span>
+          </template>
+
+          <template #duration_ms="{ row }">
+            <span class="font-mono text-xs">{{ formatDuration(row.duration_ms) }}</span>
+          </template>
+
+          <template #error="{ row }">
+            <span class="block truncate text-xs">
+              {{ row.error || row.stderr || '-' }}
+            </span>
+          </template>
+
+          <template #actions="{ row }">
+            <TButton size="small" theme="primary" variant="text" @click="openRunDetail(row)">
+              详情
+            </TButton>
+          </template>
+        </TPrimaryTable>
+      </template>
     </TDrawer>
   </Page>
 </template>
