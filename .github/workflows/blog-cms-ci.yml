@@ -1,0 +1,48 @@
+name: blog-cms CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'blog-cms/**'
+      - '.github/workflows/blog-cms-ci.yml'
+  pull_request:
+    paths:
+      - 'blog-cms/**'
+      - '.github/workflows/blog-cms-ci.yml'
+
+defaults:
+  run:
+    working-directory: blog-cms
+
+jobs:
+  quality:
+    name: check web-tdesign / test / build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.19.0'
+          cache: 'pnpm'
+          cache-dependency-path: blog-cms/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Web tdesign checks
+        run: pnpm run check:tdesign
+
+      - name: Web tdesign tests
+        run: pnpm run test:tdesign
+
+      - name: Build
+        run: pnpm build:tdesign

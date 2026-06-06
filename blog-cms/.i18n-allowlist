@@ -1,0 +1,29 @@
+# Existing files with hardcoded CJK text.
+# New source files should not be added here unless there is a temporary reason.
+# Move user-visible text to locale files, then remove paths from this list.
+
+apps/web-tdesign/src/views/_core/profile/base-setting.vue
+apps/web-tdesign/src/views/_core/profile/index.vue
+apps/web-tdesign/src/views/_core/profile/notification-setting.vue
+apps/web-tdesign/src/views/_core/profile/password-setting.vue
+apps/web-tdesign/src/views/_core/profile/security-setting.vue
+apps/web-tdesign/src/views/content/articles/edit.vue
+apps/web-tdesign/src/views/content/categories/index.vue
+apps/web-tdesign/src/views/content/tags/index.vue
+apps/web-tdesign/src/views/dashboard/analytics/analytics-visits.vue
+apps/web-tdesign/src/views/dashboard/analytics/analytics-visits-data.vue
+apps/web-tdesign/src/views/dashboard/analytics/analytics-visits-sales.vue
+apps/web-tdesign/src/views/dashboard/analytics/analytics-visits-source.vue
+apps/web-tdesign/src/views/dashboard/analytics/index.vue
+apps/web-tdesign/src/views/dashboard/workspace/index.vue
+apps/web-tdesign/src/views/logs/exceptions/index.vue
+apps/web-tdesign/src/views/logs/logins/index.vue
+apps/web-tdesign/src/views/logs/operations/index.vue
+apps/web-tdesign/src/views/logs/visitors/index.vue
+apps/web-tdesign/src/views/system/cms-menus/index.vue
+apps/web-tdesign/src/views/system/notifications/index.vue
+apps/web-tdesign/src/views/system/permissions/index.vue
+apps/web-tdesign/src/views/system/redis-cache/index.vue
+apps/web-tdesign/src/views/system/roles/index.vue
+apps/web-tdesign/src/views/system/scheduled-tasks/index.vue
+apps/web-tdesign/src/views/system/users/index.vue
