@@ -172,7 +172,7 @@ async def test_scheduled_task_rejects_invalid_cron(
     )
 
     assert response.status_code == 400
-    assert "5 fields" in response.json()["err"]
+    assert "5 个字段" in response.json()["err"]
 
 
 async def test_scheduled_task_runner_rejects_imports(

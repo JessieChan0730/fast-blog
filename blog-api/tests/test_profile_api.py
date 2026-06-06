@@ -143,6 +143,18 @@ async def test_get_profile_returns_404_when_missing(
 ) -> None:
     response = await client.get("/api/v1/profile")
     assert response.status_code == 404
+    assert response.json() == {"code": 404, "err": "个人资料未配置"}
+
+
+async def test_get_profile_error_uses_english_accept_language(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    response = await client.get(
+        "/api/v1/profile",
+        headers={"Accept-Language": "en-US,en;q=0.9"},
+    )
+
+    assert response.status_code == 404
     assert response.json() == {"code": 404, "err": "Profile not configured"}
 
 
@@ -363,7 +375,7 @@ async def test_patch_profile_returns_404_when_not_configured(
     )
 
     assert response.status_code == 404
-    assert response.json() == {"code": 404, "err": "Profile not configured"}
+    assert response.json() == {"code": 404, "err": "个人资料未配置"}
 
 
 async def test_patch_profile_requires_auth(client: AsyncClient, db_session: AsyncSession) -> None:

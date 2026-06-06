@@ -6,6 +6,8 @@ from enum import Enum
 
 from pydantic import BaseModel
 
+from src.core.i18n import t
+
 
 # code and message enum
 class ApiStatus(Enum):
@@ -46,7 +48,7 @@ def _response[T](
 ) -> ApiResponse[T]:
     return ApiResponse(
         code=status.code,
-        msg=msg or message or status.msg,
+        msg=t(msg or message or status.msg),
         data=data,
     )
 

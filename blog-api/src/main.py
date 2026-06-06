@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -13,6 +13,7 @@ import src.registry  # noqa: F401  -- load every models module so cross-app rela
 from src.api import api_router
 from src.core.config import settings
 from src.core.exception_handlers import register_exception_handlers
+from src.core.i18n import parse_accept_language, reset_locale, set_locale
 from src.core.redis import close_redis, init_redis
 from src.core.sensitive_words import get_sensitive_word_filter
 
@@ -48,6 +49,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def locale_middleware(request: Request, call_next) -> Response:
+    token = set_locale(parse_accept_language(request.headers.get("accept-language")))
+    try:
+        return await call_next(request)
+    finally:
+        reset_locale(token)
+
 
 # Static files; resolve relative paths from the backend project root so the
 # mounted directory does not depend on where uvicorn was launched from.
