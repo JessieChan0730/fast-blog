@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { useTranslation } from 'i18next-vue'
+
 interface Props {
   title?: string
   description?: string
 }
-withDefaults(defineProps<Props>(), {
-  title: '暂无内容',
-})
+defineProps<Props>()
+
+const { t } = useTranslation()
 </script>
 
 <template>
@@ -26,7 +28,7 @@ withDefaults(defineProps<Props>(), {
       </svg>
     </div>
     <h3 class="text-sm font-medium text-fg">
-      {{ title }}
+      {{ title ?? t('common.emptyContent') }}
     </h3>
     <p v-if="description" class="mt-1 text-xs text-fg-muted">
       {{ description }}

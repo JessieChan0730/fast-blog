@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { onKeyStroke } from '@vueuse/core'
+import { useTranslation } from 'i18next-vue'
 import { useRouter } from 'vue-router'
 
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -10,6 +11,7 @@ import type { BlogSearchResult } from '@/types/blog'
 
 const app = useAppStore()
 const router = useRouter()
+const { t } = useTranslation()
 const open = computed({
   get: () => app.searchOpen,
   set: (v) => (v ? app.openSearch() : app.closeSearch()),
@@ -117,7 +119,7 @@ onUnmounted(() => {
 <template>
   <BaseDialog
     v-model="open"
-    title="搜索博客"
+    :title="t('search.title')"
     size="md"
     mobile-variant="fullscreen"
     panel-class="md:!rounded-lg"
@@ -146,7 +148,7 @@ onUnmounted(() => {
           aria-controls="search-result-list"
           :aria-expanded="posts.length > 0"
           :aria-activedescendant="activeResultId"
-          placeholder="输入关键词..."
+          :placeholder="t('search.placeholder')"
           class="flex-1 bg-transparent py-3 pl-[5px] pr-4 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
           @keydown="onSearchKeydown"
         />
@@ -157,7 +159,7 @@ onUnmounted(() => {
         :class="{ 'min-h-24': keyword.trim() }"
       >
         <p v-if="!keyword.trim()" class="px-1 text-xs text-fg-subtle">
-          输入博客标题或摘要关键词，下面会实时显示搜索结果。
+          {{ t('search.idle') }}
         </p>
 
         <div
@@ -175,11 +177,11 @@ onUnmounted(() => {
             class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
             aria-hidden="true"
           />
-          正在搜索...
+          {{ t('search.loading') }}
         </div>
 
         <p v-else-if="result && !posts.length" class="px-1 py-4 text-xs text-fg-subtle">
-          没有找到匹配的博客。
+          {{ t('search.empty') }}
         </p>
 
         <ul

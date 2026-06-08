@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch } from 'vue'
+import { useTranslation } from 'i18next-vue'
 
 interface Props {
   modelValue: boolean
@@ -10,8 +11,11 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   closeOnBackdrop: true,
+  panelClass: undefined,
+  title: undefined,
 })
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
+const { t } = useTranslation()
 
 function close() {
   emit('update:modelValue', false)
@@ -55,7 +59,7 @@ watch(
             <button
               type="button"
               class="-mr-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg"
-              aria-label="Close drawer"
+              :aria-label="t('common.closeDrawer')"
               @click="close"
             >
               <svg

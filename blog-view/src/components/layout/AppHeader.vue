@@ -135,7 +135,7 @@ function openMobileSearch() {
         <button
           class="inline-flex h-9 w-9 items-center justify-center rounded-full text-fg-muted ring-1 ring-border/60 transition-colors hover:bg-bg-subtle hover:text-fg hover:ring-border lg:hidden"
           :aria-expanded="mobileMenuOpen"
-          aria-label="Toggle navigation"
+          :aria-label="t('common.toggleNavigation')"
           @click="mobileMenuOpen = !mobileMenuOpen"
         >
           <svg
@@ -176,7 +176,7 @@ function openMobileSearch() {
         class="absolute inset-x-0 top-full max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-border-subtle bg-bg shadow-island lg:hidden"
       >
         <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-          <nav class="grid gap-1" aria-label="Mobile navigation">
+          <nav class="grid gap-1" :aria-label="t('common.mobileNavigation')">
             <RouterLink
               v-for="item in navItems"
               :key="item.key"

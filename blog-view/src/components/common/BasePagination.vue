@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useTranslation } from 'i18next-vue'
 
 interface Props {
   modelValue: number
@@ -10,6 +11,7 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), { pageSize: 10, siblings: 1 })
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
+const { t } = useTranslation()
 
 const totalPages = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
 
@@ -36,11 +38,11 @@ function go(p: number) {
 </script>
 
 <template>
-  <nav class="flex items-center gap-3 text-sm" aria-label="Pagination">
+  <nav class="flex items-center gap-3 text-sm" :aria-label="t('common.pagination')">
     <button
       class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg hover:ring-fg/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-fg-muted disabled:hover:ring-border"
       :disabled="modelValue === 1"
-      aria-label="Previous page"
+      :aria-label="t('common.previousPage')"
       @click="go(modelValue - 1)"
     >
       <svg
@@ -72,7 +74,7 @@ function go(p: number) {
     <button
       class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg hover:ring-fg/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-fg-muted disabled:hover:ring-border"
       :disabled="modelValue === totalPages"
-      aria-label="Next page"
+      :aria-label="t('common.nextPage')"
       @click="go(modelValue + 1)"
     >
       <svg

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import { useTranslation } from 'i18next-vue'
 import type { BlogPost } from '@/types/blog'
+
+const { t } = useTranslation()
 
 defineProps<{
   list: BlogPost[]
@@ -11,7 +14,7 @@ defineProps<{
 <template>
   <section v-if="list.length">
     <h3 class="mb-4 text-sm font-bold text-fg">
-      {{ title ?? '同类文章' }}
+      {{ title ?? t('blog.relatedTitle') }}
     </h3>
     <ul class="space-y-1.5">
       <li v-for="p in list" :key="p.id">
