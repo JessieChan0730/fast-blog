@@ -53,7 +53,12 @@ const columns: PrimaryTableCol[] = [
     title: $t('page.logs.operationForm.userId'),
     width: 76,
   },
-  { colKey: 'ip', ellipsis: true, title: 'IP', width: 120 },
+  {
+    colKey: 'ip',
+    ellipsis: true,
+    title: $t('page.logs.common.ip'),
+    width: 120,
+  },
   {
     colKey: 'module',
     ellipsis: true,
@@ -258,7 +263,7 @@ onMounted(load);
           <span class="text-muted-foreground">{{ $t('page.logs.operationForm.userId') }}</span>
           <span class="font-mono">{{ viewing.user_id || '-' }}</span>
 
-          <span class="text-muted-foreground">IP</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.common.ip') }}</span>
           <span class="font-mono">{{ viewing.ip || '-' }}</span>
 
           <span class="text-muted-foreground">{{ $t('page.logs.operationForm.module') }}</span>

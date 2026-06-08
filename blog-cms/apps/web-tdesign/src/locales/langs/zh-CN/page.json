@@ -639,6 +639,8 @@
       "fieldTitle": "菜单标题",
       "titlePlaceholder": "请输入菜单标题",
       "titleRequired": "请输入菜单标题",
+      "fieldEnTitle": "英文标题",
+      "enTitlePlaceholder": "请输入英文标题，可留空",
       "fieldIcon": "图标",
       "iconPlaceholder": "例如 lucide:route，可留空",
       "fieldOrder": "排序",
@@ -716,6 +718,7 @@
       "columnTimeout": "超时",
       "columnUpdatedAt": "更新时间",
       "actions": "操作",
+      "runId": "执行ID",
       "runColumnTrigger": "触发",
       "startedAt": "开始时间",
       "duration": "耗时",
@@ -825,6 +828,10 @@
     }
   },
   "logs": {
+    "common": {
+      "ip": "IP",
+      "userAgent": "User-Agent"
+    },
     "loginForm": {
       "title": "登录日志",
       "user": "用户",

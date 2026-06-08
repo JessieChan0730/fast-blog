@@ -211,7 +211,7 @@ const columns: PrimaryTableCol[] = [
 ];
 
 const runColumns: PrimaryTableCol[] = [
-  { colKey: 'id', title: 'Run ID', width: 90 },
+  { colKey: 'id', title: $t('page.system.scheduledTaskForm.runId'), width: 90 },
   {
     colKey: 'trigger_type',
     title: $t('page.system.scheduledTaskForm.runColumnTrigger'),

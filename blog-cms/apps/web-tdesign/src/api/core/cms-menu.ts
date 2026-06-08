@@ -3,6 +3,7 @@ import type { RouteRecordStringComponent } from '@vben/types';
 import type { PermissionRaw } from './permission';
 
 import { requestClient } from '#/api/request';
+import { registerCmsRouteTitles } from '#/locales/cms-route-title';
 
 export interface CmsMenuRaw {
   access_codes: string[];
@@ -11,6 +12,7 @@ export interface CmsMenuRaw {
   component: null | string;
   created_at: string;
   enabled: boolean;
+  en_title: null | string;
   hide_in_menu: boolean;
   icon: null | string;
   id: number;
@@ -27,6 +29,7 @@ export interface UpdateCmsMenuPayload {
   access_codes?: string[];
   affix_tab?: boolean;
   enabled?: boolean;
+  en_title?: null | string;
   hide_in_menu?: boolean;
   icon?: null | string;
   keep_alive?: boolean;
@@ -37,7 +40,10 @@ export interface UpdateCmsMenuPayload {
 export async function fetchCmsMenuRoutesApi(): Promise<
   RouteRecordStringComponent[]
 > {
-  return requestClient.get<RouteRecordStringComponent[]>('/cms-menus/my');
+  const routes = await requestClient.get<RouteRecordStringComponent[]>(
+    '/cms-menus/my',
+  );
+  return registerCmsRouteTitles(routes);
 }
 
 export async function listCmsMenusApi(): Promise<CmsMenuRaw[]> {

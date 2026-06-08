@@ -1,10 +1,16 @@
 export type SupportedLanguagesType = 'en-US' | 'zh-CN';
 
-export type ImportLocaleFn = () => Promise<{ default: Record<string, string> }>;
+export type LocaleMessageValue = LocaleMessages | string;
+
+export interface LocaleMessages {
+  [key: string]: LocaleMessageValue;
+}
+
+export type ImportLocaleFn = () => Promise<{ default: LocaleMessages }>;
 
 export type LoadMessageFn = (
   lang: SupportedLanguagesType,
-) => Promise<Record<string, string> | undefined>;
+) => Promise<LocaleMessages | undefined>;
 
 export interface LocaleSetupOptions {
   /**

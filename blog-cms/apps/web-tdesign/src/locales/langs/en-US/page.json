@@ -639,6 +639,8 @@
       "fieldTitle": "Menu title",
       "titlePlaceholder": "Please enter a menu title",
       "titleRequired": "Please enter a menu title",
+      "fieldEnTitle": "English title",
+      "enTitlePlaceholder": "Enter an English title (optional)",
       "fieldIcon": "Icon",
       "iconPlaceholder": "e.g. lucide:route (optional)",
       "fieldOrder": "Order",
@@ -716,6 +718,7 @@
       "columnTimeout": "Timeout",
       "columnUpdatedAt": "Updated at",
       "actions": "Actions",
+      "runId": "Run ID",
       "runColumnTrigger": "Trigger",
       "startedAt": "Started at",
       "duration": "Duration",
@@ -825,6 +828,10 @@
     }
   },
   "logs": {
+    "common": {
+      "ip": "IP",
+      "userAgent": "User-Agent"
+    },
     "loginForm": {
       "title": "Login Logs",
       "user": "User",

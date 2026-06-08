@@ -47,7 +47,7 @@ const columns: PrimaryTableCol[] = [
     title: $t('page.logs.exceptionForm.columnStatus'),
     width: 90,
   },
-  { colKey: 'ip', title: 'IP', width: 140 },
+  { colKey: 'ip', title: $t('page.logs.common.ip'), width: 140 },
   {
     colKey: 'method',
     title: $t('page.logs.exceptionForm.columnMethod'),
@@ -237,10 +237,10 @@ onMounted(load);
           <span class="text-muted-foreground">{{ $t('page.logs.exceptionForm.fieldQuery') }}</span>
           <span class="break-all font-mono">{{ viewing.query_string || '-' }}</span>
 
-          <span class="text-muted-foreground">IP</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.common.ip') }}</span>
           <span class="font-mono">{{ viewing.ip || '-' }}</span>
 
-          <span class="text-muted-foreground">User-Agent</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.common.userAgent') }}</span>
           <span class="break-all font-mono text-xs">{{ viewing.user_agent || '-' }}</span>
         </div>
 

@@ -42,7 +42,7 @@ const canDelete = computed(
 
 const columns: PrimaryTableCol[] = [
   { colKey: 'id', title: $t('page.logs.visitorForm.columnId'), width: 90 },
-  { colKey: 'ip', title: 'IP', width: 140 },
+  { colKey: 'ip', title: $t('page.logs.common.ip'), width: 140 },
   {
     colKey: 'path',
     title: $t('page.logs.visitorForm.columnPath'),
@@ -128,7 +128,9 @@ onMounted(load);
   <Page :title="$t('page.logs.visitorForm.title')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
-        <span class="text-muted-foreground whitespace-nowrap text-sm">IP</span>
+        <span class="text-muted-foreground whitespace-nowrap text-sm">{{
+          $t('page.logs.common.ip')
+        }}</span>
         <TInput
           v-model="ipFilter"
           class="w-40"
@@ -227,7 +229,7 @@ onMounted(load);
           <span class="text-muted-foreground">{{ $t('page.logs.visitorForm.fieldPath') }}</span>
           <span class="break-all font-mono">{{ viewing.path || '-' }}</span>
 
-          <span class="text-muted-foreground">IP</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.common.ip') }}</span>
           <span class="font-mono">{{ viewing.ip || '-' }}</span>
 
           <span class="text-muted-foreground">{{ $t('page.logs.visitorForm.referer') }}</span>
@@ -235,7 +237,7 @@ onMounted(load);
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">User-Agent</div>
+          <div class="text-muted-foreground mb-1">{{ $t('page.logs.common.userAgent') }}</div>
           <div class="whitespace-pre-wrap break-all rounded border p-3 font-mono text-xs">
             {{ viewing.user_agent || '-' }}
           </div>

@@ -50,14 +50,18 @@ const successOptions = [
 const columns: PrimaryTableCol[] = [
   { colKey: 'id', title: $t('page.logs.loginForm.columnId'), width: 90 },
   { colKey: 'username', title: $t('page.logs.loginForm.user'), minWidth: 150 },
-  { colKey: 'ip', title: 'IP', width: 140 },
+  { colKey: 'ip', title: $t('page.logs.common.ip'), width: 140 },
   { colKey: 'success', title: $t('page.logs.loginForm.result'), width: 100 },
   {
     colKey: 'reason',
     title: $t('page.logs.loginForm.reason'),
     minWidth: 180,
   },
-  { colKey: 'user_agent', title: 'User-Agent', minWidth: 260 },
+  {
+    colKey: 'user_agent',
+    title: $t('page.logs.common.userAgent'),
+    minWidth: 260,
+  },
   { colKey: 'created_at', title: $t('page.logs.loginForm.columnTime'), width: 180 },
   {
     colKey: 'actions',
@@ -234,7 +238,7 @@ onMounted(load);
           <span class="text-muted-foreground">{{ $t('page.logs.loginForm.fieldUserId') }}</span>
           <span class="font-mono">{{ viewing.user_id || '-' }}</span>
 
-          <span class="text-muted-foreground">IP</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.common.ip') }}</span>
           <span class="font-mono">{{ viewing.ip || '-' }}</span>
 
           <span class="text-muted-foreground">{{ $t('page.logs.loginForm.reason') }}</span>
@@ -242,7 +246,7 @@ onMounted(load);
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">User-Agent</div>
+          <div class="text-muted-foreground mb-1">{{ $t('page.logs.common.userAgent') }}</div>
           <div class="whitespace-pre-wrap break-all rounded border p-3 font-mono text-xs">
             {{ viewing.user_agent || '-' }}
           </div>

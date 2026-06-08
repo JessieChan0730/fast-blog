@@ -55,6 +55,7 @@ interface CmsMenuFormState {
   access_codes: string[];
   affix_tab: boolean;
   enabled: boolean;
+  en_title: string;
   hide_in_menu: boolean;
   icon: string;
   keep_alive: boolean;
@@ -66,6 +67,7 @@ const form = reactive<CmsMenuFormState>({
   access_codes: [],
   affix_tab: false,
   enabled: true,
+  en_title: '',
   hide_in_menu: false,
   icon: '',
   keep_alive: false,
@@ -168,6 +170,7 @@ function resetForm(row: CmsMenuRaw) {
   form.access_codes = [...row.access_codes];
   form.affix_tab = row.affix_tab;
   form.enabled = row.enabled;
+  form.en_title = row.en_title ?? '';
   form.hide_in_menu = row.hide_in_menu;
   form.icon = row.icon ?? '';
   form.keep_alive = row.keep_alive;
@@ -213,6 +216,7 @@ async function handleSave() {
       access_codes: form.access_codes ?? [],
       affix_tab: !!form.affix_tab,
       enabled: !!form.enabled,
+      en_title: form.en_title?.trim() || null,
       hide_in_menu: !!form.hide_in_menu,
       icon: form.icon?.trim() || null,
       keep_alive: !!form.keep_alive,
@@ -264,7 +268,7 @@ onMounted(load);
           <div class="flex min-w-0 flex-col gap-1">
             <span class="truncate font-medium">{{ row.title }}</span>
             <span class="text-muted-foreground truncate text-xs">
-              {{ row.name }}
+              {{ row.en_title ? `${row.name} · ${row.en_title}` : row.name }}
             </span>
           </div>
         </div>
@@ -355,6 +359,16 @@ onMounted(load);
           <TInput
             v-model="form.title"
             :placeholder="$t('page.system.cmsMenuForm.titlePlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem
+          :label="$t('page.system.cmsMenuForm.fieldEnTitle')"
+          name="en_title"
+        >
+          <TInput
+            v-model="form.en_title"
+            :placeholder="$t('page.system.cmsMenuForm.enTitlePlaceholder')"
           />
         </TFormItem>
 
