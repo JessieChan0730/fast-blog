@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class CmsRouteMeta(BaseModel):
     title: str
+    enTitle: str | None = None
     accessCodes: list[str] | None = None
     affixTab: bool | None = None
     hideInMenu: bool | None = None
@@ -32,6 +33,7 @@ class CmsMenuRead(BaseModel):
     path: str
     component: str | None = None
     title: str
+    en_title: str | None = None
     icon: str | None = None
     order: int
     enabled: bool
@@ -48,6 +50,7 @@ class CmsMenuRead(BaseModel):
 
 class CmsMenuUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=64)
+    en_title: str | None = Field(default=None, max_length=64)
     icon: str | None = Field(default=None, max_length=128)
     order: int | None = None
     enabled: bool | None = None

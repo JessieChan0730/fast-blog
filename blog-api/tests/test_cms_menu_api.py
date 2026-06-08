@@ -47,6 +47,7 @@ async def _seed_menus(db: AsyncSession) -> None:
                 path="/analytics",
                 component="/dashboard/analytics/index.vue",
                 title="Analytics",
+                en_title="Analytics EN",
                 icon="lucide:area-chart",
                 affix_tab=True,
                 access_codes=[],
@@ -224,6 +225,7 @@ async def test_user_without_business_permissions_still_receives_open_dashboard(
     assert [item["name"] for item in body] == ["Dashboard"]
     assert body[0]["children"][0]["name"] == "Analytics"
     assert body[0]["children"][0]["meta"]["affixTab"] is True
+    assert body[0]["children"][0]["meta"]["enTitle"] == "Analytics EN"
 
 
 async def test_user_without_cms_menu_permission_does_not_receive_route_management(
@@ -377,6 +379,32 @@ async def test_update_cms_menu_updates_allowed_fields(
     assert body["access_codes"] == [Permissions.CMS_MENU_READ]
 
 
+async def test_update_cms_menu_updates_en_title(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await _seed_menus(db_session)
+    user = await _make_user(
+        db_session,
+        username="en-title-editor",
+        permission_codes=[Permissions.CMS_MENU_UPDATE, Permissions.CMS_MENU_READ],
+    )
+
+    response = await client.patch(
+        f"{API}/cms-menus/52",
+        headers=_auth(user),
+        json={"en_title": "Route Management"},
+    )
+
+    assert response.status_code == 200
+    assert _data(response)["en_title"] == "Route Management"
+
+    listing = await client.get(f"{API}/cms-menus", headers=_auth(user))
+    system = next(item for item in _data(listing) if item["name"] == "System")
+    cms_menus = next(child for child in system["children"] if child["name"] == "SystemCmsMenus")
+    assert cms_menus["en_title"] == "Route Management"
+
+
 async def test_sync_default_menus_inserts_current_cms_routes_idempotently(
     db_session: AsyncSession,
 ) -> None:
@@ -402,6 +430,7 @@ async def test_sync_default_menus_inserts_current_cms_routes_idempotently(
     ]
     assert by_name["SystemCmsMenus"].component == "/system/cms-menus/index.vue"
     assert by_name["SystemCmsMenus"].access_codes == [Permissions.CMS_MENU_READ]
+    assert by_name["SystemCmsMenus"].en_title == "Route Management"
     assert by_name["SystemRedisCache"].component == "/system/redis-cache/index.vue"
     assert by_name["SystemRedisCache"].access_codes == [Permissions.REDIS_CACHE_READ]
     assert by_name["SystemRedisCache"].parent_id == by_name["System"].id

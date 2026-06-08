@@ -24,6 +24,7 @@ class CmsMenu(Base, TimestampMixin):
     path: Mapped[str] = mapped_column(String(255), nullable=False)
     component: Mapped[str | None] = mapped_column(String(255))
     title: Mapped[str] = mapped_column(String(64), nullable=False)
+    en_title: Mapped[str | None] = mapped_column(String(64))
     icon: Mapped[str | None] = mapped_column(String(128))
     order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
