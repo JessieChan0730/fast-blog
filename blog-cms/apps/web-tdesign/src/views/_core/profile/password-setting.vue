@@ -7,6 +7,7 @@ import { ProfilePasswordSetting, z } from '@vben/common-ui';
 
 import { message } from '#/adapter/tdesign';
 import { changeMyPasswordApi } from '#/api';
+import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
 const authStore = useAuthStore();
@@ -16,44 +17,56 @@ const formSchema = computed((): VbenFormSchema[] => {
   return [
     {
       fieldName: 'oldPassword',
-      label: '旧密码',
+      label: $t('page.profile.passwordForm.oldPassword'),
       component: 'VbenInputPassword',
       componentProps: {
-        placeholder: '请输入旧密码',
+        placeholder: $t('page.profile.passwordForm.oldPasswordPlaceholder'),
       },
       rules: z
-        .string({ required_error: '请输入旧密码' })
-        .min(1, { message: '请输入旧密码' }),
+        .string({
+          required_error: $t('page.profile.passwordForm.oldPasswordRequired'),
+        })
+        .min(1, {
+          message: $t('page.profile.passwordForm.oldPasswordRequired'),
+        }),
     },
     {
       fieldName: 'newPassword',
-      label: '新密码',
+      label: $t('page.profile.passwordForm.newPassword'),
       component: 'VbenInputPassword',
       componentProps: {
         passwordStrength: true,
-        placeholder: '请输入新密码',
+        placeholder: $t('page.profile.passwordForm.newPasswordPlaceholder'),
       },
       rules: z
-        .string({ required_error: '请输入新密码' })
-        .min(6, { message: '密码至少 6 位' })
-        .max(128, { message: '密码不能超过 128 位' }),
+        .string({
+          required_error: $t('page.profile.passwordForm.newPasswordRequired'),
+        })
+        .min(6, { message: $t('page.profile.passwordForm.newPasswordMin') })
+        .max(128, { message: $t('page.profile.passwordForm.newPasswordMax') }),
     },
     {
       fieldName: 'confirmPassword',
-      label: '确认密码',
+      label: $t('page.profile.passwordForm.confirmPassword'),
       component: 'VbenInputPassword',
       componentProps: {
         passwordStrength: true,
-        placeholder: '请再次输入新密码',
+        placeholder: $t('page.profile.passwordForm.confirmPasswordPlaceholder'),
       },
       dependencies: {
         rules(values) {
           const { newPassword } = values;
           return z
-            .string({ required_error: '请再次输入新密码' })
-            .min(1, { message: '请再次输入新密码' })
+            .string({
+              required_error: $t(
+                'page.profile.passwordForm.confirmPasswordRequired',
+              ),
+            })
+            .min(1, {
+              message: $t('page.profile.passwordForm.confirmPasswordRequired'),
+            })
             .refine((value) => value === newPassword, {
-              message: '两次输入的密码不一致',
+              message: $t('page.profile.passwordForm.passwordMismatch'),
             });
         },
         triggerFields: ['newPassword'],
@@ -70,7 +83,7 @@ async function handleSubmit(values: Record<string, any>) {
       new_password: values.newPassword,
       old_password: values.oldPassword,
     });
-    message.success('密码已修改，请重新登录');
+    message.success($t('page.profile.passwordForm.changeSuccess'));
     await authStore.logout();
   } catch (error: any) {
     const detail =
@@ -81,7 +94,7 @@ async function handleSubmit(values: Record<string, any>) {
       error?.msg ??
       error?.detail ??
       error?.message ??
-      '密码修改失败';
+      $t('page.profile.passwordForm.changeFailed');
     message.error(detail);
   } finally {
     submitting.value = false;

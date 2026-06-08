@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { Profile } from '@vben/common-ui';
 import { useUserStore } from '@vben/stores';
+
+import { $t } from '#/locales';
 
 import ProfileBase from './base-setting.vue';
 import ProfileNotificationSetting from './notification-setting.vue';
@@ -13,21 +15,21 @@ const userStore = useUserStore();
 
 const tabsValue = ref<string>('basic');
 
-const tabs = ref([
+const tabs = computed(() => [
   {
-    label: '基本设置',
+    label: $t('page.profile.tabBasic'),
     value: 'basic',
   },
   {
-    label: '修改密码',
+    label: $t('page.profile.tabPassword'),
     value: 'password',
   },
   {
-    label: '安全设置',
+    label: $t('page.profile.tabSecurity'),
     value: 'security',
   },
   {
-    label: '新消息提醒',
+    label: $t('page.profile.tabNotice'),
     value: 'notice',
   },
 ]);
@@ -35,7 +37,7 @@ const tabs = ref([
 <template>
   <Profile
     v-model:model-value="tabsValue"
-    title="个人中心"
+    :title="$t('page.auth.profile')"
     :user-info="userStore.userInfo"
     :tabs="tabs"
   >

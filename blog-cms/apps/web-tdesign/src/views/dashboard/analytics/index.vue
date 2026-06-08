@@ -12,6 +12,7 @@ import { Button as TButton, Select as TSelect } from 'tdesign-vue-next';
 
 import { message } from '#/adapter/tdesign';
 import { getAnalysisOverviewApi } from '#/api/core';
+import { $t } from '#/locales';
 
 import type { AnalysisOverviewRaw } from '#/api/core';
 
@@ -46,22 +47,22 @@ type ChartOption = Parameters<typeof renderCategoryChart>[0];
 const overviewItems = computed<AnalysisOverviewItem[]>(() => [
   {
     icon: 'lucide:eye',
-    title: '今日访问量',
-    totalTitle: '累计访问量',
+    title: $t('page.dashboard.analyticsPage.todayVisits'),
+    totalTitle: $t('page.dashboard.analyticsPage.totalVisits'),
     totalValue: analysis.value.totalVisits,
     value: analysis.value.todayVisits,
   },
   {
     icon: 'lucide:file-text',
-    title: '文章数',
-    totalTitle: '分类数量',
+    title: $t('page.dashboard.analyticsPage.articleCount'),
+    totalTitle: $t('page.dashboard.analyticsPage.categoryCount'),
     totalValue: analysis.value.categoryArticles.length,
     value: analysis.value.articleCount,
   },
   {
     icon: 'lucide:message-square',
-    title: '评论数',
-    totalTitle: '近 30 天访问',
+    title: $t('page.dashboard.analyticsPage.commentCount'),
+    totalTitle: $t('page.dashboard.analyticsPage.last30Visits'),
     totalValue: analysis.value.monthlyVisits.reduce(
       (sum, item) => sum + item.visits,
       0,
@@ -70,8 +71,8 @@ const overviewItems = computed<AnalysisOverviewItem[]>(() => [
   },
   {
     icon: 'lucide:bar-chart-3',
-    title: '累计访问量',
-    totalTitle: '今日访问量',
+    title: $t('page.dashboard.analyticsPage.totalVisits'),
+    totalTitle: $t('page.dashboard.analyticsPage.todayVisits'),
     totalValue: analysis.value.todayVisits,
     value: analysis.value.totalVisits,
   },
@@ -83,7 +84,7 @@ const heatmapYearOptions = computed(() => {
       ? analysis.value.heatmapYears
       : [selectedHeatmapYear.value];
   return years.map((year) => ({
-    label: `${year} 年`,
+    label: $t('page.dashboard.analyticsPage.yearLabel', [year]),
     value: year,
   }));
 });
@@ -143,7 +144,7 @@ function buildCategoryOption(): ChartOption {
       ? undefined
       : {
           left: 'center',
-          text: '暂无分类文章',
+          text: $t('page.dashboard.analyticsPage.emptyCategory'),
           textStyle: {
             color: '#8c8c8c',
             fontSize: 14,
@@ -156,7 +157,7 @@ function buildCategoryOption(): ChartOption {
         const percent = Number.isFinite(params.percent) ? params.percent : 0;
         return `${params.name}<br/>${params.marker}${formatInteger(
           params.value,
-        )} 篇 (${percent}%)`;
+        )} ${$t('page.dashboard.analyticsPage.articlesUnit')} (${percent}%)`;
       },
       trigger: 'item',
     },
@@ -184,7 +185,7 @@ function buildVisitsOption(): ChartOption {
         lineStyle: {
           width: 3,
         },
-        name: '访问量',
+        name: $t('page.dashboard.analyticsPage.visitsSeriesName'),
         showSymbol: false,
         smooth: true,
         type: 'line',
@@ -226,7 +227,7 @@ function buildHeatmapOption(): ChartOption {
       cellSize: ['auto', 16],
       dayLabel: {
         firstDay: 1,
-        nameMap: ['日', '一', '二', '三', '四', '五', '六'],
+        nameMap: $t('page.dashboard.analyticsPage.weekdaysShort').split(','),
       },
       itemStyle: {
         borderColor: '#fff',
@@ -234,20 +235,7 @@ function buildHeatmapOption(): ChartOption {
       },
       left: 32,
       monthLabel: {
-        nameMap: [
-          '1月',
-          '2月',
-          '3月',
-          '4月',
-          '5月',
-          '6月',
-          '7月',
-          '8月',
-          '9月',
-          '10月',
-          '11月',
-          '12月',
-        ],
+        nameMap: $t('page.dashboard.analyticsPage.months').split(','),
       },
       range: firstDay && lastDay ? [firstDay, lastDay] : undefined,
       right: 16,
@@ -260,14 +248,14 @@ function buildHeatmapOption(): ChartOption {
       {
         coordinateSystem: 'calendar',
         data: points,
-        name: '写作篇数',
+        name: $t('page.dashboard.analyticsPage.heatmapSeriesName'),
         type: 'heatmap',
       },
     ],
     tooltip: {
       formatter(params: any) {
         const [date, count] = params.value;
-        return `${date}<br/>写作 ${formatInteger(count)} 篇`;
+        return `${date}<br/>${$t('page.dashboard.analyticsPage.heatmapTooltip', [formatInteger(count)])}`;
       },
     },
     visualMap: {
@@ -306,7 +294,9 @@ async function loadAnalysis(year = selectedHeatmapYear.value) {
     await waitForChartLayout();
     renderCharts();
   } catch (error: any) {
-    message.error(extractError(error, '加载分析数据失败'));
+    message.error(
+      extractError(error, $t('page.dashboard.analyticsPage.loadFailed')),
+    );
   } finally {
     loading.value = false;
   }
@@ -331,12 +321,14 @@ onMounted(loadAnalysis);
     <div
       class="bg-card border-border relative flex items-center justify-between border-b px-6 py-4"
     >
-      <h1 class="text-lg font-semibold">博客分析</h1>
+      <h1 class="text-lg font-semibold">
+        {{ $t('page.dashboard.analyticsPage.title') }}
+      </h1>
       <TButton :loading="loading" theme="primary" variant="outline" @click="refreshAnalysis">
         <template #icon>
           <RotateCw class="size-4" />
         </template>
-        刷新
+        {{ $t('page.dashboard.analyticsPage.reload') }}
       </TButton>
     </div>
 
@@ -344,38 +336,47 @@ onMounted(loadAnalysis);
       <AnalysisOverview :items="overviewItems" />
 
       <div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <AnalysisChartCard title="分类下文章数量">
+        <AnalysisChartCard
+          :title="$t('page.dashboard.analyticsPage.categoryCardTitle')"
+        >
           <div class="relative">
             <EchartsUI ref="categoryChartRef" height="360px" />
             <div
               v-if="loading"
               class="bg-background/70 absolute inset-0 flex items-center justify-center text-sm"
             >
-              加载中...
+              {{ $t('page.dashboard.analyticsPage.loading') }}
             </div>
           </div>
         </AnalysisChartCard>
 
-        <AnalysisChartCard title="近 30 天访问量">
+        <AnalysisChartCard
+          :title="$t('page.dashboard.analyticsPage.visitsCardTitle')"
+        >
           <div class="relative">
             <EchartsUI ref="visitsChartRef" height="330px" />
             <div
               v-if="loading"
               class="bg-background/70 absolute inset-0 flex items-center justify-center text-sm"
             >
-              加载中...
+              {{ $t('page.dashboard.analyticsPage.loading') }}
             </div>
           </div>
           <p class="text-muted-foreground mt-2 text-xs">
-            当前后端没有每日访问明细，趋势按接口返回的零序列展示。
+            {{ $t('page.dashboard.analyticsPage.visitsHint') }}
           </p>
         </AnalysisChartCard>
       </div>
 
-      <AnalysisChartCard class="mt-5" title="博客写作热力图">
+      <AnalysisChartCard
+        class="mt-5"
+        :title="$t('page.dashboard.analyticsPage.heatmapCardTitle')"
+      >
         <template #actions>
           <div class="flex items-center gap-2">
-            <span class="text-muted-foreground whitespace-nowrap text-sm">年份</span>
+            <span class="text-muted-foreground whitespace-nowrap text-sm">{{
+              $t('page.dashboard.analyticsPage.yearFilter')
+            }}</span>
             <TSelect
               v-model="selectedHeatmapYear"
               :disabled="loading"
@@ -391,7 +392,7 @@ onMounted(loadAnalysis);
             v-if="loading"
             class="bg-background/70 absolute inset-0 flex items-center justify-center text-sm"
           >
-            加载中...
+            {{ $t('page.dashboard.analyticsPage.loading') }}
           </div>
         </div>
       </AnalysisChartCard>

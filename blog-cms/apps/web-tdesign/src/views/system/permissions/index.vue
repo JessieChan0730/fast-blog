@@ -103,12 +103,33 @@ function formatDate(value: string): string {
 }
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'code', minWidth: 220, title: '权限码' },
-  { colKey: 'name', minWidth: 160, title: '名称' },
-  { colKey: 'group', title: '分组', width: 130 },
-  { colKey: 'description', minWidth: 240, title: '描述' },
-  { colKey: 'created_at', title: '创建时间', width: 180 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 100 },
+  {
+    colKey: 'code',
+    minWidth: 220,
+    title: $t('page.system.permissionForm.code'),
+  },
+  {
+    colKey: 'name',
+    minWidth: 160,
+    title: $t('page.system.permissionForm.name'),
+  },
+  { colKey: 'group', title: $t('page.system.permissionForm.group'), width: 130 },
+  {
+    colKey: 'description',
+    minWidth: 240,
+    title: $t('page.system.permissionForm.description'),
+  },
+  {
+    colKey: 'created_at',
+    title: $t('page.system.permissionForm.columnCreatedAt'),
+    width: 180,
+  },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.system.permissionForm.columnActions'),
+    width: 100,
+  },
 ];
 
 function openEdit(row: PermissionRaw) {
@@ -125,11 +146,11 @@ function closeDrawer() {
 
 function validate(): boolean {
   if (!form.name.trim()) {
-    message.warning('请输入权限名称');
+    message.warning($t('page.system.permissionForm.nameRequired'));
     return false;
   }
   if (!form.group.trim()) {
-    message.warning('请输入权限分组');
+    message.warning($t('page.system.permissionForm.groupRequired'));
     return false;
   }
   return true;
@@ -146,7 +167,7 @@ async function handleSave() {
       name: form.name.trim(),
     };
     await updatePermissionApi(editing.value.id, payload);
-    message.success('权限已更新');
+    message.success($t('page.system.permissionForm.updateSuccess'));
     drawerVisible.value = false;
     await load();
   } finally {
@@ -175,26 +196,28 @@ onMounted(load);
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
         <span class="text-muted-foreground whitespace-nowrap text-sm">
-          按分组筛选
+          {{ $t('page.system.permissionForm.filterByGroup') }}
         </span>
         <TSelect
           :options="groupOptions"
           :value="groupFilter"
           class="w-44"
           clearable
-          placeholder="全部分组"
+          :placeholder="$t('page.system.permissionForm.groupFilterAll')"
           @change="handleGroupFilterChange"
         />
       </div>
-      <TButton theme="primary" variant="outline" @click="load">刷新</TButton>
+      <TButton theme="primary" variant="outline" @click="load">{{
+        $t('page.system.permissionForm.reload')
+      }}</TButton>
     </div>
 
     <div
       class="bg-muted/40 text-muted-foreground mb-3 rounded-md border px-3 py-2 text-xs"
     >
-      权限码由后端代码定义并通过
+      {{ $t('page.system.permissionForm.bannerPrefix') }}
       <span class="font-mono">sync_rbac</span>
-      同步，仅支持在此修改名称 / 分组 / 描述；新增与删除请通过后端迁移完成。
+      {{ $t('page.system.permissionForm.bannerSuffix') }}
     </div>
 
     <TPrimaryTable
@@ -236,17 +259,25 @@ onMounted(load);
           variant="text"
           @click="openEdit(row)"
         >
-          编辑
+          {{ $t('page.system.permissionForm.edit') }}
         </TButton>
       </template>
     </TPrimaryTable>
 
     <TDrawer
       :close-on-overlay-click="false"
-      :confirm-btn="{ content: '保存', loading: saving, theme: 'primary' }"
-      :header="editing ? `编辑权限：${editing.code}` : '编辑权限'"
+      :confirm-btn="{
+        content: $t('page.system.permissionForm.save'),
+        loading: saving,
+        theme: 'primary',
+      }"
+      :header="
+        editing
+          ? $t('page.system.permissionForm.editHeader', [editing.code])
+          : $t('page.system.permissionForm.editTitle')
+      "
       :visible="drawerVisible"
-      cancel-btn="取消"
+      :cancel-btn="$t('page.system.permissionForm.cancel')"
       size="520px"
       @cancel="closeDrawer"
       @close="closeDrawer"
@@ -256,9 +287,9 @@ onMounted(load);
         <TFormItem name="code">
           <template #label>
             <span class="flex flex-wrap items-baseline gap-x-2">
-              <span>权限码</span>
+              <span>{{ $t('page.system.permissionForm.code') }}</span>
               <span class="text-muted-foreground text-xs font-normal">
-                由后端代码定义，不可在此修改。
+                {{ $t('page.system.permissionForm.codeHint') }}
               </span>
             </span>
           </template>
@@ -267,28 +298,37 @@ onMounted(load);
 
         <TFormItem name="name">
           <template #label>
-            <span>名称<RequiredMark /></span>
+            <span>{{ $t('page.system.permissionForm.name') }}<RequiredMark /></span>
           </template>
-          <TInput v-model="form.name" placeholder="例如 查看用户" />
+          <TInput
+            v-model="form.name"
+            :placeholder="$t('page.system.permissionForm.namePlaceholder')"
+          />
         </TFormItem>
 
         <TFormItem name="group">
           <template #label>
             <span class="flex flex-wrap items-baseline gap-x-2">
-              <span>分组<RequiredMark /></span>
+              <span>{{ $t('page.system.permissionForm.group') }}<RequiredMark /></span>
               <span class="text-muted-foreground text-xs font-normal">
-                建议与权限码的 resource 部分保持一致。
+                {{ $t('page.system.permissionForm.groupHint') }}
               </span>
             </span>
           </template>
-          <TInput v-model="form.group" placeholder="例如 user" />
+          <TInput
+            v-model="form.group"
+            :placeholder="$t('page.system.permissionForm.groupPlaceholder')"
+          />
         </TFormItem>
 
-        <TFormItem label="描述" name="description">
+        <TFormItem
+          :label="$t('page.system.permissionForm.description')"
+          name="description"
+        >
           <TTextarea
             v-model="form.description"
             :autosize="{ minRows: 3, maxRows: 6 }"
-            placeholder="可留空"
+            :placeholder="$t('page.system.permissionForm.descriptionPlaceholder')"
           />
         </TFormItem>
       </TForm>

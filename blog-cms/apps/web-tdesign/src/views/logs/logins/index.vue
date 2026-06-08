@@ -20,6 +20,7 @@ import {
 
 import { message } from '#/adapter/tdesign';
 import { deleteLoginLogApi, listLoginLogsApi } from '#/api';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'LogLogins' });
 
@@ -41,20 +42,29 @@ const canDelete = computed(
 );
 
 const successOptions = [
-  { label: '全部', value: '' },
-  { label: '成功', value: true },
-  { label: '失败', value: false },
+  { label: $t('page.logs.loginForm.statusAll'), value: '' },
+  { label: $t('page.logs.loginForm.success'), value: true },
+  { label: $t('page.logs.loginForm.failed'), value: false },
 ];
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'id', title: '日志ID', width: 90 },
-  { colKey: 'username', title: '用户', minWidth: 150 },
+  { colKey: 'id', title: $t('page.logs.loginForm.columnId'), width: 90 },
+  { colKey: 'username', title: $t('page.logs.loginForm.user'), minWidth: 150 },
   { colKey: 'ip', title: 'IP', width: 140 },
-  { colKey: 'success', title: '结果', width: 100 },
-  { colKey: 'reason', title: '失败原因', minWidth: 180 },
+  { colKey: 'success', title: $t('page.logs.loginForm.result'), width: 100 },
+  {
+    colKey: 'reason',
+    title: $t('page.logs.loginForm.reason'),
+    minWidth: 180,
+  },
   { colKey: 'user_agent', title: 'User-Agent', minWidth: 260 },
-  { colKey: 'created_at', title: '时间', width: 180 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 150 },
+  { colKey: 'created_at', title: $t('page.logs.loginForm.columnTime'), width: 180 },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.logs.loginForm.columnActions'),
+    width: 150,
+  },
 ];
 
 function formatDate(value: string): string {
@@ -101,7 +111,7 @@ function closeDetail() {
 async function handleDelete(row: LoginLogRaw) {
   await deleteLoginLogApi(row.id);
   if (viewing.value?.id === row.id) closeDetail();
-  message.success('登录日志已删除');
+  message.success($t('page.logs.loginForm.deleteSuccess'));
   if (items.value.length === 1 && page.value > 1) page.value -= 1;
   await load();
 }
@@ -110,10 +120,12 @@ onMounted(load);
 </script>
 
 <template>
-  <Page title="登录日志">
+  <Page :title="$t('page.logs.loginForm.title')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
-        <span class="text-muted-foreground whitespace-nowrap text-sm">用户</span>
+        <span class="text-muted-foreground whitespace-nowrap text-sm">{{
+          $t('page.logs.loginForm.user')
+        }}</span>
         <TInput
           v-model="usernameFilter"
           class="w-44"
@@ -123,7 +135,9 @@ onMounted(load);
           @clear="handleFilterChange"
           @enter="handleFilterChange"
         />
-        <span class="text-muted-foreground ml-2 whitespace-nowrap text-sm">结果</span>
+        <span class="text-muted-foreground ml-2 whitespace-nowrap text-sm">{{
+          $t('page.logs.loginForm.result')
+        }}</span>
         <TSelect
           v-model="successFilter"
           :options="successOptions"
@@ -132,7 +146,9 @@ onMounted(load);
         />
       </div>
       <div class="flex items-center gap-2">
-        <TButton theme="primary" variant="outline" @click="load">刷新</TButton>
+        <TButton theme="primary" variant="outline" @click="load">{{
+          $t('page.logs.loginForm.reload')
+        }}</TButton>
       </div>
     </div>
 
@@ -156,7 +172,11 @@ onMounted(load);
       </template>
       <template #success="{ row }">
         <TTag :theme="row.success ? 'success' : 'danger'" size="small" variant="light">
-          {{ row.success ? '成功' : '失败' }}
+          {{
+            row.success
+              ? $t('page.logs.loginForm.success')
+              : $t('page.logs.loginForm.failed')
+          }}
         </TTag>
       </template>
       <template #reason="{ row }">
@@ -168,15 +188,17 @@ onMounted(load);
       <template #actions="{ row }">
         <div class="flex items-center gap-3">
           <TButton size="small" theme="primary" variant="text" @click="openDetail(row)">
-            详情
+            {{ $t('page.logs.loginForm.detail') }}
           </TButton>
           <TPopconfirm
             v-if="canDelete"
-            content="确认删除这条登录日志？"
+            :content="$t('page.logs.loginForm.deleteConfirm')"
             theme="danger"
             @confirm="handleDelete(row)"
           >
-            <TButton size="small" theme="danger" variant="text">删除</TButton>
+            <TButton size="small" theme="danger" variant="text">{{
+              $t('page.logs.loginForm.delete')
+            }}</TButton>
           </TPopconfirm>
         </div>
       </template>
@@ -184,7 +206,11 @@ onMounted(load);
 
     <TDrawer
       :close-btn="true"
-      :header="viewing ? `登录详情 #${viewing.id}` : '登录详情'"
+      :header="
+        viewing
+          ? $t('page.logs.loginForm.detailHeader', [viewing.id])
+          : $t('page.logs.loginForm.detailTitle')
+      "
       :visible="detailDrawerVisible"
       size="680px"
       @close="closeDetail"
@@ -192,22 +218,26 @@ onMounted(load);
       <div v-if="viewing" class="space-y-4 text-sm">
         <div class="flex flex-wrap items-center gap-2">
           <TTag :theme="viewing.success ? 'success' : 'danger'" variant="light">
-            {{ viewing.success ? '成功' : '失败' }}
+            {{
+              viewing.success
+                ? $t('page.logs.loginForm.success')
+                : $t('page.logs.loginForm.failed')
+            }}
           </TTag>
           <span class="text-muted-foreground">{{ formatDate(viewing.created_at) }}</span>
         </div>
 
         <div class="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
-          <span class="text-muted-foreground">用户</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.loginForm.user') }}</span>
           <span>{{ viewing.username || '-' }}</span>
 
-          <span class="text-muted-foreground">用户ID</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.loginForm.fieldUserId') }}</span>
           <span class="font-mono">{{ viewing.user_id || '-' }}</span>
 
           <span class="text-muted-foreground">IP</span>
           <span class="font-mono">{{ viewing.ip || '-' }}</span>
 
-          <span class="text-muted-foreground">失败原因</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.loginForm.reason') }}</span>
           <span class="break-words">{{ viewing.reason || '-' }}</span>
         </div>
 
@@ -222,11 +252,11 @@ onMounted(load);
         <div class="flex justify-start">
           <TPopconfirm
             v-if="viewing && canDelete"
-            content="确认删除这条登录日志？"
+            :content="$t('page.logs.loginForm.deleteConfirm')"
             theme="danger"
             @confirm="handleDelete(viewing)"
           >
-            <TButton theme="danger">删除</TButton>
+            <TButton theme="danger">{{ $t('page.logs.loginForm.delete') }}</TButton>
           </TPopconfirm>
         </div>
       </template>

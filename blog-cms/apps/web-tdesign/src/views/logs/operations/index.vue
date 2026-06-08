@@ -19,6 +19,7 @@ import {
 
 import { message } from '#/adapter/tdesign';
 import { deleteOperationLogApi, listOperationLogsApi } from '#/api';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'LogOperations' });
 
@@ -40,15 +41,49 @@ const canDelete = computed(
 );
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'id', ellipsis: true, title: '日志ID', width: 72 },
-  { colKey: 'user_id', ellipsis: true, title: '用户ID', width: 76 },
+  {
+    colKey: 'id',
+    ellipsis: true,
+    title: $t('page.logs.operationForm.columnId'),
+    width: 72,
+  },
+  {
+    colKey: 'user_id',
+    ellipsis: true,
+    title: $t('page.logs.operationForm.userId'),
+    width: 76,
+  },
   { colKey: 'ip', ellipsis: true, title: 'IP', width: 120 },
-  { colKey: 'module', ellipsis: true, title: '模块', width: 90 },
-  { colKey: 'action', title: '动作', width: 86 },
-  { colKey: 'target', ellipsis: true, title: '目标', width: 118 },
-  { colKey: 'detail', ellipsis: true, title: '详情', width: 160 },
-  { colKey: 'created_at', ellipsis: true, title: '时间', width: 150 },
-  { colKey: 'actions', title: '操作', width: 120 },
+  {
+    colKey: 'module',
+    ellipsis: true,
+    title: $t('page.logs.operationForm.module'),
+    width: 90,
+  },
+  { colKey: 'action', title: $t('page.logs.operationForm.action'), width: 86 },
+  {
+    colKey: 'target',
+    ellipsis: true,
+    title: $t('page.logs.operationForm.columnTarget'),
+    width: 118,
+  },
+  {
+    colKey: 'detail',
+    ellipsis: true,
+    title: $t('page.logs.operationForm.detail'),
+    width: 160,
+  },
+  {
+    colKey: 'created_at',
+    ellipsis: true,
+    title: $t('page.logs.operationForm.columnTime'),
+    width: 150,
+  },
+  {
+    colKey: 'actions',
+    title: $t('page.logs.operationForm.columnActions'),
+    width: 120,
+  },
 ];
 
 function formatDate(value: string): string {
@@ -112,7 +147,7 @@ function closeDetail() {
 async function handleDelete(row: OperationLogRaw) {
   await deleteOperationLogApi(row.id);
   if (viewing.value?.id === row.id) closeDetail();
-  message.success('操作日志已删除');
+  message.success($t('page.logs.operationForm.deleteSuccess'));
   if (items.value.length === 1 && page.value > 1) page.value -= 1;
   await load();
 }
@@ -121,10 +156,12 @@ onMounted(load);
 </script>
 
 <template>
-  <Page title="操作日志">
+  <Page :title="$t('page.logs.operationForm.title')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
-        <span class="text-muted-foreground whitespace-nowrap text-sm">模块</span>
+        <span class="text-muted-foreground whitespace-nowrap text-sm">{{
+          $t('page.logs.operationForm.module')
+        }}</span>
         <TInput
           v-model="moduleFilter"
           class="w-40"
@@ -134,7 +171,9 @@ onMounted(load);
           @clear="handleFilterChange"
           @enter="handleFilterChange"
         />
-        <span class="text-muted-foreground ml-2 whitespace-nowrap text-sm">动作</span>
+        <span class="text-muted-foreground ml-2 whitespace-nowrap text-sm">{{
+          $t('page.logs.operationForm.action')
+        }}</span>
         <TInput
           v-model="actionFilter"
           class="w-36"
@@ -146,7 +185,9 @@ onMounted(load);
         />
       </div>
       <div class="flex items-center gap-2">
-        <TButton theme="primary" variant="outline" @click="load">刷新</TButton>
+        <TButton theme="primary" variant="outline" @click="load">{{
+          $t('page.logs.operationForm.reload')
+        }}</TButton>
       </div>
     </div>
 
@@ -178,15 +219,17 @@ onMounted(load);
       <template #actions="{ row }">
         <div class="flex items-center gap-3">
           <TButton size="small" theme="primary" variant="text" @click="openDetail(row)">
-            详情
+            {{ $t('page.logs.operationForm.detail') }}
           </TButton>
           <TPopconfirm
             v-if="canDelete"
-            content="确认删除这条操作日志？"
+            :content="$t('page.logs.operationForm.deleteConfirm')"
             theme="danger"
             @confirm="handleDelete(row)"
           >
-            <TButton size="small" theme="danger" variant="text">删除</TButton>
+            <TButton size="small" theme="danger" variant="text">{{
+              $t('page.logs.operationForm.delete')
+            }}</TButton>
           </TPopconfirm>
         </div>
       </template>
@@ -194,7 +237,11 @@ onMounted(load);
 
     <TDrawer
       :close-btn="true"
-      :header="viewing ? `操作详情 #${viewing.id}` : '操作详情'"
+      :header="
+        viewing
+          ? $t('page.logs.operationForm.detailHeader', [viewing.id])
+          : $t('page.logs.operationForm.detailTitle')
+      "
       :visible="detailDrawerVisible"
       size="680px"
       @close="closeDetail"
@@ -208,24 +255,24 @@ onMounted(load);
         </div>
 
         <div class="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
-          <span class="text-muted-foreground">用户ID</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.operationForm.userId') }}</span>
           <span class="font-mono">{{ viewing.user_id || '-' }}</span>
 
           <span class="text-muted-foreground">IP</span>
           <span class="font-mono">{{ viewing.ip || '-' }}</span>
 
-          <span class="text-muted-foreground">模块</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.operationForm.module') }}</span>
           <span>{{ viewing.module || '-' }}</span>
 
-          <span class="text-muted-foreground">目标类型</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.operationForm.fieldTargetType') }}</span>
           <span class="font-mono">{{ viewing.target_type || '-' }}</span>
 
-          <span class="text-muted-foreground">目标ID</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.operationForm.fieldTargetId') }}</span>
           <span class="font-mono">{{ viewing.target_id || '-' }}</span>
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">详情</div>
+          <div class="text-muted-foreground mb-1">{{ $t('page.logs.operationForm.detail') }}</div>
           <pre class="operation-detail-json">{{ formatDetail(viewing.detail) }}</pre>
         </div>
       </div>
@@ -233,11 +280,11 @@ onMounted(load);
         <div class="flex justify-start">
           <TPopconfirm
             v-if="viewing && canDelete"
-            content="确认删除这条操作日志？"
+            :content="$t('page.logs.operationForm.deleteConfirm')"
             theme="danger"
             @confirm="handleDelete(viewing)"
           >
-            <TButton theme="danger">删除</TButton>
+            <TButton theme="danger">{{ $t('page.logs.operationForm.delete') }}</TButton>
           </TPopconfirm>
         </div>
       </template>

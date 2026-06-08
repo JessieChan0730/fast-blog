@@ -153,7 +153,12 @@ const columns: PrimaryTableCol[] = [
     title: $t('page.content.categoryForm.createdAt'),
     width: 180,
   },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 150 },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.content.categoryForm.actions'),
+    width: 150,
+  },
 ];
 
 function resetForm(row?: CategoryDetailRaw) {

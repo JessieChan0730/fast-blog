@@ -80,13 +80,13 @@ async function handleMarkRead(row: NotificationRaw) {
 
 async function handleMarkAllRead() {
   await markAllNotificationsReadApi();
-  message.success('已全部标记为已读');
+  message.success($t('page.system.notificationForm.markAllReadSuccess'));
   await load();
 }
 
 async function handleDelete(row: NotificationRaw) {
   await deleteNotificationApi(row.id);
-  message.success('已删除通知');
+  message.success($t('page.system.notificationForm.deleteSuccess'));
   if (items.value.length === 1 && page.value > 1) {
     page.value -= 1;
   }
@@ -106,11 +106,31 @@ function handlePageChange(info: { current: number; pageSize: number }) {
 }
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'read', title: '状态', width: 100 },
-  { colKey: 'created_at', title: '时间', width: 180 },
-  { colKey: 'title', title: '标题', minWidth: 200 },
-  { colKey: 'content', title: '内容', minWidth: 320 },
-  { colKey: 'actions', title: '操作', width: 170 },
+  {
+    colKey: 'read',
+    title: $t('page.system.notificationForm.columnStatus'),
+    width: 100,
+  },
+  {
+    colKey: 'created_at',
+    title: $t('page.system.notificationForm.columnTime'),
+    width: 180,
+  },
+  {
+    colKey: 'title',
+    title: $t('page.system.notificationForm.columnTitle'),
+    minWidth: 200,
+  },
+  {
+    colKey: 'content',
+    title: $t('page.system.notificationForm.columnContent'),
+    minWidth: 320,
+  },
+  {
+    colKey: 'actions',
+    title: $t('page.system.notificationForm.columnActions'),
+    width: 170,
+  },
 ];
 
 const codeLabel = computed(() =>
@@ -124,11 +144,13 @@ onMounted(load);
   <Page :title="$t('page.system.notifications')">
     <div class="mb-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2 text-sm">
-        <span class="text-muted-foreground">仅看未读</span>
+        <span class="text-muted-foreground">{{
+          $t('page.system.notificationForm.unreadOnly')
+        }}</span>
         <TSwitch :value="unreadOnly" @change="handleToggleUnread" />
       </div>
       <TButton theme="primary" variant="outline" @click="handleMarkAllRead">
-        全部标记已读
+        {{ $t('page.system.notificationForm.markAllRead') }}
       </TButton>
     </div>
     <TPrimaryTable
@@ -146,8 +168,12 @@ onMounted(load);
       @page-change="handlePageChange"
     >
       <template #read="{ row }">
-        <TTag v-if="row.read" theme="default" variant="light">已读</TTag>
-        <TTag v-else theme="primary" variant="light">未读</TTag>
+        <TTag v-if="row.read" theme="default" variant="light">{{
+          $t('page.system.notificationForm.read')
+        }}</TTag>
+        <TTag v-else theme="primary" variant="light">{{
+          $t('page.system.notificationForm.unread')
+        }}</TTag>
       </template>
       <template #created_at="{ row }">
         {{ formatDate(row.created_at) }}
@@ -162,7 +188,9 @@ onMounted(load);
         >
           <div class="space-y-1">
             <div v-if="tryParseJson(row.content)?.username">
-              <span class="text-muted-foreground">用户：</span>
+              <span class="text-muted-foreground">{{
+                $t('page.system.notificationForm.fieldUser')
+              }}：</span>
               <span class="font-medium">
                 {{ tryParseJson(row.content)?.username }}
               </span>
@@ -183,7 +211,9 @@ onMounted(load);
               v-if="tryParseJson(row.content)?.expires_at"
               class="text-muted-foreground text-xs"
             >
-              有效期至：{{ formatDate(tryParseJson(row.content)!.expires_at!) }}
+              {{ $t('page.system.notificationForm.expiresAt') }}：{{
+                formatDate(tryParseJson(row.content)!.expires_at!)
+              }}
             </div>
           </div>
         </template>
@@ -198,11 +228,14 @@ onMounted(load);
             variant="text"
             @click="handleMarkRead(row)"
           >
-            标记已读
+            {{ $t('page.system.notificationForm.markRead') }}
           </TButton>
-          <TPopconfirm content="确认删除这条通知吗？" @confirm="handleDelete(row)">
+          <TPopconfirm
+            :content="$t('page.system.notificationForm.deleteConfirm')"
+            @confirm="handleDelete(row)"
+          >
             <TButton size="small" theme="danger" variant="text">
-              删除
+              {{ $t('page.system.notificationForm.delete') }}
             </TButton>
           </TPopconfirm>
         </div>

@@ -125,18 +125,35 @@ function formatDate(value: string): string {
 
 function deleteConfirmContent(row: RoleRaw): string {
   if (BUILT_IN_ROLE_CODES.has(row.code)) {
-    return `该角色由后端 sync_rbac 维护，删除后下次同步会重新创建。是否继续删除「${row.name}」？`;
+    return $t('page.system.roleForm.deleteConfirmBuiltIn', [row.name]);
   }
-  return `确认删除角色「${row.name}」？已分配该角色的用户将失去其包含的权限。`;
+  return $t('page.system.roleForm.deleteConfirm', [row.name]);
 }
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'code', minWidth: 160, title: '角色码' },
-  { colKey: 'name', minWidth: 140, title: '名称' },
-  { colKey: 'description', minWidth: 220, title: '描述' },
-  { colKey: 'permissions', minWidth: 320, title: '权限' },
-  { colKey: 'updated_at', title: '更新时间', width: 180 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 150 },
+  { colKey: 'code', minWidth: 160, title: $t('page.system.roleForm.code') },
+  { colKey: 'name', minWidth: 140, title: $t('page.system.roleForm.name') },
+  {
+    colKey: 'description',
+    minWidth: 220,
+    title: $t('page.system.roleForm.description'),
+  },
+  {
+    colKey: 'permissions',
+    minWidth: 320,
+    title: $t('page.system.roleForm.columnPermissions'),
+  },
+  {
+    colKey: 'updated_at',
+    title: $t('page.system.roleForm.columnUpdatedAt'),
+    width: 180,
+  },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.system.roleForm.columnActions'),
+    width: 150,
+  },
 ];
 
 function resetForm(row?: RoleRaw) {
@@ -182,16 +199,16 @@ function validate(): boolean {
   if (!editing.value) {
     const code = form.code.trim();
     if (!code) {
-      message.warning('请输入角色码');
+      message.warning($t('page.system.roleForm.codeRequired'));
       return false;
     }
     if (!codePattern.test(code)) {
-      message.warning('角色码格式：仅小写字母/数字/下划线，且以字母开头');
+      message.warning($t('page.system.roleForm.codeInvalid'));
       return false;
     }
   }
   if (!form.name.trim()) {
-    message.warning('请输入角色名称');
+    message.warning($t('page.system.roleForm.nameRequired'));
     return false;
   }
   return true;
@@ -211,7 +228,7 @@ async function handleSave() {
       await setRolePermissionsApi(editing.value.id, {
         permission_ids: [...form.permission_ids],
       });
-      message.success('角色已更新');
+      message.success($t('page.system.roleForm.updateSuccess'));
     } else {
       const payload: CreateRolePayload = {
         code: form.code.trim(),
@@ -220,7 +237,7 @@ async function handleSave() {
         permission_ids: [...form.permission_ids],
       };
       await createRoleApi(payload);
-      message.success('角色已创建');
+      message.success($t('page.system.roleForm.createSuccess'));
     }
     drawerVisible.value = false;
     await load();
@@ -231,7 +248,7 @@ async function handleSave() {
 
 async function handleDelete(row: RoleRaw) {
   await deleteRoleApi(row.id);
-  message.success('角色已删除');
+  message.success($t('page.system.roleForm.deleteSuccess'));
   await load();
 }
 
@@ -241,9 +258,11 @@ onMounted(load);
 <template>
   <Page :title="$t('page.system.roles')">
     <div class="mb-3 flex items-center justify-end gap-2">
-      <TButton theme="primary" variant="outline" @click="load">刷新</TButton>
+      <TButton theme="primary" variant="outline" @click="load">{{
+        $t('page.system.roleForm.reload')
+      }}</TButton>
       <TButton v-if="canCreate" theme="primary" @click="openCreate">
-        新建角色
+        {{ $t('page.system.roleForm.create') }}
       </TButton>
     </div>
 
@@ -270,14 +289,18 @@ onMounted(load);
 
       <template #permissions="{ row }">
         <span v-if="!canReadPermissions" class="text-muted-foreground text-xs">
-          暂无权限查看
+          {{ $t('page.system.roleForm.noPermissionView') }}
         </span>
         <div
           v-else-if="row.permissions.length"
           class="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap"
         >
           <TTag size="small" theme="primary" variant="light" class="shrink-0">
-            共 {{ row.permissions.length }} 项
+            {{
+              $t('page.system.roleForm.permissionsCount', [
+                row.permissions.length,
+              ])
+            }}
           </TTag>
           <TTag
             v-for="p in row.permissions.slice(0, 3)"
@@ -299,7 +322,9 @@ onMounted(load);
             +{{ row.permissions.length - 3 }}
           </TTag>
         </div>
-        <span v-else class="text-muted-foreground text-xs">无权限</span>
+        <span v-else class="text-muted-foreground text-xs">{{
+          $t('page.system.roleForm.noPermissions')
+        }}</span>
       </template>
 
       <template #updated_at="{ row }">
@@ -315,7 +340,7 @@ onMounted(load);
             variant="text"
             @click="openEdit(row)"
           >
-            编辑
+            {{ $t('page.system.roleForm.edit') }}
           </TButton>
           <TPopconfirm
             v-if="canDelete"
@@ -324,7 +349,7 @@ onMounted(load);
             @confirm="handleDelete(row)"
           >
             <TButton size="small" theme="danger" variant="text">
-              删除
+              {{ $t('page.system.roleForm.delete') }}
             </TButton>
           </TPopconfirm>
         </div>
@@ -333,10 +358,18 @@ onMounted(load);
 
     <TDrawer
       :close-on-overlay-click="false"
-      :confirm-btn="{ content: '保存', loading: saving, theme: 'primary' }"
-      :header="editing ? `编辑角色：${editing.code}` : '新建角色'"
+      :confirm-btn="{
+        content: $t('page.system.roleForm.save'),
+        loading: saving,
+        theme: 'primary',
+      }"
+      :header="
+        editing
+          ? $t('page.system.roleForm.editHeader', [editing.code])
+          : $t('page.system.roleForm.createHeader')
+      "
       :visible="drawerVisible"
-      cancel-btn="取消"
+      :cancel-btn="$t('page.system.roleForm.cancel')"
       size="640px"
       @cancel="closeDrawer"
       @close="closeDrawer"
@@ -347,41 +380,55 @@ onMounted(load);
           <template #label>
             <span class="flex flex-wrap items-baseline gap-x-2">
               <span>
-                角色码<RequiredMark v-if="!editing" />
+                {{ $t('page.system.roleForm.code')
+                }}<RequiredMark v-if="!editing" />
               </span>
               <span class="text-muted-foreground text-xs font-normal">
-                仅小写字母、数字、下划线，且以字母开头。新建后不可修改。
+                {{ $t('page.system.roleForm.codeHint') }}
               </span>
             </span>
           </template>
           <TInput
             v-model="form.code"
             :disabled="!!editing"
-            placeholder="例如 editor"
+            :placeholder="$t('page.system.roleForm.codePlaceholder')"
           />
         </TFormItem>
 
         <TFormItem name="name">
           <template #label>
-            <span>名称<RequiredMark /></span>
+            <span>{{ $t('page.system.roleForm.name') }}<RequiredMark /></span>
           </template>
-          <TInput v-model="form.name" placeholder="例如 编辑者" />
-        </TFormItem>
-
-        <TFormItem label="描述" name="description">
-          <TTextarea
-            v-model="form.description"
-            :autosize="{ minRows: 2, maxRows: 5 }"
-            placeholder="可留空"
+          <TInput
+            v-model="form.name"
+            :placeholder="$t('page.system.roleForm.namePlaceholder')"
           />
         </TFormItem>
 
-        <TFormItem label="权限分配" name="permission_ids">
+        <TFormItem
+          :label="$t('page.system.roleForm.description')"
+          name="description"
+        >
+          <TTextarea
+            v-model="form.description"
+            :autosize="{ minRows: 2, maxRows: 5 }"
+            :placeholder="$t('page.system.roleForm.descriptionPlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem
+          :label="$t('page.system.roleForm.fieldPermissions')"
+          name="permission_ids"
+        >
           <div class="w-full space-y-3">
             <div class="text-muted-foreground flex items-center justify-between text-xs">
               <span>
-                已选 {{ form.permission_ids.length }} /
-                {{ allPermissions.length }}
+                {{
+                  $t('page.system.roleForm.selectedCount', [
+                    form.permission_ids.length,
+                    allPermissions.length,
+                  ])
+                }}
               </span>
               <TButton
                 v-if="form.permission_ids.length"
@@ -390,7 +437,7 @@ onMounted(load);
                 variant="text"
                 @click="form.permission_ids = []"
               >
-                清空
+                {{ $t('page.system.roleForm.clear') }}
               </TButton>
             </div>
 
@@ -405,7 +452,9 @@ onMounted(load);
                     {{ group.group }}
                   </TTag>
                   <span class="text-muted-foreground text-xs">
-                    {{ group.items.length }} 项
+                    {{
+                      $t('page.system.roleForm.groupCount', [group.items.length])
+                    }}
                   </span>
                 </div>
                 <TButton
@@ -414,7 +463,11 @@ onMounted(load);
                   variant="text"
                   @click="toggleGroup(group)"
                 >
-                  {{ isGroupFullySelected(group) ? '取消全选' : '全选' }}
+                  {{
+                    isGroupFullySelected(group)
+                      ? $t('page.system.roleForm.deselectAll')
+                      : $t('page.system.roleForm.selectAll')
+                  }}
                 </TButton>
               </div>
               <TCheckboxGroup
@@ -432,7 +485,7 @@ onMounted(load);
               v-if="!groupedPermissions.length"
               class="text-muted-foreground rounded-md border border-dashed py-6 text-center text-xs"
             >
-              暂无可分配权限
+              {{ $t('page.system.roleForm.noPermissionsAvailable') }}
             </div>
           </div>
         </TFormItem>

@@ -19,6 +19,7 @@ import {
 
 import { message } from '#/adapter/tdesign';
 import { deleteExceptionLogApi, listExceptionLogsApi } from '#/api';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'LogExceptions' });
 
@@ -40,15 +41,40 @@ const canDelete = computed(
 );
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'id', title: '日志ID', width: 90 },
-  { colKey: 'status_code', title: '状态', width: 90 },
+  { colKey: 'id', title: $t('page.logs.exceptionForm.columnId'), width: 90 },
+  {
+    colKey: 'status_code',
+    title: $t('page.logs.exceptionForm.columnStatus'),
+    width: 90,
+  },
   { colKey: 'ip', title: 'IP', width: 140 },
-  { colKey: 'method', title: '方法', width: 80 },
-  { colKey: 'path', title: '路径', minWidth: 220 },
-  { colKey: 'exception_type', title: '异常类型', width: 180 },
-  { colKey: 'message', title: '消息', minWidth: 260 },
-  { colKey: 'created_at', title: '时间', width: 180 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 160 },
+  {
+    colKey: 'method',
+    title: $t('page.logs.exceptionForm.columnMethod'),
+    width: 80,
+  },
+  { colKey: 'path', title: $t('page.logs.exceptionForm.path'), minWidth: 220 },
+  {
+    colKey: 'exception_type',
+    title: $t('page.logs.exceptionForm.columnExceptionType'),
+    width: 180,
+  },
+  {
+    colKey: 'message',
+    title: $t('page.logs.exceptionForm.columnMessage'),
+    minWidth: 260,
+  },
+  {
+    colKey: 'created_at',
+    title: $t('page.logs.exceptionForm.columnTime'),
+    width: 180,
+  },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.logs.exceptionForm.columnActions'),
+    width: 160,
+  },
 ];
 
 function formatDate(value: string): string {
@@ -95,7 +121,7 @@ function closeDetail() {
 async function handleDelete(row: ExceptionLogRaw) {
   await deleteExceptionLogApi(row.id);
   if (viewing.value?.id === row.id) closeDetail();
-  message.success('错误日志已删除');
+  message.success($t('page.logs.exceptionForm.deleteSuccess'));
   if (items.value.length === 1 && page.value > 1) page.value -= 1;
   await load();
 }
@@ -104,10 +130,12 @@ onMounted(load);
 </script>
 
 <template>
-  <Page title="错误日志">
+  <Page :title="$t('page.logs.exceptionForm.title')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
-        <span class="text-muted-foreground whitespace-nowrap text-sm">路径</span>
+        <span class="text-muted-foreground whitespace-nowrap text-sm">{{
+          $t('page.logs.exceptionForm.path')
+        }}</span>
         <TInput
           v-model="pathFilter"
           class="w-56"
@@ -117,7 +145,9 @@ onMounted(load);
           @clear="handleFilterChange"
           @enter="handleFilterChange"
         />
-        <span class="text-muted-foreground ml-2 whitespace-nowrap text-sm">类型</span>
+        <span class="text-muted-foreground ml-2 whitespace-nowrap text-sm">{{
+          $t('page.logs.exceptionForm.filterType')
+        }}</span>
         <TInput
           v-model="typeFilter"
           class="w-44"
@@ -129,7 +159,9 @@ onMounted(load);
         />
       </div>
       <div class="flex items-center gap-2">
-        <TButton theme="primary" variant="outline" @click="load">刷新</TButton>
+        <TButton theme="primary" variant="outline" @click="load">{{
+          $t('page.logs.exceptionForm.reload')
+        }}</TButton>
       </div>
     </div>
 
@@ -157,15 +189,17 @@ onMounted(load);
       <template #actions="{ row }">
         <div class="flex items-center gap-3">
           <TButton size="small" theme="primary" variant="text" @click="openDetail(row)">
-            详情
+            {{ $t('page.logs.exceptionForm.detail') }}
           </TButton>
           <TPopconfirm
             v-if="canDelete"
-            content="确认删除这条错误日志？"
+            :content="$t('page.logs.exceptionForm.deleteConfirm')"
             theme="danger"
             @confirm="handleDelete(row)"
           >
-            <TButton size="small" theme="danger" variant="text">删除</TButton>
+            <TButton size="small" theme="danger" variant="text">{{
+              $t('page.logs.exceptionForm.delete')
+            }}</TButton>
           </TPopconfirm>
         </div>
       </template>
@@ -173,7 +207,11 @@ onMounted(load);
 
     <TDrawer
       :close-btn="true"
-      :header="viewing ? `异常详情 #${viewing.id}` : '异常详情'"
+      :header="
+        viewing
+          ? $t('page.logs.exceptionForm.detailHeader', [viewing.id])
+          : $t('page.logs.exceptionForm.detailTitle')
+      "
       :visible="detailDrawerVisible"
       size="760px"
       @close="closeDetail"
@@ -190,13 +228,13 @@ onMounted(load);
         </div>
 
         <div class="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
-          <span class="text-muted-foreground">请求方法</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.exceptionForm.fieldMethod') }}</span>
           <span class="font-mono">{{ viewing.method || '-' }}</span>
 
-          <span class="text-muted-foreground">请求路径</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.exceptionForm.fieldPath') }}</span>
           <span class="break-all font-mono">{{ viewing.path || '-' }}</span>
 
-          <span class="text-muted-foreground">查询参数</span>
+          <span class="text-muted-foreground">{{ $t('page.logs.exceptionForm.fieldQuery') }}</span>
           <span class="break-all font-mono">{{ viewing.query_string || '-' }}</span>
 
           <span class="text-muted-foreground">IP</span>
@@ -207,14 +245,14 @@ onMounted(load);
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">异常消息</div>
+          <div class="text-muted-foreground mb-1">{{ $t('page.logs.exceptionForm.fieldMessage') }}</div>
           <div class="whitespace-pre-wrap break-words rounded border p-3">
             {{ viewing.message || '-' }}
           </div>
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">调用栈</div>
+          <div class="text-muted-foreground mb-1">{{ $t('page.logs.exceptionForm.fieldTraceback') }}</div>
           <pre class="exception-traceback">{{ viewing.traceback || '-' }}</pre>
         </div>
       </div>
@@ -222,11 +260,11 @@ onMounted(load);
         <div class="flex justify-start">
           <TPopconfirm
             v-if="viewing && canDelete"
-            content="确认删除这条错误日志？"
+            :content="$t('page.logs.exceptionForm.deleteConfirm')"
             theme="danger"
             @confirm="handleDelete(viewing)"
           >
-            <TButton theme="danger">删除</TButton>
+            <TButton theme="danger">{{ $t('page.logs.exceptionForm.delete') }}</TButton>
           </TPopconfirm>
         </div>
       </template>

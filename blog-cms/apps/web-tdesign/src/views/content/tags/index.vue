@@ -117,7 +117,12 @@ const columns: PrimaryTableCol[] = [
     title: $t('page.content.tagForm.createdAt'),
     width: 180,
   },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 150 },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.content.tagForm.actions'),
+    width: 150,
+  },
 ];
 
 function resetForm(row?: TagDetailRaw) {

@@ -280,7 +280,7 @@ function restoreEditorDraft() {
   try {
     raw = window.localStorage.getItem(editorDraftStorageKey.value);
   } catch {
-    message.warning('浏览器保存的编辑内容读取失败');
+    message.warning($t('page.content.articleForm.draftReadFailed'));
     return;
   }
   if (!raw) return;
@@ -289,13 +289,13 @@ function restoreEditorDraft() {
   try {
     const draft = normalizeDraftForm(JSON.parse(raw));
     if (!draft) {
-      message.warning('浏览器保存的编辑内容已失效');
+      message.warning($t('page.content.articleForm.draftInvalid'));
       return;
     }
     applySnapshotToForm(draft);
-    message.success('已恢复上次保存的编辑内容');
+    message.success($t('page.content.articleForm.draftRestored'));
   } catch {
-    message.warning('浏览器保存的编辑内容已失效');
+    message.warning($t('page.content.articleForm.draftInvalid'));
   }
 }
 
@@ -310,9 +310,9 @@ function handleEditorSave(content: string) {
       JSON.stringify(payload),
     );
     dirty.value = false;
-    message.success('已保存到浏览器，下次进入此页面会自动恢复');
+    message.success($t('page.content.articleForm.draftSaved'));
   } catch {
-    message.error('浏览器保存失败');
+    message.error($t('page.content.articleForm.draftSaveFailed'));
   }
 }
 

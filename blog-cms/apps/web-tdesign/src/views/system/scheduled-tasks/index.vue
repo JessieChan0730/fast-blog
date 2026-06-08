@@ -41,6 +41,7 @@ import {
   updateScheduledTaskApi,
 } from '#/api/core';
 import RequiredMark from '#/components/required-mark/index.vue';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'SystemScheduledTasks' });
 
@@ -118,52 +119,131 @@ const canExecute = computed(
 );
 
 const drawerTitle = computed(() =>
-  editingId.value === null ? '新建定时任务' : `编辑定时任务 #${editingId.value}`,
+  editingId.value === null
+    ? $t('page.system.scheduledTaskForm.createHeader')
+    : $t('page.system.scheduledTaskForm.editHeader', [editingId.value]),
 );
 const runsDrawerTitle = computed(() => {
-  if (selectedRun.value) return `执行详情 #${selectedRun.value.id}`;
-  return runsTask.value ? `执行记录：${runsTask.value.name}` : '执行记录';
+  if (selectedRun.value)
+    return $t('page.system.scheduledTaskForm.runDetailHeader', [
+      selectedRun.value.id,
+    ]);
+  return runsTask.value
+    ? $t('page.system.scheduledTaskForm.runsHeader', [runsTask.value.name])
+    : $t('page.system.scheduledTaskForm.runsTitle');
 });
 
 const statusOptions = [
-  { label: '全部状态', value: '' },
-  { label: '启用', value: STATUS_ENABLED },
-  { label: '停用', value: STATUS_DISABLED },
+  { label: $t('page.system.scheduledTaskForm.statusAll'), value: '' },
+  {
+    label: $t('page.system.scheduledTaskForm.statusEnabled'),
+    value: STATUS_ENABLED,
+  },
+  {
+    label: $t('page.system.scheduledTaskForm.statusDisabled'),
+    value: STATUS_DISABLED,
+  },
 ];
 
 const formStatusOptions = [
-  { label: '启用', value: STATUS_ENABLED },
-  { label: '停用', value: STATUS_DISABLED },
+  {
+    label: $t('page.system.scheduledTaskForm.statusEnabled'),
+    value: STATUS_ENABLED,
+  },
+  {
+    label: $t('page.system.scheduledTaskForm.statusDisabled'),
+    value: STATUS_DISABLED,
+  },
 ];
 
 const runStatusOptions = [
-  { label: '全部状态', value: '' },
-  { label: '运行中', value: 'running' },
-  { label: '成功', value: 'success' },
-  { label: '失败', value: 'failed' },
-  { label: '超时', value: 'timeout' },
-  { label: '跳过', value: 'skipped' },
+  { label: $t('page.system.scheduledTaskForm.statusAll'), value: '' },
+  { label: $t('page.system.scheduledTaskForm.runRunning'), value: 'running' },
+  { label: $t('page.system.scheduledTaskForm.runSuccess'), value: 'success' },
+  { label: $t('page.system.scheduledTaskForm.runFailed'), value: 'failed' },
+  { label: $t('page.system.scheduledTaskForm.runTimeout'), value: 'timeout' },
+  { label: $t('page.system.scheduledTaskForm.runSkipped'), value: 'skipped' },
 ];
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'name', ellipsis: true, minWidth: 220, title: '任务' },
-  { colKey: 'schedule', minWidth: 210, title: '调度' },
-  { colKey: 'status', title: '状态', width: 90 },
-  { colKey: 'last_run_at', title: '上次运行', width: 170 },
-  { colKey: 'next_run_at', title: '下次运行', width: 170 },
-  { colKey: 'timeout_seconds', title: '超时', width: 90 },
-  { colKey: 'updated_at', title: '更新时间', width: 170 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 300 },
+  {
+    colKey: 'name',
+    ellipsis: true,
+    minWidth: 220,
+    title: $t('page.system.scheduledTaskForm.columnName'),
+  },
+  {
+    colKey: 'schedule',
+    minWidth: 210,
+    title: $t('page.system.scheduledTaskForm.columnSchedule'),
+  },
+  {
+    colKey: 'status',
+    title: $t('page.system.scheduledTaskForm.status'),
+    width: 90,
+  },
+  {
+    colKey: 'last_run_at',
+    title: $t('page.system.scheduledTaskForm.columnLastRun'),
+    width: 170,
+  },
+  {
+    colKey: 'next_run_at',
+    title: $t('page.system.scheduledTaskForm.columnNextRun'),
+    width: 170,
+  },
+  {
+    colKey: 'timeout_seconds',
+    title: $t('page.system.scheduledTaskForm.columnTimeout'),
+    width: 90,
+  },
+  {
+    colKey: 'updated_at',
+    title: $t('page.system.scheduledTaskForm.columnUpdatedAt'),
+    width: 170,
+  },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.system.scheduledTaskForm.actions'),
+    width: 300,
+  },
 ];
 
 const runColumns: PrimaryTableCol[] = [
   { colKey: 'id', title: 'Run ID', width: 90 },
-  { colKey: 'trigger_type', title: '触发', width: 90 },
-  { colKey: 'status', title: '状态', width: 90 },
-  { colKey: 'started_at', title: '开始时间', width: 170 },
-  { colKey: 'duration_ms', title: '耗时', width: 100 },
-  { colKey: 'error', ellipsis: true, minWidth: 220, title: '错误' },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 90 },
+  {
+    colKey: 'trigger_type',
+    title: $t('page.system.scheduledTaskForm.runColumnTrigger'),
+    width: 90,
+  },
+  {
+    colKey: 'status',
+    title: $t('page.system.scheduledTaskForm.status'),
+    width: 90,
+  },
+  {
+    colKey: 'started_at',
+    title: $t('page.system.scheduledTaskForm.startedAt'),
+    width: 170,
+  },
+  {
+    colKey: 'duration_ms',
+    title: $t('page.system.scheduledTaskForm.duration'),
+    width: 100,
+  },
+  {
+    colKey: 'error',
+    ellipsis: true,
+    minWidth: 220,
+    title: $t('page.system.scheduledTaskForm.error'),
+  },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.system.scheduledTaskForm.actions'),
+    width: 90,
+  },
 ];
 
 function extractError(error: any, fallback: string): string {
@@ -198,8 +278,10 @@ function formatJson(value: unknown): string {
 }
 
 function taskStatusLabel(status: string): string {
-  if (status === STATUS_ENABLED) return '启用';
-  if (status === STATUS_DISABLED) return '停用';
+  if (status === STATUS_ENABLED)
+    return $t('page.system.scheduledTaskForm.statusEnabled');
+  if (status === STATUS_DISABLED)
+    return $t('page.system.scheduledTaskForm.statusDisabled');
   return status || '-';
 }
 
@@ -210,11 +292,15 @@ function taskStatusTheme(status: string) {
 }
 
 function runStatusLabel(status: string): string {
-  if (status === 'running') return '运行中';
-  if (status === 'success') return '成功';
-  if (status === 'failed') return '失败';
-  if (status === 'timeout') return '超时';
-  if (status === 'skipped') return '跳过';
+  if (status === 'running')
+    return $t('page.system.scheduledTaskForm.runRunning');
+  if (status === 'success')
+    return $t('page.system.scheduledTaskForm.runSuccess');
+  if (status === 'failed') return $t('page.system.scheduledTaskForm.runFailed');
+  if (status === 'timeout')
+    return $t('page.system.scheduledTaskForm.runTimeout');
+  if (status === 'skipped')
+    return $t('page.system.scheduledTaskForm.runSkipped');
   return status || '-';
 }
 
@@ -227,8 +313,10 @@ function runStatusTheme(status: string) {
 }
 
 function triggerLabel(triggerType: string): string {
-  if (triggerType === 'manual') return '手动';
-  if (triggerType === 'schedule') return '计划';
+  if (triggerType === 'manual')
+    return $t('page.system.scheduledTaskForm.triggerManual');
+  if (triggerType === 'schedule')
+    return $t('page.system.scheduledTaskForm.triggerSchedule');
   return triggerType || '-';
 }
 
@@ -263,12 +351,12 @@ function parseParams(): null | Record<string, unknown> {
   try {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      message.warning('参数必须是 JSON 对象');
+      message.warning($t('page.system.scheduledTaskForm.paramsNotObject'));
       return null;
     }
     return parsed as Record<string, unknown>;
   } catch {
-    message.warning('参数不是合法 JSON');
+    message.warning($t('page.system.scheduledTaskForm.paramsInvalidJson'));
     return null;
   }
 }
@@ -281,19 +369,19 @@ function validate(): null | ScheduledTaskPayload {
   const params = parseParams();
 
   if (!name) {
-    message.warning('请输入任务名称');
+    message.warning($t('page.system.scheduledTaskForm.nameRequired'));
     return null;
   }
   if (!cronExpr) {
-    message.warning('请输入 Cron 表达式');
+    message.warning($t('page.system.scheduledTaskForm.cronRequired'));
     return null;
   }
   if (!timezone) {
-    message.warning('请输入时区');
+    message.warning($t('page.system.scheduledTaskForm.timezoneRequired'));
     return null;
   }
   if (!code) {
-    message.warning('请输入执行代码');
+    message.warning($t('page.system.scheduledTaskForm.codeRequired'));
     return null;
   }
   if (params === null) return null;
@@ -322,7 +410,9 @@ async function load() {
     items.value = response.items;
     total.value = response.total;
   } catch (error: any) {
-    message.error(extractError(error, '定时任务加载失败'));
+    message.error(
+      extractError(error, $t('page.system.scheduledTaskForm.loadFailed')),
+    );
   } finally {
     loading.value = false;
   }
@@ -354,7 +444,9 @@ async function openEdit(row: ScheduledTaskSummaryRaw) {
     resetForm(detail);
     drawerVisible.value = true;
   } catch (error: any) {
-    message.error(extractError(error, '定时任务详情加载失败'));
+    message.error(
+      extractError(error, $t('page.system.scheduledTaskForm.detailLoadFailed')),
+    );
   } finally {
     detailLoading.value = false;
   }
@@ -370,11 +462,11 @@ async function handleSave() {
 
   const isEditing = editingId.value !== null;
   if (isEditing && !canUpdate.value) {
-    message.warning('没有编辑权限');
+    message.warning($t('page.system.scheduledTaskForm.noUpdatePermission'));
     return;
   }
   if (!isEditing && !canCreate.value) {
-    message.warning('没有新建权限');
+    message.warning($t('page.system.scheduledTaskForm.noCreatePermission'));
     return;
   }
 
@@ -382,16 +474,18 @@ async function handleSave() {
   try {
     if (isEditing && editingId.value !== null) {
       await updateScheduledTaskApi(editingId.value, payload);
-      message.success('定时任务已保存');
+      message.success($t('page.system.scheduledTaskForm.saveSuccess'));
     } else {
       await createScheduledTaskApi(payload);
       page.value = 1;
-      message.success('定时任务已创建');
+      message.success($t('page.system.scheduledTaskForm.createSuccess'));
     }
     drawerVisible.value = false;
     await load();
   } catch (error: any) {
-    message.error(extractError(error, '定时任务保存失败'));
+    message.error(
+      extractError(error, $t('page.system.scheduledTaskForm.saveFailed')),
+    );
   } finally {
     saving.value = false;
   }
@@ -400,11 +494,13 @@ async function handleSave() {
 async function handleDelete(row: ScheduledTaskSummaryRaw) {
   try {
     await deleteScheduledTaskApi(row.id);
-    message.success('定时任务已删除');
+    message.success($t('page.system.scheduledTaskForm.deleteSuccess'));
     if (items.value.length === 1 && page.value > 1) page.value -= 1;
     await load();
   } catch (error: any) {
-    message.error(extractError(error, '定时任务删除失败'));
+    message.error(
+      extractError(error, $t('page.system.scheduledTaskForm.deleteFailed')),
+    );
   }
 }
 
@@ -414,14 +510,16 @@ async function handleToggleStatus(row: ScheduledTaskSummaryRaw) {
   try {
     if (row.status === STATUS_ENABLED) {
       await disableScheduledTaskApi(row.id);
-      message.success('定时任务已停用');
+      message.success($t('page.system.scheduledTaskForm.disableSuccess'));
     } else {
       await enableScheduledTaskApi(row.id);
-      message.success('定时任务已启用');
+      message.success($t('page.system.scheduledTaskForm.enableSuccess'));
     }
     await load();
   } catch (error: any) {
-    message.error(extractError(error, '状态更新失败'));
+    message.error(
+      extractError(error, $t('page.system.scheduledTaskForm.statusUpdateFailed')),
+    );
   } finally {
     removeFromSet(statusChangingIds, row.id);
   }
@@ -436,18 +534,24 @@ async function handleRun(row: ScheduledTaskSummaryRaw) {
     runsTask.value = row;
     runsDrawerVisible.value = true;
     if (run.status === 'success') {
-      message.success('定时任务执行完成');
+      message.success($t('page.system.scheduledTaskForm.runSuccessMsg'));
     } else if (run.status === 'skipped') {
-      message.warning('定时任务已跳过');
+      message.warning($t('page.system.scheduledTaskForm.runSkippedMsg'));
     } else {
-      message.warning(`定时任务执行结果：${runStatusLabel(run.status)}`);
+      message.warning(
+        $t('page.system.scheduledTaskForm.runResultMsg', [
+          runStatusLabel(run.status),
+        ]),
+      );
     }
     await load();
     if (runsDrawerVisible.value && runsTask.value?.id === row.id) {
       await loadRuns();
     }
   } catch (error: any) {
-    message.error(extractError(error, '定时任务执行失败'));
+    message.error(
+      extractError(error, $t('page.system.scheduledTaskForm.runFailedMsg')),
+    );
   } finally {
     removeFromSet(runningIds, row.id);
   }
@@ -465,7 +569,9 @@ async function loadRuns() {
     runs.value = response.items;
     runsTotal.value = response.total;
   } catch (error: any) {
-    message.error(extractError(error, '执行记录加载失败'));
+    message.error(
+      extractError(error, $t('page.system.scheduledTaskForm.runsLoadFailed')),
+    );
   } finally {
     runsLoading.value = false;
   }
@@ -508,14 +614,14 @@ onMounted(load);
 </script>
 
 <template>
-  <Page title="定时任务">
+  <Page :title="$t('page.system.scheduledTaskForm.title')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-nowrap items-center gap-2">
         <TInput
           v-model="keyword"
           class="w-52"
           clearable
-          placeholder="搜索任务名称"
+          :placeholder="$t('page.system.scheduledTaskForm.searchPlaceholder')"
           @clear="handleFilterChange"
           @enter="handleFilterChange"
         />
@@ -526,7 +632,7 @@ onMounted(load);
           @change="handleFilterChange"
         />
         <TButton theme="primary" variant="outline" @click="handleFilterChange">
-          搜索
+          {{ $t('page.system.scheduledTaskForm.search') }}
         </TButton>
       </div>
       <div class="flex items-center gap-2">
@@ -534,10 +640,10 @@ onMounted(load);
           <template #icon>
             <RotateCw class="size-4" />
           </template>
-          刷新
+          {{ $t('page.system.scheduledTaskForm.reload') }}
         </TButton>
         <TButton v-if="canCreate" theme="primary" @click="openCreate">
-          新建任务
+          {{ $t('page.system.scheduledTaskForm.create') }}
         </TButton>
       </div>
     </div>
@@ -602,7 +708,7 @@ onMounted(load);
       <template #actions="{ row }">
         <div class="flex flex-wrap items-center gap-2">
           <TButton size="small" theme="primary" variant="text" @click="openRuns(row)">
-            记录
+            {{ $t('page.system.scheduledTaskForm.runs') }}
           </TButton>
           <TButton
             v-if="canExecute"
@@ -612,7 +718,7 @@ onMounted(load);
             variant="text"
             @click="handleRun(row)"
           >
-            执行
+            {{ $t('page.system.scheduledTaskForm.run') }}
           </TButton>
           <TButton
             v-if="canUpdate"
@@ -622,7 +728,11 @@ onMounted(load);
             variant="text"
             @click="handleToggleStatus(row)"
           >
-            {{ row.status === STATUS_ENABLED ? '停用' : '启用' }}
+            {{
+              row.status === STATUS_ENABLED
+                ? $t('page.system.scheduledTaskForm.statusDisabled')
+                : $t('page.system.scheduledTaskForm.statusEnabled')
+            }}
           </TButton>
           <TButton
             v-if="canUpdate"
@@ -632,15 +742,17 @@ onMounted(load);
             variant="text"
             @click="openEdit(row)"
           >
-            编辑
+            {{ $t('page.system.scheduledTaskForm.edit') }}
           </TButton>
           <TPopconfirm
             v-if="canDelete"
-            content="确认删除这个定时任务？"
+            :content="$t('page.system.scheduledTaskForm.deleteConfirm')"
             theme="danger"
             @confirm="handleDelete(row)"
           >
-            <TButton size="small" theme="danger" variant="text">删除</TButton>
+            <TButton size="small" theme="danger" variant="text">{{
+              $t('page.system.scheduledTaskForm.delete')
+            }}</TButton>
           </TPopconfirm>
         </div>
       </template>
@@ -648,10 +760,14 @@ onMounted(load);
 
     <TDrawer
       :close-on-overlay-click="false"
-      :confirm-btn="{ content: '保存', loading: saving, theme: 'primary' }"
+      :confirm-btn="{
+        content: $t('page.system.scheduledTaskForm.save'),
+        loading: saving,
+        theme: 'primary',
+      }"
       :header="drawerTitle"
       :visible="drawerVisible"
-      cancel-btn="取消"
+      :cancel-btn="$t('page.system.scheduledTaskForm.cancel')"
       size="760px"
       @cancel="closeDrawer"
       @close="closeDrawer"
@@ -660,40 +776,55 @@ onMounted(load);
       <TForm :data="form" label-align="top">
         <TFormItem name="name">
           <template #label>
-            <span>任务名称<RequiredMark /></span>
+            <span>{{ $t('page.system.scheduledTaskForm.fieldName')
+            }}<RequiredMark /></span>
           </template>
-          <TInput v-model="form.name" placeholder="请输入任务名称" />
+          <TInput
+            v-model="form.name"
+            :placeholder="$t('page.system.scheduledTaskForm.namePlaceholder')"
+          />
         </TFormItem>
 
-        <TFormItem label="描述" name="description">
+        <TFormItem
+          :label="$t('page.system.scheduledTaskForm.fieldDescription')"
+          name="description"
+        >
           <TTextarea
             v-model="form.description"
             :autosize="{ maxRows: 3, minRows: 2 }"
             :maxlength="512"
-            placeholder="可选"
+            :placeholder="$t('page.system.scheduledTaskForm.descriptionPlaceholder')"
           />
         </TFormItem>
 
         <div class="grid grid-cols-1 gap-x-4 md:grid-cols-2">
           <TFormItem name="cronExpr">
             <template #label>
-              <span>Cron 表达式<RequiredMark /></span>
+              <span>{{ $t('page.system.scheduledTaskForm.fieldCron')
+              }}<RequiredMark /></span>
             </template>
             <TInput v-model="form.cronExpr" placeholder="*/5 * * * *" />
           </TFormItem>
 
           <TFormItem name="timezone">
             <template #label>
-              <span>时区<RequiredMark /></span>
+              <span>{{ $t('page.system.scheduledTaskForm.fieldTimezone')
+              }}<RequiredMark /></span>
             </template>
             <TInput v-model="form.timezone" placeholder="Asia/Shanghai" />
           </TFormItem>
 
-          <TFormItem label="状态" name="status">
+          <TFormItem
+            :label="$t('page.system.scheduledTaskForm.status')"
+            name="status"
+          >
             <TSelect v-model="form.status" :options="formStatusOptions" />
           </TFormItem>
 
-          <TFormItem label="超时时间(秒)" name="timeoutSeconds">
+          <TFormItem
+            :label="$t('page.system.scheduledTaskForm.fieldTimeout')"
+            name="timeoutSeconds"
+          >
             <TInputNumber
               v-model="form.timeoutSeconds"
               :max="86_400"
@@ -704,7 +835,10 @@ onMounted(load);
           </TFormItem>
         </div>
 
-        <TFormItem label="参数(JSON)" name="paramsText">
+        <TFormItem
+          :label="$t('page.system.scheduledTaskForm.fieldParams')"
+          name="paramsText"
+        >
           <TTextarea
             v-model="form.paramsText"
             :autosize="{ maxRows: 8, minRows: 4 }"
@@ -714,7 +848,8 @@ onMounted(load);
 
         <TFormItem name="code">
           <template #label>
-            <span>执行代码<RequiredMark /></span>
+            <span>{{ $t('page.system.scheduledTaskForm.fieldCode')
+            }}<RequiredMark /></span>
           </template>
           <TTextarea
             v-model="form.code"
@@ -762,39 +897,57 @@ onMounted(load);
         </div>
 
         <div class="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2">
-          <span class="text-muted-foreground">任务ID</span>
+          <span class="text-muted-foreground">{{
+            $t('page.system.scheduledTaskForm.runFieldTaskId')
+          }}</span>
           <span class="font-mono">{{ selectedRun.task_id }}</span>
 
-          <span class="text-muted-foreground">锁定者</span>
+          <span class="text-muted-foreground">{{
+            $t('page.system.scheduledTaskForm.runFieldLockedBy')
+          }}</span>
           <span class="font-mono">{{ selectedRun.locked_by || '-' }}</span>
 
-          <span class="text-muted-foreground">开始时间</span>
+          <span class="text-muted-foreground">{{
+            $t('page.system.scheduledTaskForm.startedAt')
+          }}</span>
           <span>{{ formatDate(selectedRun.started_at) }}</span>
 
-          <span class="text-muted-foreground">结束时间</span>
+          <span class="text-muted-foreground">{{
+            $t('page.system.scheduledTaskForm.runFieldFinishedAt')
+          }}</span>
           <span>{{ formatDate(selectedRun.finished_at) }}</span>
 
-          <span class="text-muted-foreground">耗时</span>
+          <span class="text-muted-foreground">{{
+            $t('page.system.scheduledTaskForm.duration')
+          }}</span>
           <span class="font-mono">{{ formatDuration(selectedRun.duration_ms) }}</span>
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">返回结果</div>
+          <div class="text-muted-foreground mb-1">{{
+            $t('page.system.scheduledTaskForm.runFieldResult')
+          }}</div>
           <pre class="run-output">{{ formatJson(selectedRun.result) }}</pre>
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">标准输出</div>
+          <div class="text-muted-foreground mb-1">{{
+            $t('page.system.scheduledTaskForm.runFieldStdout')
+          }}</div>
           <pre class="run-output">{{ selectedRun.stdout || '-' }}</pre>
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">标准错误</div>
+          <div class="text-muted-foreground mb-1">{{
+            $t('page.system.scheduledTaskForm.runFieldStderr')
+          }}</div>
           <pre class="run-output">{{ selectedRun.stderr || '-' }}</pre>
         </div>
 
         <div>
-          <div class="text-muted-foreground mb-1">错误</div>
+          <div class="text-muted-foreground mb-1">{{
+            $t('page.system.scheduledTaskForm.error')
+          }}</div>
           <pre class="run-output">{{ selectedRun.error || '-' }}</pre>
         </div>
       </div>
@@ -802,7 +955,9 @@ onMounted(load);
       <template v-else>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
-            <span class="text-muted-foreground whitespace-nowrap text-sm">状态</span>
+            <span class="text-muted-foreground whitespace-nowrap text-sm">{{
+              $t('page.system.scheduledTaskForm.status')
+            }}</span>
             <TSelect
               v-model="runsStatusFilter"
               :options="runStatusOptions"
@@ -814,7 +969,7 @@ onMounted(load);
             <template #icon>
               <RotateCw class="size-4" />
             </template>
-            刷新
+            {{ $t('page.system.scheduledTaskForm.reload') }}
           </TButton>
         </div>
 
@@ -860,7 +1015,7 @@ onMounted(load);
 
           <template #actions="{ row }">
             <TButton size="small" theme="primary" variant="text" @click="openRunDetail(row)">
-              详情
+              {{ $t('page.system.scheduledTaskForm.runDetail') }}
             </TButton>
           </template>
         </TPrimaryTable>
