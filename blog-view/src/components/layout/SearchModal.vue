@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { onKeyStroke } from '@vueuse/core'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import { useRouter } from 'vue-router'
 
@@ -41,6 +40,12 @@ watch(posts, async (items) => {
   activeIndex.value = items.length ? 0 : -1
   await nextTick()
   scrollActiveResultIntoView()
+})
+
+onMounted(async () => {
+  if (!open.value) return
+  await nextTick()
+  inputRef.value?.focus()
 })
 
 function onResultScroll() {
@@ -100,14 +105,6 @@ async function goToPost(post: BlogSearchResult) {
   await router.push({ name: 'blog-detail', params: { id: post.id } })
   closeSearch()
 }
-
-// Cmd+K / Ctrl+K opens
-onKeyStroke('k', (e) => {
-  if (e.metaKey || e.ctrlKey) {
-    e.preventDefault()
-    app.openSearch()
-  }
-})
 
 onUnmounted(() => {
   if (scrollTimer) {

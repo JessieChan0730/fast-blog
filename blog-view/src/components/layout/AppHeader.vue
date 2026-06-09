@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useTranslation } from 'i18next-vue'
 
 import ThemeToggle from './ThemeToggle.vue'
 import LanguageToggle from './LanguageToggle.vue'
 import ContactDropdown from './ContactDropdown.vue'
-import SearchModal from './SearchModal.vue'
 import { useAppStore } from '@/stores/app.store'
 
 const { t } = useTranslation()
 const app = useAppStore()
 const route = useRoute()
 const mobileMenuOpen = ref(false)
+const searchModalReady = ref(false)
+
+const SearchModal = defineAsyncComponent(() => import('./SearchModal.vue'))
 
 const navItems = computed(() => [
   { key: 'readme', to: '/readme', label: t('nav.readme') },
@@ -29,10 +31,32 @@ function closeMobileMenu() {
   mobileMenuOpen.value = false
 }
 
-function openMobileSearch() {
-  closeMobileMenu()
+function openSearch() {
+  searchModalReady.value = true
   app.openSearch()
 }
+
+function openMobileSearch() {
+  closeMobileMenu()
+  openSearch()
+}
+
+function handleSearchShortcut(event: KeyboardEvent) {
+  if (event.isComposing) return
+  if (!(event.metaKey || event.ctrlKey)) return
+  if (event.key.toLowerCase() !== 'k') return
+
+  event.preventDefault()
+  openSearch()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleSearchShortcut)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleSearchShortcut)
+})
 </script>
 
 <template>
@@ -47,6 +71,9 @@ function openMobileSearch() {
         <img
           :src="app.siteConfig.authorAvatar"
           :alt="app.siteConfig.siteName"
+          width="32"
+          height="32"
+          decoding="async"
           class="h-8 w-8 shrink-0 rounded-full ring-1 ring-border object-cover"
         />
         <span class="truncate text-base font-semibold text-fg">
@@ -90,7 +117,7 @@ function openMobileSearch() {
         <!-- Search button (shorter) -->
         <button
           class="hidden h-8 w-44 items-center gap-2 rounded-full bg-bg-subtle px-3 text-xs text-fg-subtle ring-1 ring-border/60 transition-colors hover:ring-border hover:text-fg-muted lg:inline-flex"
-          @click="app.openSearch()"
+          @click="openSearch"
         >
           <svg
             width="13"
@@ -222,7 +249,7 @@ function openMobileSearch() {
       </div>
     </Transition>
 
-    <SearchModal />
+    <SearchModal v-if="searchModalReady" />
   </header>
 </template>
 

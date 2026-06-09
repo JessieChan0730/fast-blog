@@ -75,6 +75,10 @@ watchEffect(() => {
       <img
         :src="app.siteConfig.authorAvatar"
         :alt="app.siteConfig.authorName"
+        width="128"
+        height="128"
+        fetchpriority="high"
+        decoding="async"
         class="h-full w-full object-cover"
       />
     </div>

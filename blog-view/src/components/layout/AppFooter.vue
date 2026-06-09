@@ -60,6 +60,10 @@ const copyrightText = computed(
             <img
               :src="app.siteConfig.authorAvatar"
               :alt="app.siteConfig.siteName"
+              width="28"
+              height="28"
+              loading="lazy"
+              decoding="async"
               class="h-7 w-7 rounded-full ring-1 ring-border object-cover"
             />
             <span class="text-sm font-semibold text-fg">

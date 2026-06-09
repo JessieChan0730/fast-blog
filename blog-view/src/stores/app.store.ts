@@ -3,8 +3,6 @@ import i18next from 'i18next'
 import { ref, watch } from 'vue'
 
 import { currentLocale } from '@/locales'
-import { profileService } from '@/services/profile.service'
-import { siteConfigService } from '@/services/siteConfig.service'
 import type { ProfileRead } from '@/types/profile'
 import type { PublicSiteConfigRead } from '@/types/siteConfig'
 import { resolveAssetUrl } from '@/utils/asset'
@@ -42,8 +40,7 @@ function createDefaultSiteConfig(): SiteConfig {
   return {
     siteName: 'Neuromancer',
     authorName: 'Neuromancer',
-    authorAvatar:
-      'https://thf.bing.com/th/id/OIP.H1_jkHc2ysw1OG38suBcEgHaHa?w=189&h=189&c=7&r=0&o=7&cb=thfc1&dpr=1.5&pid=1.7&rm=3',
+    authorAvatar: '/avatar.svg',
     signature: i18next.t('site.defaultSignature'),
     description: i18next.t('site.defaultDescription'),
     location: i18next.t('site.defaultLocation'),
@@ -157,6 +154,7 @@ export const useAppStore = defineStore('app', () => {
 
   async function loadProfile() {
     try {
+      const { profileService } = await import('@/services/profile.service')
       const profile = await profileService.get()
       applyProfile(profile)
       profileLoaded.value = true
@@ -170,6 +168,7 @@ export const useAppStore = defineStore('app', () => {
 
   async function loadPublicSiteConfig() {
     try {
+      const { siteConfigService } = await import('@/services/siteConfig.service')
       const config = await siteConfigService.getPublic()
       applyPublicSiteConfig(config)
       return config
