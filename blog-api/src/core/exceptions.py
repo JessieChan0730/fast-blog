@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from src.apps.operation_log import services as log_services
 from src.core.config import settings
 from src.core.database import AsyncSessionLocal
+from src.core.i18n import parse_accept_language, t
 
 
 def _debug_data(
@@ -40,8 +41,9 @@ def _error_response(
     err: Any,
     data: dict[str, str] | None = None,
     headers: dict[str, str] | None = None,
+    locale: str | None = None,
 ) -> JSONResponse:
-    content = {"code": status_code, "err": err}
+    content = {"code": status_code, "err": t(err, locale=locale)}
     if data is not None:
         content["data"] = data
     return JSONResponse(status_code=status_code, content=content, headers=headers)
@@ -52,6 +54,7 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
         status_code=exc.status_code,
         err=exc.detail,
         headers=exc.headers,
+        locale=parse_accept_language(request.headers.get("accept-language")),
     )
 
 
@@ -70,6 +73,7 @@ async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSON
         status_code=status.HTTP_400_BAD_REQUEST,
         err=err,
         data=_debug_data(request, exc, error_detail=error_msg),
+        locale=parse_accept_language(request.headers.get("accept-language")),
     )
 
 
@@ -79,6 +83,7 @@ async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError) -> JS
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         err="Database operation failed; please try again later",
         data=_debug_data(request, exc, include_traceback=True),
+        locale=parse_accept_language(request.headers.get("accept-language")),
     )
 
 
@@ -88,6 +93,7 @@ async def general_exception_handler(request: Request, exc: Exception) -> JSONRes
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         err="Internal server error",
         data=_debug_data(request, exc, include_traceback=True),
+        locale=parse_accept_language(request.headers.get("accept-language")),
     )
 
 

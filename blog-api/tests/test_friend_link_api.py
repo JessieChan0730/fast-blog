@@ -92,6 +92,23 @@ async def test_list_friend_links_returns_approved_links_in_public_shape(
     assert first["createdAt"] is not None
 
 
+async def test_list_friend_links_uses_english_accept_language(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await seed_friend_link_data(db_session)
+
+    response = await client.get(
+        "/api/v1/friend-links",
+        headers={"Accept-Language": "en-US,en;q=0.9"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["code"] == 200
+    assert body["msg"] == "Request successful"
+    assert len(body["data"]) == 3
+
+
 async def test_apply_friend_link_creates_pending_application(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:

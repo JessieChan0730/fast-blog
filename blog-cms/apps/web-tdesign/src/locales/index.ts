@@ -11,6 +11,8 @@ import { preferences } from '@vben/preferences';
 
 import dayjs from 'dayjs';
 
+import { getCmsRouteTitleMessages } from './cms-route-title';
+
 const modules = import.meta.glob('./langs/**/*.json');
 
 const localesMap = loadLocalesMapFromDir(
@@ -27,7 +29,13 @@ async function loadMessages(lang: SupportedLanguagesType) {
     localesMap[lang]?.(),
     loadThirdPartyMessage(lang),
   ]);
-  return appLocaleMessages?.default;
+  // Merge backend-driven CMS route titles (registered at login) under the
+  // `cmsRoute` namespace. Re-applied here on every locale switch so they
+  // survive the `setLocaleMessage` replace inside `loadLocaleMessages`.
+  return {
+    ...appLocaleMessages?.default,
+    cmsRoute: getCmsRouteTitleMessages(lang),
+  };
 }
 
 /**

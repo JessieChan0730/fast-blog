@@ -5,6 +5,16 @@ if echo "$STAGED" | grep -q '^blog-view/'; then
   (cd blog-view && pnpm exec lint-staged) || exit 1
 fi
 
+BLOG_CMS_SRC=$(printf '%s\n' "$STAGED" | grep -E '^blog-cms/apps/web-tdesign/src/.*\.(vue|ts|tsx|js)$' || true)
+
+if [ -n "$BLOG_CMS_SRC" ]; then
+  echo "[pre-commit] blog-cms i18n check"
+  (cd blog-cms && printf '%s\n' "$BLOG_CMS_SRC" | xargs pnpm run check:i18n --) || exit 1
+
+  echo "[pre-commit] blog-cms web-tdesign lint"
+  (cd blog-cms && pnpm run lint:tdesign) || exit 1
+fi
+
 BLOG_API_PY=$(printf '%s\n' "$STAGED" | grep '^blog-api/.*\.py$' || true)
 
 if [ -n "$BLOG_API_PY" ]; then

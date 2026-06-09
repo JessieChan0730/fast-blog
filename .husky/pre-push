@@ -35,6 +35,17 @@ if echo "$CHANGED" | grep -q '^blog-view/'; then
   (cd blog-view && pnpm run build) || exit 1
 fi
 
+if echo "$CHANGED" | grep -q '^blog-cms/'; then
+  echo "[pre-push] blog-cms web-tdesign checks"
+  (cd blog-cms && pnpm run check:tdesign) || exit 1
+
+  echo "[pre-push] blog-cms web-tdesign tests"
+  (cd blog-cms && pnpm run test:tdesign) || exit 1
+
+  echo "[pre-push] blog-cms build"
+  (cd blog-cms && pnpm build:tdesign) || exit 1
+fi
+
 if echo "$CHANGED" | grep -q '^blog-api/'; then
   echo "[pre-push] blog-api ruff check"
   (cd blog-api && uv run ruff check .) || exit 1

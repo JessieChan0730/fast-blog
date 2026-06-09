@@ -242,15 +242,15 @@ async def test_blog_detail_hides_draft_and_deleted_posts(
 
     missing_response = await client.get("/api/v1/blogs/999999")
     assert missing_response.status_code == 404
-    assert missing_response.json() == {"code": 404, "err": "Blog not found"}
+    assert missing_response.json() == {"code": 404, "err": "文章不存在"}
 
     draft_response = await client.get(f"/api/v1/blogs/{ids['draft']}")
     assert draft_response.status_code == 404
-    assert draft_response.json() == {"code": 404, "err": "Blog not found"}
+    assert draft_response.json() == {"code": 404, "err": "文章不存在"}
 
     deleted_response = await client.get(f"/api/v1/blogs/{ids['deleted']}")
     assert deleted_response.status_code == 404
-    assert deleted_response.json() == {"code": 404, "err": "Blog not found"}
+    assert deleted_response.json() == {"code": 404, "err": "文章不存在"}
 
 
 async def test_related_blogs_prioritize_same_category(

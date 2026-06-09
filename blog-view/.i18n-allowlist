@@ -14,6 +14,7 @@
 src/components/common/LoadingState.vue
 src/components/common/EmptyState.vue
 src/components/blog/RelatedArticleList.vue
+src/components/layout/LanguageToggle.vue
 src/components/layout/SearchModal.vue
 src/components/friend-link/FriendLinkCard.vue
 src/pages/blog/BlogDetailPage.vue

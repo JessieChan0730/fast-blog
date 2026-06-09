@@ -155,7 +155,7 @@ async function loadComments(page = commentPage.value) {
     totalComments.value = data.total
     commentPage.value = data.page
   } catch (e) {
-    commentError.value = (e as Error).message || 'Failed to load comments'
+    commentError.value = (e as Error).message || t('blog.detail.loadCommentsFailed')
     comments.value = []
     totalComments.value = 0
   } finally {
@@ -187,7 +187,7 @@ async function loadDetail() {
     buildToc()
     await loadComments(1)
   } catch (e) {
-    const message = (e as Error).message || 'Failed to load post'
+    const message = (e as Error).message || t('blog.detail.loadPostFailed')
     error.value = message
     post.value = null
     relatedPosts.value = []
@@ -217,7 +217,7 @@ async function onSubmitComment(payload: CommentCreatePayload) {
       commentSectionRef.value?.closeReply()
     }
   } catch (e) {
-    commentError.value = (e as Error).message || 'Failed to submit comment'
+    commentError.value = (e as Error).message || t('blog.detail.submitCommentFailed')
   } finally {
     submittingComment.value = false
   }
@@ -254,7 +254,7 @@ onUnmounted(() => {
         role="status"
         aria-live="polite"
       >
-        复制链接成功
+        {{ t('blog.detail.copyLinkSuccess') }}
       </div>
     </Transition>
 
@@ -416,30 +416,30 @@ onUnmounted(() => {
 
           <div class="flex items-center gap-3 text-fg-muted">
             <span class="text-sm">{{ t('blog.share') }}:</span>
-            <BaseTooltip text="复制链接">
+            <BaseTooltip :text="t('blog.detail.shareCopyLink')">
               <button
                 type="button"
-                aria-label="复制链接"
+                :aria-label="t('blog.detail.shareCopyLink')"
                 class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
                 @click="copyArticleLink"
               >
                 <img :src="linkIcon" alt="" class="h-4 w-4" aria-hidden="true" />
               </button>
             </BaseTooltip>
-            <BaseTooltip text="分享到 linux.do">
+            <BaseTooltip :text="t('blog.detail.shareToLinuxDo')">
               <button
                 type="button"
-                aria-label="分享到 linux.do"
+                :aria-label="t('blog.detail.shareToLinuxDo')"
                 class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
                 @click="onSharePlatform('linuxdo')"
               >
                 <img :src="linuxdoIcon" alt="" class="h-4 w-4" aria-hidden="true" />
               </button>
             </BaseTooltip>
-            <BaseTooltip text="分享到 X">
+            <BaseTooltip :text="t('blog.detail.shareToX')">
               <button
                 type="button"
-                aria-label="分享到 X"
+                :aria-label="t('blog.detail.shareToX')"
                 class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
                 @click="onSharePlatform('x')"
               >
@@ -456,10 +456,10 @@ onUnmounted(() => {
                 </svg>
               </button>
             </BaseTooltip>
-            <BaseTooltip text="分享到小红书">
+            <BaseTooltip :text="t('blog.detail.shareToXiaohongshu')">
               <button
                 type="button"
-                aria-label="分享到小红书"
+                :aria-label="t('blog.detail.shareToXiaohongshu')"
                 class="inline-flex h-8 w-8 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
                 @click="onSharePlatform('xiaohongshu')"
               >
@@ -525,7 +525,7 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="inline-flex h-10 w-10 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
-                aria-label="Back to top"
+                :aria-label="t('common.backToTop')"
                 @click="scrollToTop"
               >
                 <span
@@ -553,7 +553,7 @@ onUnmounted(() => {
             type="button"
             class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-bg-elevated text-fg-muted shadow-soft ring-1 ring-border transition-colors hover:bg-bg-subtle hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/30"
             aria-controls="blog-detail-quick-toolbar"
-            aria-label="Quick actions"
+            :aria-label="t('common.quickActions')"
             :aria-expanded="quickToolbarOpen"
             @click="quickToolbarOpen = !quickToolbarOpen"
           >

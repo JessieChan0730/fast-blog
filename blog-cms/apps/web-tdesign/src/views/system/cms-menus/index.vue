@@ -55,6 +55,7 @@ interface CmsMenuFormState {
   access_codes: string[];
   affix_tab: boolean;
   enabled: boolean;
+  en_title: string;
   hide_in_menu: boolean;
   icon: string;
   keep_alive: boolean;
@@ -66,6 +67,7 @@ const form = reactive<CmsMenuFormState>({
   access_codes: [],
   affix_tab: false,
   enabled: true,
+  en_title: '',
   hide_in_menu: false,
   icon: '',
   keep_alive: false,
@@ -74,14 +76,46 @@ const form = reactive<CmsMenuFormState>({
 });
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'title', minWidth: 220, title: '菜单标题' },
-  { colKey: 'path', minWidth: 210, title: '路由路径' },
-  { colKey: 'component', minWidth: 260, title: '组件' },
-  { colKey: 'access_codes', minWidth: 220, title: '访问权限' },
-  { colKey: 'order', title: '排序', width: 80 },
-  { colKey: 'enabled', title: '状态', width: 90 },
-  { colKey: 'hide_in_menu', title: '菜单', width: 90 },
-  { colKey: 'actions', title: '操作', width: 100 },
+  {
+    colKey: 'title',
+    minWidth: 220,
+    title: $t('page.system.cmsMenuForm.columnTitle'),
+  },
+  {
+    colKey: 'path',
+    minWidth: 210,
+    title: $t('page.system.cmsMenuForm.columnPath'),
+  },
+  {
+    colKey: 'component',
+    minWidth: 260,
+    title: $t('page.system.cmsMenuForm.columnComponent'),
+  },
+  {
+    colKey: 'access_codes',
+    minWidth: 220,
+    title: $t('page.system.cmsMenuForm.columnAccessCodes'),
+  },
+  {
+    colKey: 'order',
+    title: $t('page.system.cmsMenuForm.columnOrder'),
+    width: 80,
+  },
+  {
+    colKey: 'enabled',
+    title: $t('page.system.cmsMenuForm.columnStatus'),
+    width: 90,
+  },
+  {
+    colKey: 'hide_in_menu',
+    title: $t('page.system.cmsMenuForm.columnMenu'),
+    width: 90,
+  },
+  {
+    colKey: 'actions',
+    title: $t('page.system.cmsMenuForm.columnActions'),
+    width: 100,
+  },
 ];
 
 const permissionOptions = computed(() =>
@@ -136,6 +170,7 @@ function resetForm(row: CmsMenuRaw) {
   form.access_codes = [...row.access_codes];
   form.affix_tab = row.affix_tab;
   form.enabled = row.enabled;
+  form.en_title = row.en_title ?? '';
   form.hide_in_menu = row.hide_in_menu;
   form.icon = row.icon ?? '';
   form.keep_alive = row.keep_alive;
@@ -171,7 +206,7 @@ function closeDrawer() {
 async function handleSave() {
   if (!editingMenu.value) return;
   if (!form.title?.trim()) {
-    message.warning('请输入菜单标题');
+    message.warning($t('page.system.cmsMenuForm.titleRequired'));
     return;
   }
 
@@ -181,6 +216,7 @@ async function handleSave() {
       access_codes: form.access_codes ?? [],
       affix_tab: !!form.affix_tab,
       enabled: !!form.enabled,
+      en_title: form.en_title?.trim() || null,
       hide_in_menu: !!form.hide_in_menu,
       icon: form.icon?.trim() || null,
       keep_alive: !!form.keep_alive,
@@ -188,7 +224,7 @@ async function handleSave() {
       title: form.title.trim(),
     };
     await updateCmsMenuApi(editingMenu.value.id, payload);
-    message.success('路由配置已保存');
+    message.success($t('page.system.cmsMenuForm.saveSuccess'));
     drawerVisible.value = false;
     await load();
   } finally {
@@ -202,7 +238,9 @@ onMounted(load);
 <template>
   <Page :title="$t('page.system.cmsMenus')">
     <div class="mb-3 flex items-center justify-end gap-3">
-      <TButton theme="primary" variant="outline" @click="load">刷新</TButton>
+      <TButton theme="primary" variant="outline" @click="load">{{
+        $t('page.system.cmsMenuForm.reload')
+      }}</TButton>
     </div>
 
     <TPrimaryTable
@@ -230,7 +268,7 @@ onMounted(load);
           <div class="flex min-w-0 flex-col gap-1">
             <span class="truncate font-medium">{{ row.title }}</span>
             <span class="text-muted-foreground truncate text-xs">
-              {{ row.name }}
+              {{ row.en_title ? `${row.name} · ${row.en_title}` : row.name }}
             </span>
           </div>
         </div>
@@ -240,7 +278,9 @@ onMounted(load);
         <span v-if="row.component" class="font-mono text-xs">
           {{ row.component }}
         </span>
-        <span v-else class="text-muted-foreground text-xs">目录</span>
+        <span v-else class="text-muted-foreground text-xs">{{
+          $t('page.system.cmsMenuForm.directory')
+        }}</span>
       </template>
 
       <template #access_codes="{ row }">
@@ -255,19 +295,27 @@ onMounted(load);
             {{ code }}
           </TTag>
         </div>
-        <span v-else class="text-muted-foreground text-xs">公开</span>
+        <span v-else class="text-muted-foreground text-xs">{{
+          $t('page.system.cmsMenuForm.public')
+        }}</span>
       </template>
 
       <template #enabled="{ row }">
-        <TTag v-if="row.enabled" theme="success" variant="light">启用</TTag>
-        <TTag v-else theme="danger" variant="light">停用</TTag>
+        <TTag v-if="row.enabled" theme="success" variant="light">{{
+          $t('page.system.cmsMenuForm.enabled')
+        }}</TTag>
+        <TTag v-else theme="danger" variant="light">{{
+          $t('page.system.cmsMenuForm.disabled')
+        }}</TTag>
       </template>
 
       <template #hide_in_menu="{ row }">
         <TTag v-if="row.hide_in_menu" theme="warning" variant="light">
-          隐藏
+          {{ $t('page.system.cmsMenuForm.hidden') }}
         </TTag>
-        <TTag v-else theme="default" variant="light">显示</TTag>
+        <TTag v-else theme="default" variant="light">{{
+          $t('page.system.cmsMenuForm.shown')
+        }}</TTag>
       </template>
 
       <template #actions="{ row }">
@@ -278,17 +326,25 @@ onMounted(load);
           variant="text"
           @click="openEdit(row)"
         >
-          编辑
+          {{ $t('page.system.cmsMenuForm.edit') }}
         </TButton>
       </template>
     </TPrimaryTable>
 
     <TDrawer
       :close-on-overlay-click="false"
-      :confirm-btn="{ content: '保存', loading: saving, theme: 'primary' }"
-      :header="editingMenu ? `编辑路由：${editingMenu.title}` : '编辑路由'"
+      :confirm-btn="{
+        content: $t('page.system.cmsMenuForm.save'),
+        loading: saving,
+        theme: 'primary',
+      }"
+      :header="
+        editingMenu
+          ? $t('page.system.cmsMenuForm.editHeader', [editingMenu.title])
+          : $t('page.system.cmsMenuForm.editTitle')
+      "
       :visible="drawerVisible"
-      cancel-btn="取消"
+      :cancel-btn="$t('page.system.cmsMenuForm.cancel')"
       size="520px"
       @cancel="closeDrawer"
       @close="closeDrawer"
@@ -297,44 +353,76 @@ onMounted(load);
       <TForm :data="form" label-align="top">
         <TFormItem name="title">
           <template #label>
-            <span>菜单标题<RequiredMark /></span>
+            <span>{{ $t('page.system.cmsMenuForm.fieldTitle')
+            }}<RequiredMark /></span>
           </template>
-          <TInput v-model="form.title" placeholder="请输入菜单标题" />
-        </TFormItem>
-
-        <TFormItem label="图标" name="icon">
           <TInput
-            v-model="form.icon"
-            placeholder="例如 lucide:route，可留空"
+            v-model="form.title"
+            :placeholder="$t('page.system.cmsMenuForm.titlePlaceholder')"
           />
         </TFormItem>
 
-        <TFormItem label="排序" name="order">
+        <TFormItem
+          :label="$t('page.system.cmsMenuForm.fieldEnTitle')"
+          name="en_title"
+        >
+          <TInput
+            v-model="form.en_title"
+            :placeholder="$t('page.system.cmsMenuForm.enTitlePlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem :label="$t('page.system.cmsMenuForm.fieldIcon')" name="icon">
+          <TInput
+            v-model="form.icon"
+            :placeholder="$t('page.system.cmsMenuForm.iconPlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem
+          :label="$t('page.system.cmsMenuForm.fieldOrder')"
+          name="order"
+        >
           <TInputNumber v-model="form.order" class="w-full" />
         </TFormItem>
 
-        <TFormItem label="访问权限" name="access_codes">
+        <TFormItem
+          :label="$t('page.system.cmsMenuForm.fieldAccessCodes')"
+          name="access_codes"
+        >
           <TSelect
             v-model="form.access_codes"
             :options="permissionOptions"
             clearable
             filterable
             multiple
-            placeholder="不选择表示公开路由"
+            :placeholder="$t('page.system.cmsMenuForm.accessCodesPlaceholder')"
           />
         </TFormItem>
 
         <div class="grid grid-cols-2 gap-4">
-          <TFormItem label="启用路由" name="enabled">
+          <TFormItem
+            :label="$t('page.system.cmsMenuForm.fieldEnabled')"
+            name="enabled"
+          >
             <TSwitch v-model="form.enabled" />
           </TFormItem>
-          <TFormItem label="菜单中隐藏" name="hide_in_menu">
+          <TFormItem
+            :label="$t('page.system.cmsMenuForm.fieldHideInMenu')"
+            name="hide_in_menu"
+          >
             <TSwitch v-model="form.hide_in_menu" />
           </TFormItem>
-          <TFormItem label="固定标签页" name="affix_tab">
+          <TFormItem
+            :label="$t('page.system.cmsMenuForm.fieldAffixTab')"
+            name="affix_tab"
+          >
             <TSwitch v-model="form.affix_tab" />
           </TFormItem>
-          <TFormItem label="页面缓存" name="keep_alive">
+          <TFormItem
+            :label="$t('page.system.cmsMenuForm.fieldKeepAlive')"
+            name="keep_alive"
+          >
             <TSwitch v-model="form.keep_alive" />
           </TFormItem>
         </div>
@@ -344,16 +432,24 @@ onMounted(load);
           class="bg-muted mt-2 space-y-2 rounded-md px-3 py-2 text-xs"
         >
           <div>
-            <span class="text-muted-foreground">路由名：</span>
+            <span class="text-muted-foreground">{{
+              $t('page.system.cmsMenuForm.infoName')
+            }}：</span>
             <span class="font-mono">{{ editingMenu.name }}</span>
           </div>
           <div>
-            <span class="text-muted-foreground">路径：</span>
+            <span class="text-muted-foreground">{{
+              $t('page.system.cmsMenuForm.infoPath')
+            }}：</span>
             <span class="font-mono">{{ editingMenu.path }}</span>
           </div>
           <div>
-            <span class="text-muted-foreground">组件：</span>
-            <span class="font-mono">{{ editingMenu.component || '目录' }}</span>
+            <span class="text-muted-foreground">{{
+              $t('page.system.cmsMenuForm.infoComponent')
+            }}：</span>
+            <span class="font-mono">{{
+              editingMenu.component || $t('page.system.cmsMenuForm.directory')
+            }}</span>
           </div>
         </div>
       </TForm>

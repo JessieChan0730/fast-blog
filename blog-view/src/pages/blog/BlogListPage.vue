@@ -45,7 +45,7 @@ async function loadPosts(page = currentPage.value) {
     total.value = data.total
     currentPage.value = data.page
   } catch (e) {
-    error.value = (e as Error).message || 'Failed to load posts'
+    error.value = (e as Error).message || t('blog.loadPostsFailed')
     posts.value = []
     total.value = 0
   } finally {

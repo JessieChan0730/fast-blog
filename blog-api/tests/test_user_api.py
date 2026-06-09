@@ -65,7 +65,7 @@ async def test_create_user_duplicate_username_returns_backend_err(
     )
 
     assert response.status_code == 409
-    assert response.json() == {"code": 409, "err": "username already taken: 'cheng'"}
+    assert response.json() == {"code": 409, "err": "用户名已被占用：'cheng'"}
 
 
 async def test_sync_rbac_includes_comment_update_permission(

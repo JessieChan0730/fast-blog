@@ -25,6 +25,7 @@ dependencies = [
     "redis>=5.0.0",
     "oss2>=2.18.0",
     "cos-python-sdk-v5>=1.9.30",
+    "babel>=2.18.0",
 ]
 
 [tool.fastapi]

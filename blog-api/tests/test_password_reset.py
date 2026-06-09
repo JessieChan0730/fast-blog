@@ -131,7 +131,7 @@ async def test_forgot_super_path_unknown_username_returns_400(
         json={"role": "super", "username": "ghost"},
     )
     assert response.status_code == 400
-    assert response.json()["err"] == "No matching super-admin user was found"
+    assert response.json()["err"] == "未找到匹配的超级管理员用户"
     assert code_mail_stub.await_count == 0
     assert await fake_redis.keys("pwd_reset:*") == []
 
@@ -151,7 +151,7 @@ async def test_forgot_super_path_rejects_non_super(
         json={"role": "super", "username": normal.username},
     )
     assert response.status_code == 400
-    assert response.json()["err"] == "No matching super-admin user was found"
+    assert response.json()["err"] == "未找到匹配的超级管理员用户"
     assert code_mail_stub.await_count == 0
     assert await fake_redis.get(_code_key(normal.id)) is None
 
@@ -168,7 +168,7 @@ async def test_forgot_super_path_super_without_email_is_silent(
         json={"role": "super", "username": sup.username},
     )
     assert response.status_code == 400
-    assert response.json()["err"] == "This super-admin account has no email configured"
+    assert response.json()["err"] == "该超级管理员账号未配置邮箱"
     assert code_mail_stub.await_count == 0
     assert await fake_redis.get(_code_key(sup.id)) is None
 
@@ -234,7 +234,7 @@ async def test_forgot_normal_path_unknown_username_returns_400(
         json={"role": "normal", "username": "ghost"},
     )
     assert response.status_code == 400
-    assert response.json()["err"] == "No matching normal user was found"
+    assert response.json()["err"] == "未找到匹配的普通用户"
     assert code_mail_stub.await_count == 0
     assert admin_mail_stub.await_count == 0
     assert await fake_redis.keys("pwd_reset:*") == []
@@ -254,7 +254,7 @@ async def test_forgot_normal_path_rejects_super_user(
         json={"role": "normal", "username": sup.username},
     )
     assert response.status_code == 400
-    assert response.json()["err"] == "No matching normal user was found"
+    assert response.json()["err"] == "未找到匹配的普通用户"
     assert admin_mail_stub.await_count == 0
     assert await fake_redis.get(_code_key(sup.id)) is None
 
@@ -271,7 +271,7 @@ async def test_forgot_disabled_user_is_silent(
         json={"role": "normal", "username": user.username},
     )
     assert response.status_code == 400
-    assert response.json()["err"] == "No matching normal user was found"
+    assert response.json()["err"] == "未找到匹配的普通用户"
     assert admin_mail_stub.await_count == 0
     assert await fake_redis.get(_code_key(user.id)) is None
 
@@ -358,7 +358,7 @@ async def test_verify_code_wrong_code_returns_400(
         json={"username": sup.username, "code": "000000"},
     )
     assert response.status_code == 400
-    assert response.json()["err"] == "invalid or expired code"
+    assert response.json()["err"] == "验证码无效或已过期"
     # Wrong attempt does NOT consume the key.
     assert await fake_redis.get(_code_key(sup.id)) is not None
 

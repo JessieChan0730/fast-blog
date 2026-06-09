@@ -19,7 +19,11 @@ from src.core.exceptions import (
 )
 
 
-def _request(path: str = "/api/v1/test") -> Request:
+def _request(path: str = "/api/v1/test", *, accept_language: str | None = None) -> Request:
+    headers = [(b"host", b"testserver")]
+    if accept_language is not None:
+        headers.append((b"accept-language", accept_language.encode("latin-1")))
+
     return Request(
         {
             "type": "http",
@@ -29,7 +33,7 @@ def _request(path: str = "/api/v1/test") -> Request:
             "scheme": "http",
             "server": ("testserver", 80),
             "client": ("testclient", 50000),
-            "headers": [(b"host", b"testserver")],
+            "headers": headers,
             "query_string": b"",
         }
     )
@@ -50,7 +54,7 @@ def test_register_exception_handlers_adds_all_core_handlers() -> None:
     assert app.exception_handlers[Exception] is general_exception_handler
 
 
-async def test_http_exception_handler_returns_err_and_preserves_headers() -> None:
+async def test_http_exception_handler_returns_default_chinese_err_and_preserves_headers() -> None:
     response = await http_exception_handler(
         _request(),
         HTTPException(
@@ -64,18 +68,31 @@ async def test_http_exception_handler_returns_err_and_preserves_headers() -> Non
     assert response.headers["www-authenticate"] == "Bearer"
     assert _body(response) == {
         "code": 401,
-        "err": "Could not validate credentials",
+        "err": "无法验证凭据",
+    }
+
+
+async def test_http_exception_handler_uses_accept_language_header() -> None:
+    response = await http_exception_handler(
+        _request(accept_language="en-US,en;q=0.9"),
+        HTTPException(status_code=404, detail="Blog not found"),
+    )
+
+    assert response.status_code == 404
+    assert _body(response) == {
+        "code": 404,
+        "err": "Blog not found",
     }
 
 
 @pytest.mark.parametrize(
     ("error_msg", "expected_err"),
     [
-        ("Duplicate entry 'admin' for key 'user.username'", "Data already exists"),
-        ("FOREIGN KEY constraint failed", "Related data does not exist"),
+        ("Duplicate entry 'admin' for key 'user.username'", "数据已存在"),
+        ("FOREIGN KEY constraint failed", "关联数据不存在"),
         (
             "CHECK constraint failed",
-            "Data constraint conflict; please check your input",
+            "数据约束冲突，请检查输入",
         ),
     ],
 )
@@ -96,6 +113,22 @@ async def test_integrity_error_handler_maps_constraint_errors(
     assert body["data"]["path"] == "http://testserver/api/v1/users"
 
 
+async def test_integrity_error_handler_supports_english() -> None:
+    exc = IntegrityError(
+        statement=None, params=None, orig=Exception("FOREIGN KEY constraint failed")
+    )
+
+    response = await integrity_error_handler(
+        _request("/api/v1/users", accept_language="fr-FR, en;q=0.8"),
+        exc,
+    )
+    body = _body(response)
+
+    assert response.status_code == 400
+    assert body["code"] == 400
+    assert body["err"] == "Related data does not exist"
+
+
 async def test_sqlalchemy_error_handler_hides_debug_data_when_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -106,7 +139,7 @@ async def test_sqlalchemy_error_handler_hides_debug_data_when_disabled(
     assert response.status_code == 500
     assert _body(response) == {
         "code": 500,
-        "err": "Database operation failed; please try again later",
+        "err": "数据库操作失败，请稍后重试",
     }
 
 
@@ -120,7 +153,7 @@ async def test_general_exception_handler_includes_debug_data_when_enabled(
 
     assert response.status_code == 500
     assert body["code"] == 500
-    assert body["err"] == "Internal server error"
+    assert body["err"] == "服务器内部错误"
     assert body["data"]["error_type"] == "RuntimeError"
     assert body["data"]["error_detail"] == "boom"
     assert "RuntimeError: boom" in body["data"]["traceback"]

@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import i18next from 'i18next'
+import { ref, watch } from 'vue'
 
+import { currentLocale } from '@/locales'
 import { profileService } from '@/services/profile.service'
 import { siteConfigService } from '@/services/siteConfig.service'
 import type { ProfileRead } from '@/types/profile'
@@ -36,45 +38,47 @@ interface SiteConfig {
   skills: string[]
 }
 
-const defaultSiteConfig: SiteConfig = {
-  siteName: 'Neuromancer',
-  authorName: 'Neuromancer',
-  authorAvatar:
-    'https://thf.bing.com/th/id/OIP.H1_jkHc2ysw1OG38suBcEgHaHa?w=189&h=189&c=7&r=0&o=7&cb=thfc1&dpr=1.5&pid=1.7&rm=3',
-  signature: '热爱技术，写作与创造的开发者',
-  description: '专注于后端开发、技术分享与开源探索。用代码解决实际问题，用文字记录成长。',
-  location: 'Earth · Somewhere on the Internet',
-  mbti: 'ESTJ',
-  job: 'Code Craftsman',
-  copyrightText: null,
-  icpRecord: null,
-  socials: [
-    {
-      key: 'github',
-      url: 'https://github.com/neuromancer',
-      account: 'github.com/neuromancer',
-      icon: '/static/icons/github.svg',
-    },
-    {
-      key: 'twitter',
-      url: 'https://twitter.com/neuromancer',
-      account: '@neuromancer',
-      icon: '/static/icons/twitter.svg',
-    },
-    {
-      key: 'instagram',
-      url: 'https://instagram.com/neuromancer',
-      account: '@neuromancer_ins',
-      icon: '/static/icons/ins.svg',
-    },
-    {
-      key: 'steam',
-      url: 'https://steamcommunity.com/id/neuromancer',
-      account: 'neuromancer',
-      icon: '/static/icons/steam.svg',
-    },
-  ],
-  skills: ['FastAPI', 'SpringBoot', 'LLM', 'Next.js', 'Linux', 'Docker'],
+function createDefaultSiteConfig(): SiteConfig {
+  return {
+    siteName: 'Neuromancer',
+    authorName: 'Neuromancer',
+    authorAvatar:
+      'https://thf.bing.com/th/id/OIP.H1_jkHc2ysw1OG38suBcEgHaHa?w=189&h=189&c=7&r=0&o=7&cb=thfc1&dpr=1.5&pid=1.7&rm=3',
+    signature: i18next.t('site.defaultSignature'),
+    description: i18next.t('site.defaultDescription'),
+    location: i18next.t('site.defaultLocation'),
+    mbti: 'ESTJ',
+    job: i18next.t('site.defaultJob'),
+    copyrightText: null,
+    icpRecord: null,
+    socials: [
+      {
+        key: 'github',
+        url: 'https://github.com/neuromancer',
+        account: 'github.com/neuromancer',
+        icon: '/static/icons/github.svg',
+      },
+      {
+        key: 'twitter',
+        url: 'https://twitter.com/neuromancer',
+        account: '@neuromancer',
+        icon: '/static/icons/twitter.svg',
+      },
+      {
+        key: 'instagram',
+        url: 'https://instagram.com/neuromancer',
+        account: '@neuromancer_ins',
+        icon: '/static/icons/ins.svg',
+      },
+      {
+        key: 'steam',
+        url: 'https://steamcommunity.com/id/neuromancer',
+        account: 'neuromancer',
+        icon: '/static/icons/steam.svg',
+      },
+    ],
+    skills: ['FastAPI', 'SpringBoot', 'LLM', 'Next.js', 'Linux', 'Docker'],
+  }
 }
 
 /**
@@ -84,13 +88,38 @@ export const useAppStore = defineStore('app', () => {
   const searchOpen = ref(false)
   const contactOpen = ref(false)
   const profileLoaded = ref(false)
+  let localizedDefaults = createDefaultSiteConfig()
 
   const siteConfig = ref<SiteConfig>({
-    ...defaultSiteConfig,
-    authorAvatar: resolveAssetUrl(defaultSiteConfig.authorAvatar) ?? defaultSiteConfig.authorAvatar,
+    ...localizedDefaults,
+    authorAvatar: resolveAssetUrl(localizedDefaults.authorAvatar) ?? localizedDefaults.authorAvatar,
     icpRecord: null,
-    socials: resolveSocialIcons(defaultSiteConfig.socials),
+    socials: resolveSocialIcons(localizedDefaults.socials),
   })
+
+  function refreshLocalizedDefaults() {
+    const nextDefaults = createDefaultSiteConfig()
+
+    siteConfig.value = {
+      ...siteConfig.value,
+      description:
+        siteConfig.value.description === localizedDefaults.description
+          ? nextDefaults.description
+          : siteConfig.value.description,
+      job: siteConfig.value.job === localizedDefaults.job ? nextDefaults.job : siteConfig.value.job,
+      location:
+        siteConfig.value.location === localizedDefaults.location
+          ? nextDefaults.location
+          : siteConfig.value.location,
+      signature:
+        siteConfig.value.signature === localizedDefaults.signature
+          ? nextDefaults.signature
+          : siteConfig.value.signature,
+    }
+    localizedDefaults = nextDefaults
+  }
+
+  watch(currentLocale, refreshLocalizedDefaults)
 
   function applyProfile(profile: ProfileRead) {
     const contacts = [...profile.contacts]

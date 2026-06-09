@@ -126,7 +126,23 @@ async def test_upload_image_rejects_unsupported_mime(
     )
 
     assert response.status_code == 400
-    assert response.json()["err"] == "unsupported file type: text/plain"
+    assert response.json()["err"] == "不支持的文件类型：text/plain"
+
+
+async def test_upload_image_error_uses_english_accept_language(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    user = await _make_user(db_session)
+
+    response = await client.post(
+        f"{API}/media/upload",
+        headers={**_auth(user), "Accept-Language": "en-US,en;q=0.9"},
+        files={"file": ("note.txt", b"hello", "text/plain")},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["err"] == "Unsupported file type: text/plain"
 
 
 async def test_upload_image_enforces_size_limit(

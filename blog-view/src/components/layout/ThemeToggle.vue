@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { useTranslation } from 'i18next-vue'
 import { useThemeStore } from '@/stores/theme.store'
 
 const theme = useThemeStore()
+const { t } = useTranslation()
 </script>
 
 <template>
   <button
     class="relative inline-flex h-9 w-9 items-center justify-center rounded-full text-fg-muted ring-1 ring-border/60 transition-colors hover:bg-bg-subtle hover:text-fg hover:ring-border"
-    :aria-label="theme.isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+    :aria-label="theme.isDark ? t('common.switchToLight') : t('common.switchToDark')"
     @click="theme.toggle()"
   >
     <Transition name="theme-fade" mode="out-in">

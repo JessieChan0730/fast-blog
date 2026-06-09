@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { useTranslation } from 'i18next-vue'
+
 interface Props {
   text?: string
   size?: 'sm' | 'md' | 'lg'
 }
-withDefaults(defineProps<Props>(), { text: '加载中...', size: 'md' })
+withDefaults(defineProps<Props>(), { size: 'md', text: undefined })
+
+const { t } = useTranslation()
 </script>
 
 <template>
@@ -18,7 +22,7 @@ withDefaults(defineProps<Props>(), { text: '加载中...', size: 'md' })
       aria-hidden="true"
     />
     <p class="mt-3 text-xs">
-      {{ text }}
+      {{ text ?? t('common.loading') }}
     </p>
   </div>
 </template>

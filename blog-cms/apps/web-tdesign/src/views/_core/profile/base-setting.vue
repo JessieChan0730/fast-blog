@@ -12,6 +12,7 @@ import {
   updateMyProfileApi,
   uploadMediaApi,
 } from '#/api';
+import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
 const authStore = useAuthStore();
@@ -27,26 +28,35 @@ const formSchema = computed((): VbenFormSchema[] => {
     {
       fieldName: 'nickname',
       component: 'Input',
-      label: '昵称',
-      componentProps: { placeholder: '请输入昵称' },
+      label: $t('page.profile.baseForm.nickname'),
+      componentProps: {
+        placeholder: $t('page.profile.baseForm.nicknamePlaceholder'),
+      },
     },
     {
       fieldName: 'username',
       component: 'Input',
-      label: '用户名',
-      componentProps: { placeholder: '请输入用户名（修改后需重新登录）' },
+      label: $t('page.profile.baseForm.username'),
+      componentProps: {
+        placeholder: $t('page.profile.baseForm.usernamePlaceholder'),
+      },
     },
     {
       fieldName: 'email',
       component: 'Input',
-      label: '邮箱',
-      componentProps: { placeholder: '请输入邮箱' },
+      label: $t('page.profile.baseForm.email'),
+      componentProps: {
+        placeholder: $t('page.profile.baseForm.emailPlaceholder'),
+      },
     },
     {
       fieldName: 'roles',
       component: 'Input',
-      label: '角色',
-      componentProps: { disabled: true, placeholder: '由管理员分配' },
+      label: $t('page.profile.baseForm.roles'),
+      componentProps: {
+        disabled: true,
+        placeholder: $t('page.profile.baseForm.rolesPlaceholder'),
+      },
     },
   ];
 });
@@ -78,11 +88,11 @@ async function onAvatarChosen(event: Event) {
   if (!file) return;
 
   if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) {
-    message.error('仅支持 PNG / JPEG / WebP / GIF');
+    message.error($t('page.profile.baseForm.avatarTypeError'));
     return;
   }
   if (file.size > 5 * 1024 * 1024) {
-    message.error('图片不能超过 5MB');
+    message.error($t('page.profile.baseForm.avatarSizeError'));
     return;
   }
 
@@ -92,7 +102,7 @@ async function onAvatarChosen(event: Event) {
     await updateMyProfileApi({ avatar: url });
     avatar.value = url;
     await authStore.fetchUserInfo();
-    message.success('头像已更新');
+    message.success($t('page.profile.baseForm.avatarUpdated'));
   } catch (error: any) {
     const detail =
       error?.response?.data?.err ??
@@ -102,7 +112,7 @@ async function onAvatarChosen(event: Event) {
       error?.msg ??
       error?.detail ??
       error?.message ??
-      '头像上传失败';
+      $t('page.profile.baseForm.avatarUploadFailed');
     message.error(detail);
   } finally {
     uploading.value = false;
@@ -127,14 +137,14 @@ async function handleSubmit(values: Record<string, any>) {
     });
 
     if (usernameChanged) {
-      message.success('用户名已更新，请重新登录');
+      message.success($t('page.profile.baseForm.usernameUpdated'));
       await authStore.logout();
       return;
     }
 
     // 不变时刷新 store，让顶部导航等地方同步昵称/邮箱
     await authStore.fetchUserInfo();
-    message.success('个人资料已更新');
+    message.success($t('page.profile.baseForm.saveSuccess'));
   } catch (error: any) {
     const detail =
       error?.response?.data?.err ??
@@ -144,7 +154,7 @@ async function handleSubmit(values: Record<string, any>) {
       error?.msg ??
       error?.detail ??
       error?.message ??
-      '保存失败';
+      $t('page.profile.baseForm.saveFailed');
     message.error(detail);
   } finally {
     submitting.value = false;
@@ -166,12 +176,16 @@ async function handleSubmit(values: Record<string, any>) {
         <div
           class="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100"
         >
-          {{ uploading ? '上传中…' : '更换头像' }}
+          {{
+            uploading
+              ? $t('page.profile.baseForm.avatarUploading')
+              : $t('page.profile.baseForm.avatarReplace')
+          }}
         </div>
       </div>
       <div class="text-xs text-foreground/60">
-        <div>支持 PNG / JPEG / WebP / GIF，5MB 以内</div>
-        <div>点击头像选择新图片，上传成功后立即生效</div>
+        <div>{{ $t('page.profile.baseForm.avatarHint') }}</div>
+        <div>{{ $t('page.profile.baseForm.avatarHint2') }}</div>
       </div>
       <input
         ref="fileInputRef"

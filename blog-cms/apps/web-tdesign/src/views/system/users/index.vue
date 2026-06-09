@@ -127,12 +127,12 @@ function isSelf(row: UserRaw): boolean {
 }
 
 const statusOptions = [
-  { label: '正常', value: 'normal' },
-  { label: '已禁用', value: 'disabled' },
+  { label: $t('page.system.userForm.statusNormal'), value: 'normal' },
+  { label: $t('page.system.userForm.statusDisabled'), value: 'disabled' },
 ];
 
 const statusFilterOptions = [
-  { label: '全部状态', value: '' },
+  { label: $t('page.system.userForm.statusAll'), value: '' },
   ...statusOptions,
 ];
 
@@ -150,15 +150,52 @@ function formatDate(value: null | string): string {
 }
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'avatar', title: '头像', width: 80 },
-  { colKey: 'username', minWidth: 140, title: '用户名' },
-  { colKey: 'nickname', minWidth: 120, title: '昵称' },
-  { colKey: 'email', minWidth: 180, title: '邮箱' },
-  { colKey: 'roles', minWidth: 200, title: '角色' },
-  { colKey: 'status', title: '状态', width: 100 },
-  { colKey: 'is_super', title: '超管', width: 80 },
-  { colKey: 'last_login_at', title: '最近登录', width: 170 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 220 },
+  {
+    colKey: 'avatar',
+    title: $t('page.system.userForm.columnAvatar'),
+    width: 80,
+  },
+  {
+    colKey: 'username',
+    minWidth: 140,
+    title: $t('page.system.userForm.columnUsername'),
+  },
+  {
+    colKey: 'nickname',
+    minWidth: 120,
+    title: $t('page.system.userForm.columnNickname'),
+  },
+  {
+    colKey: 'email',
+    minWidth: 180,
+    title: $t('page.system.userForm.columnEmail'),
+  },
+  {
+    colKey: 'roles',
+    minWidth: 200,
+    title: $t('page.system.userForm.columnRoles'),
+  },
+  {
+    colKey: 'status',
+    title: $t('page.system.userForm.columnStatus'),
+    width: 100,
+  },
+  {
+    colKey: 'is_super',
+    title: $t('page.system.userForm.columnIsSuper'),
+    width: 80,
+  },
+  {
+    colKey: 'last_login_at',
+    title: $t('page.system.userForm.columnLastLogin'),
+    width: 170,
+  },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.system.userForm.columnActions'),
+    width: 220,
+  },
 ];
 
 function resetFormState(row?: UserRaw) {
@@ -220,17 +257,17 @@ function validateForm(): boolean {
   if (!editing.value) {
     const username = form.username.trim();
     if (username.length < 3 || username.length > 64) {
-      message.warning('用户名长度需在 3–64 字符之间');
+      message.warning($t('page.system.userForm.usernameLength'));
       return false;
     }
     if (form.password.length < 6 || form.password.length > 128) {
-      message.warning('密码长度需在 6–128 字符之间');
+      message.warning($t('page.system.userForm.passwordLength'));
       return false;
     }
   }
   const email = form.email.trim();
   if (email && !/^.+@.+\..+$/.test(email)) {
-    message.warning('邮箱格式不合法');
+    message.warning($t('page.system.userForm.emailInvalid'));
     return false;
   }
   return true;
@@ -268,7 +305,7 @@ async function handleSave() {
         };
         await assignUserRolesApi(editing.value.id, rolePayload);
       }
-      message.success('用户已更新');
+      message.success($t('page.system.userForm.updateSuccess'));
     } else {
       const payload: CreateUserPayload = {
         avatar,
@@ -280,7 +317,7 @@ async function handleSave() {
         username: form.username.trim(),
       };
       await createUserApi(payload);
-      message.success('用户已创建');
+      message.success($t('page.system.userForm.createSuccess'));
     }
     drawerVisible.value = false;
     // 清掉密码字段，避免组件复用导致残留
@@ -311,11 +348,11 @@ async function handleReset() {
     resetForm.new_password.length < 6 ||
     resetForm.new_password.length > 128
   ) {
-    message.warning('新密码长度需在 6–128 字符之间');
+    message.warning($t('page.system.userForm.newPasswordLength'));
     return;
   }
   if (resetForm.new_password !== resetForm.confirm_password) {
-    message.warning('两次输入的密码不一致');
+    message.warning($t('page.system.userForm.passwordMismatch'));
     return;
   }
   resetting.value = true;
@@ -323,7 +360,7 @@ async function handleReset() {
     await resetUserPasswordApi(resetTarget.value.id, {
       new_password: resetForm.new_password,
     });
-    message.success('密码已重置，请通过线下渠道告知该用户');
+    message.success($t('page.system.userForm.resetSuccess'));
     closeReset();
   } finally {
     resetting.value = false;
@@ -333,13 +370,13 @@ async function handleReset() {
 async function handleDelete() {
   if (!deleteTarget.value) return;
   if (!canConfirmDelete.value) {
-    message.warning('请输入正确的用户名以确认删除');
+    message.warning($t('page.system.userForm.deleteConfirmRequired'));
     return;
   }
   deleting.value = true;
   try {
     await deleteUserApi(deleteTarget.value.id);
-    message.success('用户已删除');
+    message.success($t('page.system.userForm.deleteSuccess'));
     deleteModalVisible.value = false;
     deleteTarget.value = null;
     deleteConfirmInput.value = '';
@@ -396,11 +433,11 @@ async function onAvatarChosen(event: Event) {
   if (!file) return;
 
   if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) {
-    message.error('仅支持 PNG / JPEG / WebP / GIF');
+    message.error($t('page.system.userForm.avatarTypeError'));
     return;
   }
   if (file.size > 5 * 1024 * 1024) {
-    message.error('图片不能超过 5MB');
+    message.error($t('page.system.userForm.avatarSizeError'));
     return;
   }
 
@@ -408,7 +445,7 @@ async function onAvatarChosen(event: Event) {
   try {
     const { url } = await uploadMediaApi(file);
     form.avatar = url;
-    message.success('头像已上传');
+    message.success($t('page.system.userForm.avatarUploaded'));
   } catch (error: any) {
     const detail =
       error?.response?.data?.err ??
@@ -418,7 +455,7 @@ async function onAvatarChosen(event: Event) {
       error?.msg ??
       error?.detail ??
       error?.message ??
-      '头像上传失败';
+      $t('page.system.userForm.avatarUploadFailed');
     message.error(String(detail));
   } finally {
     uploading.value = false;
@@ -436,7 +473,7 @@ onMounted(load);
           v-model="keyword"
           class="w-52"
           clearable
-          placeholder="搜索用户名 / 昵称 / 邮箱"
+          :placeholder="$t('page.system.userForm.searchPlaceholder')"
           @clear="handleSearch"
           @enter="handleSearch"
         />
@@ -447,15 +484,15 @@ onMounted(load);
           @change="handleStatusFilterChange"
         />
         <TButton theme="primary" variant="outline" @click="handleSearch">
-          搜索
+          {{ $t('page.system.userForm.search') }}
         </TButton>
       </div>
       <div class="flex items-center gap-2">
         <TButton theme="primary" variant="outline" @click="refresh">
-          刷新
+          {{ $t('page.system.userForm.reload') }}
         </TButton>
         <TButton v-if="canCreate" theme="primary" @click="openCreate">
-          新建用户
+          {{ $t('page.system.userForm.create') }}
         </TButton>
       </div>
     </div>
@@ -520,7 +557,9 @@ onMounted(load);
             +{{ row.roles.length - 3 }}
           </TTag>
         </div>
-        <span v-else class="text-muted-foreground text-xs">无角色</span>
+        <span v-else class="text-muted-foreground text-xs">{{
+          $t('page.system.userForm.noRoles')
+        }}</span>
       </template>
 
       <template #status="{ row }">
@@ -528,13 +567,17 @@ onMounted(load);
           :theme="row.status === 'normal' ? 'success' : 'danger'"
           variant="light"
         >
-          {{ row.status === 'normal' ? '正常' : '已禁用' }}
+          {{
+            row.status === 'normal'
+              ? $t('page.system.userForm.statusNormal')
+              : $t('page.system.userForm.statusDisabled')
+          }}
         </TTag>
       </template>
 
       <template #is_super="{ row }">
         <TTag v-if="row.is_super" size="small" theme="primary" variant="dark">
-          超管
+          {{ $t('page.system.userForm.columnIsSuper') }}
         </TTag>
         <span v-else class="text-muted-foreground text-xs">—</span>
       </template>
@@ -552,7 +595,7 @@ onMounted(load);
             variant="text"
             @click="openEdit(row)"
           >
-            编辑
+            {{ $t('page.system.userForm.edit') }}
           </TButton>
           <TButton
             v-if="canUpdate && !isSelf(row)"
@@ -561,7 +604,7 @@ onMounted(load);
             variant="text"
             @click="openReset(row)"
           >
-            重置密码
+            {{ $t('page.system.userForm.resetPassword') }}
           </TButton>
           <TButton
             v-if="canDelete && !isSelf(row)"
@@ -570,7 +613,7 @@ onMounted(load);
             variant="text"
             @click="openDelete(row)"
           >
-            删除
+            {{ $t('page.system.userForm.delete') }}
           </TButton>
         </div>
       </template>
@@ -578,17 +621,25 @@ onMounted(load);
 
     <TDrawer
       :close-on-overlay-click="false"
-      :confirm-btn="{ content: '保存', loading: saving, theme: 'primary' }"
-      :header="editing ? `编辑用户：${editing.username}` : '新建用户'"
+      :confirm-btn="{
+        content: $t('page.system.userForm.save'),
+        loading: saving,
+        theme: 'primary',
+      }"
+      :header="
+        editing
+          ? $t('page.system.userForm.editHeader', [editing.username])
+          : $t('page.system.userForm.createHeader')
+      "
       :visible="drawerVisible"
-      cancel-btn="取消"
+      :cancel-btn="$t('page.system.userForm.cancel')"
       size="640px"
       @cancel="closeDrawer"
       @close="closeDrawer"
       @confirm="handleSave"
     >
       <TForm :data="form" label-align="top">
-        <TFormItem label="头像" name="avatar">
+        <TFormItem :label="$t('page.system.userForm.fieldAvatar')" name="avatar">
           <div class="flex items-center gap-4">
             <div
               :class="{ 'pointer-events-none opacity-60': uploading }"
@@ -602,12 +653,16 @@ onMounted(load);
               <div
                 class="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100"
               >
-                {{ uploading ? '上传中…' : '更换' }}
+                {{
+                  uploading
+                    ? $t('page.system.userForm.avatarUploading')
+                    : $t('page.system.userForm.avatarReplace')
+                }}
               </div>
             </div>
             <div class="text-muted-foreground text-xs">
-              <div>支持 PNG / JPEG / WebP / GIF，5MB 以内</div>
-              <div>点击头像选择新图片，上传后立即生效在表单中</div>
+              <div>{{ $t('page.system.userForm.avatarHint') }}</div>
+              <div>{{ $t('page.system.userForm.avatarHint2') }}</div>
             </div>
             <input
               ref="fileInputRef"
@@ -623,17 +678,18 @@ onMounted(load);
           <template #label>
             <span class="flex flex-wrap items-baseline gap-x-2">
               <span>
-                用户名<RequiredMark v-if="!editing" />
+                {{ $t('page.system.userForm.fieldUsername')
+                }}<RequiredMark v-if="!editing" />
               </span>
               <span class="text-muted-foreground text-xs font-normal">
-                3–64 字符，新建后不可在此页修改。
+                {{ $t('page.system.userForm.usernameHint') }}
               </span>
             </span>
           </template>
           <TInput
             v-model="form.username"
             :disabled="!!editing"
-            placeholder="登录名"
+            :placeholder="$t('page.system.userForm.usernamePlaceholder')"
           />
         </TFormItem>
 
@@ -641,50 +697,63 @@ onMounted(load);
           <template #label>
             <span class="flex flex-wrap items-baseline gap-x-2">
               <span>
-                初始密码<RequiredMark />
+                {{ $t('page.system.userForm.fieldPassword') }}<RequiredMark />
               </span>
               <span class="text-muted-foreground text-xs font-normal">
-                6–128 字符。仅在创建时设置，后续请通过「重置密码」修改。
+                {{ $t('page.system.userForm.passwordHint') }}
               </span>
             </span>
           </template>
           <TInput
             v-model="form.password"
             autocomplete="new-password"
-            placeholder="请输入初始密码"
+            :placeholder="$t('page.system.userForm.passwordPlaceholder')"
             type="password"
           />
         </TFormItem>
 
-        <TFormItem label="昵称" name="nickname">
-          <TInput v-model="form.nickname" placeholder="可留空" />
+        <TFormItem
+          :label="$t('page.system.userForm.fieldNickname')"
+          name="nickname"
+        >
+          <TInput
+            v-model="form.nickname"
+            :placeholder="$t('page.system.userForm.nicknamePlaceholder')"
+          />
         </TFormItem>
 
-        <TFormItem label="邮箱" name="email">
-          <TInput v-model="form.email" placeholder="可留空" />
+        <TFormItem :label="$t('page.system.userForm.fieldEmail')" name="email">
+          <TInput
+            v-model="form.email"
+            :placeholder="$t('page.system.userForm.emailPlaceholder')"
+          />
         </TFormItem>
 
-        <TFormItem label="角色" name="role_ids">
+        <TFormItem :label="$t('page.system.userForm.fieldRoles')" name="role_ids">
           <TSelect
             v-model="form.role_ids"
             :options="roleOptions"
             clearable
             filterable
             multiple
-            placeholder="可分配多个角色"
+            :placeholder="$t('page.system.userForm.rolesPlaceholder')"
           />
         </TFormItem>
 
-        <TFormItem v-if="editing" label="状态" name="status">
+        <TFormItem
+          v-if="editing"
+          :label="$t('page.system.userForm.fieldStatus')"
+          name="status"
+        >
           <TSelect v-model="form.status" :options="statusOptions" />
         </TFormItem>
 
         <TFormItem v-if="isSuper" name="is_super">
           <template #label>
             <span class="flex flex-wrap items-baseline gap-x-2">
-              <span>超级管理员</span>
+              <span>{{ $t('page.system.userForm.fieldIsSuper') }}</span>
               <span class="text-muted-foreground text-xs font-normal">
-                超管绕过权限码校验，请谨慎授予。
+                {{ $t('page.system.userForm.isSuperHint') }}
               </span>
             </span>
           </template>
@@ -695,10 +764,18 @@ onMounted(load);
 
     <TDialog
       :close-on-overlay-click="false"
-      :confirm-btn="{ content: '确认重置', loading: resetting, theme: 'danger' }"
-      :header="resetTarget ? `重置密码：${resetTarget.username}` : '重置密码'"
+      :confirm-btn="{
+        content: $t('page.system.userForm.resetConfirm'),
+        loading: resetting,
+        theme: 'danger',
+      }"
+      :header="
+        resetTarget
+          ? $t('page.system.userForm.resetHeader', [resetTarget.username])
+          : $t('page.system.userForm.resetTitle')
+      "
       :visible="resetModalVisible"
-      cancel-btn="取消"
+      :cancel-btn="$t('page.system.userForm.cancel')"
       width="420px"
       @cancel="closeReset"
       @close="closeReset"
@@ -707,28 +784,30 @@ onMounted(load);
       <div
         class="bg-muted/40 text-muted-foreground mb-4 rounded-md border px-3 py-2 text-xs"
       >
-        新密码不会回显或保存在浏览器；请通过线下渠道告知该用户。
+        {{ $t('page.system.userForm.resetWarning') }}
       </div>
       <TForm :data="resetForm" label-align="top">
         <TFormItem name="new_password">
           <template #label>
-            <span>新密码<RequiredMark /></span>
+            <span>{{ $t('page.system.userForm.fieldNewPassword')
+            }}<RequiredMark /></span>
           </template>
           <TInput
             v-model="resetForm.new_password"
             autocomplete="new-password"
-            placeholder="6–128 字符"
+            :placeholder="$t('page.system.userForm.newPasswordPlaceholder')"
             type="password"
           />
         </TFormItem>
         <TFormItem name="confirm_password">
           <template #label>
-            <span>确认新密码<RequiredMark /></span>
+            <span>{{ $t('page.system.userForm.fieldConfirmPassword')
+            }}<RequiredMark /></span>
           </template>
           <TInput
             v-model="resetForm.confirm_password"
             autocomplete="new-password"
-            placeholder="再次输入新密码"
+            :placeholder="$t('page.system.userForm.confirmPasswordPlaceholder')"
             type="password"
           />
         </TFormItem>
@@ -738,16 +817,18 @@ onMounted(load);
     <TDialog
       :close-on-overlay-click="false"
       :confirm-btn="{
-        content: '确认删除',
+        content: $t('page.system.userForm.deleteConfirmBtn'),
         disabled: !canConfirmDelete,
         loading: deleting,
         theme: 'danger',
       }"
       :header="
-        deleteTarget ? `删除用户：${deleteTarget.username}` : '删除用户'
+        deleteTarget
+          ? $t('page.system.userForm.deleteHeader', [deleteTarget.username])
+          : $t('page.system.userForm.deleteTitle')
       "
       :visible="deleteModalVisible"
-      cancel-btn="取消"
+      :cancel-btn="$t('page.system.userForm.cancel')"
       width="460px"
       @cancel="closeDelete"
       @close="closeDelete"
@@ -756,24 +837,24 @@ onMounted(load);
       <div
         class="bg-destructive/10 text-destructive mb-4 rounded-md border border-destructive/40 px-3 py-2 text-xs"
       >
-        软删除会把账号停用并隐藏，但数据不会立即从数据库移除。
-        请在下方输入待删除用户名以确认。
+        {{ $t('page.system.userForm.deleteWarning') }}
       </div>
       <TForm :data="{}" label-align="top">
         <TFormItem name="confirm_username">
           <template #label>
             <span>
-              请输入用户名
+              {{ $t('page.system.userForm.deleteConfirmLabelPrefix') }}
               <span class="font-mono font-semibold">
                 {{ deleteTarget?.username ?? '' }}
               </span>
-              以确认<RequiredMark />
+              {{ $t('page.system.userForm.deleteConfirmLabelSuffix')
+              }}<RequiredMark />
             </span>
           </template>
           <TInput
             v-model="deleteConfirmInput"
             autocomplete="off"
-            placeholder="输入用户名以确认"
+            :placeholder="$t('page.system.userForm.deleteConfirmPlaceholder')"
           />
         </TFormItem>
       </TForm>

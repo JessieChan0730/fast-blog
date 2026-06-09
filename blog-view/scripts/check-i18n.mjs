@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 
-const CHINESE_RE = /[一-鿿]/
+const CHINESE_RE = /\p{Script=Han}/u
 const SCAN_EXTS = new Set(['.vue', '.ts', '.tsx', '.js'])
 const SCAN_ROOT = 'src'
 
@@ -129,7 +129,7 @@ function main() {
 
   if (violations > 0) {
     console.error('')
-    console.error(`✖ Found ${violations} hardcoded Chinese string(s) in ${scanned} scanned file(s).`)
+    console.error(`Found ${violations} hardcoded Chinese string(s) in ${scanned} scanned file(s).`)
     console.error('  Move them to src/locales/{zh-CN,en-US}.ts and use t(\'key\') instead.')
     console.error('  To temporarily exempt a file, add its path to .i18n-allowlist (use sparingly).')
     process.exit(1)

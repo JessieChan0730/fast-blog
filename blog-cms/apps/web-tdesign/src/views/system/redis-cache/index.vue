@@ -26,6 +26,7 @@ import {
   deleteRedisCacheKeyApi,
   listRedisCacheKeysApi,
 } from '#/api/core';
+import { $t } from '#/locales';
 
 defineOptions({ name: 'SystemRedisCache' });
 
@@ -72,11 +73,27 @@ const treeRows = computed(() => buildKeyTree(keys.value));
 const visibleTreeRows = computed(() => flattenTreeRows(treeRows.value));
 
 const columns: PrimaryTableCol[] = [
-  { colKey: 'key', ellipsis: true, minWidth: 300, title: '完整键名', width: 360 },
-  { colKey: 'value', ellipsis: true, minWidth: 360, title: '值' },
-  { colKey: 'type', title: '类型', width: 110 },
-  { colKey: 'ttl', title: '有效期', width: 130 },
-  { colKey: 'actions', fixed: 'right', title: '操作', width: 100 },
+  {
+    colKey: 'key',
+    ellipsis: true,
+    minWidth: 300,
+    title: $t('page.system.redisCache.columnKey'),
+    width: 360,
+  },
+  {
+    colKey: 'value',
+    ellipsis: true,
+    minWidth: 360,
+    title: $t('page.system.redisCache.columnValue'),
+  },
+  { colKey: 'type', title: $t('page.system.redisCache.columnType'), width: 110 },
+  { colKey: 'ttl', title: $t('page.system.redisCache.columnTtl'), width: 130 },
+  {
+    colKey: 'actions',
+    fixed: 'right',
+    title: $t('page.system.redisCache.columnActions'),
+    width: 100,
+  },
 ];
 
 function sortRows(rows: RedisTreeRow[]) {
@@ -217,7 +234,7 @@ function handleSearch() {
 
 async function handleDelete(key: string) {
   await deleteRedisCacheKeyApi(key);
-  message.success('Redis缓存已删除');
+  message.success($t('page.system.redisCache.deleteSuccess'));
   keys.value = keys.value.filter((item) => item.key !== key);
 }
 
@@ -232,8 +249,8 @@ function typeTheme(type: null | string) {
 
 function formatTtl(ttl: null | number): string {
   if (ttl === null || ttl === undefined) return '-';
-  if (ttl === -1) return '永久';
-  if (ttl === -2) return '已过期';
+  if (ttl === -1) return $t('page.system.redisCache.ttlForever');
+  if (ttl === -2) return $t('page.system.redisCache.ttlExpired');
   if (ttl < 60) return `${ttl}s`;
   if (ttl < 3600) return `${Math.floor(ttl / 60)}m ${ttl % 60}s`;
   const hours = Math.floor(ttl / 3600);
@@ -251,28 +268,30 @@ onMounted(() => load(true));
 </script>
 
 <template>
-  <Page title="Redis缓存">
+  <Page :title="$t('page.system.redisCache.title')">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <span class="text-muted-foreground whitespace-nowrap text-sm">匹配规则</span>
+        <span class="text-muted-foreground whitespace-nowrap text-sm">{{
+          $t('page.system.redisCache.patternLabel')
+        }}</span>
         <TInput
           v-model="pattern"
           class="w-64"
           clearable
-          placeholder="* 或 blog:*"
+          :placeholder="$t('page.system.redisCache.patternPlaceholder')"
           @clear="handleSearch"
           @enter="handleSearch"
         />
         <span class="text-muted-foreground text-sm">
-          已加载 {{ keys.length }} 个
+          {{ $t('page.system.redisCache.loadedCount', [keys.length]) }}
         </span>
       </div>
       <div class="flex items-center gap-2">
         <TButton theme="primary" variant="outline" @click="load(true)">
-          刷新
+          {{ $t('page.system.redisCache.reload') }}
         </TButton>
         <TButton :disabled="!hasMore" :loading="loading" @click="load(false)">
-          加载更多
+          {{ $t('page.system.redisCache.loadMore') }}
         </TButton>
       </div>
     </div>
@@ -293,7 +312,11 @@ onMounted(() => load(true));
           />
           <button
             v-if="hasChildren(row)"
-            :aria-label="isExpanded(row) ? '收起' : '展开'"
+            :aria-label="
+              isExpanded(row)
+                ? $t('page.system.redisCache.collapse')
+                : $t('page.system.redisCache.expand')
+            "
             :class="{ 'rotate-90': isExpanded(row) }"
             class="hover:bg-muted inline-flex size-7 shrink-0 items-center justify-center rounded transition-colors"
             type="button"
@@ -340,7 +363,7 @@ onMounted(() => load(true));
             </span>
           </TTooltip>
           <TTag v-if="row.truncated" size="small" theme="warning" variant="light">
-            截断
+            {{ $t('page.system.redisCache.truncated') }}
           </TTag>
         </div>
         <span v-else class="text-muted-foreground">-</span>
@@ -358,11 +381,13 @@ onMounted(() => load(true));
         <div v-if="row.key" class="flex items-center gap-3">
           <TPopconfirm
             v-if="canDelete"
-            content="确认删除这个 Redis 缓存？"
+            :content="$t('page.system.redisCache.deleteConfirm')"
             theme="danger"
             @confirm="handleDelete(row.key)"
           >
-          <TButton size="small" theme="danger" variant="text">删除</TButton>
+            <TButton size="small" theme="danger" variant="text">{{
+              $t('page.system.redisCache.delete')
+            }}</TButton>
           </TPopconfirm>
         </div>
         <span v-else class="text-muted-foreground">-</span>
