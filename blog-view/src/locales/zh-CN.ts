@@ -9,6 +9,8 @@ export default {
   common: {
     search: '搜索博客...',
     contactMe: '联系我',
+    languageChinese: '中文',
+    languageEnglish: '英文',
     themeLight: '浅色模式',
     themeDark: '深色模式',
     themeSystem: '跟随系统',
@@ -28,6 +30,7 @@ export default {
     pagination: '分页',
     previousPage: '上一页',
     toggleNavigation: '切换导航菜单',
+    switchLanguageTo: '切换到{{language}}',
   },
   search: {
     title: '搜索博客',

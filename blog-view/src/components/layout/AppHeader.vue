@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useTranslation } from 'i18next-vue'
 
 import ThemeToggle from './ThemeToggle.vue'
+import LanguageToggle from './LanguageToggle.vue'
 import ContactDropdown from './ContactDropdown.vue'
 import SearchModal from './SearchModal.vue'
 import { useAppStore } from '@/stores/app.store'
@@ -98,13 +99,16 @@ function openMobileSearch() {
             fill="none"
             stroke="currentColor"
             stroke-width="2"
+            class="shrink-0"
           >
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-3-3" stroke-linecap="round" />
           </svg>
-          <span class="flex-1 text-left">{{ t('common.search') }}</span>
+          <span class="min-w-0 flex-1 truncate whitespace-nowrap text-left">
+            {{ t('common.search') }}
+          </span>
           <kbd
-            class="rounded-md bg-bg px-1.5 py-0.5 font-mono text-[10px] leading-none text-fg-muted ring-1 ring-border/60"
+            class="shrink-0 rounded-md bg-bg px-1.5 py-0.5 font-mono text-[10px] leading-none text-fg-muted ring-1 ring-border/60"
           >
             {{ isMac ? '⌘' : 'Ctrl' }} K
           </kbd>
@@ -130,6 +134,7 @@ function openMobileSearch() {
         </button>
 
         <ThemeToggle />
+        <LanguageToggle />
         <ContactDropdown class="hidden lg:block" />
 
         <button

@@ -1,4 +1,5 @@
 import type { App } from 'vue'
+import { ref } from 'vue'
 import i18next from 'i18next'
 import I18NextVue from 'i18next-vue'
 
@@ -9,19 +10,67 @@ const STORAGE_KEY = 'blog:locale'
 
 export type LocaleCode = 'zh-CN' | 'en-US'
 
-function detectLocale(): LocaleCode {
+export const currentLocale = ref<LocaleCode>('zh-CN')
+
+let browserLanguageListenerReady = false
+let i18nextLanguageListenerReady = false
+
+function normalizeLocale(code?: null | string): LocaleCode {
+  return code?.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US'
+}
+
+function readSavedLocale(): LocaleCode | null {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY) as LocaleCode | null
+    if (typeof window === 'undefined') return null
+    const saved = window.localStorage.getItem(STORAGE_KEY) as LocaleCode | null
     if (saved === 'zh-CN' || saved === 'en-US') return saved
   } catch {
     /* ignore */
   }
-  const lang = navigator.language || 'zh-CN'
-  return lang.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US'
+  return null
+}
+
+function getBrowserLocale(): LocaleCode {
+  if (typeof navigator === 'undefined') return 'zh-CN'
+  return normalizeLocale(navigator.languages?.[0] ?? navigator.language)
+}
+
+function detectLocale(): LocaleCode {
+  return readSavedLocale() ?? getBrowserLocale()
+}
+
+function writeSavedLocale(code: LocaleCode) {
+  try {
+    if (typeof window === 'undefined') return
+    window.localStorage.setItem(STORAGE_KEY, code)
+  } catch {
+    /* ignore */
+  }
+}
+
+function bindBrowserLanguageListener() {
+  if (browserLanguageListenerReady || typeof window === 'undefined') return
+
+  window.addEventListener('languagechange', () => {
+    if (readSavedLocale()) return
+    setLocale(getBrowserLocale(), { persist: false })
+  })
+  browserLanguageListenerReady = true
+}
+
+function bindI18nextLanguageListener() {
+  if (i18nextLanguageListenerReady) return
+
+  i18next.on('languageChanged', (language) => {
+    currentLocale.value = normalizeLocale(language)
+  })
+  i18nextLanguageListenerReady = true
 }
 
 export async function setupI18n(app: App) {
   const lng = detectLocale()
+  currentLocale.value = lng
+  bindI18nextLanguageListener()
 
   await i18next.init({
     lng,
@@ -34,14 +83,11 @@ export async function setupI18n(app: App) {
   })
 
   app.use(I18NextVue, { i18next })
+  bindBrowserLanguageListener()
   return i18next
 }
 
-export function setLocale(code: LocaleCode) {
-  i18next.changeLanguage(code)
-  try {
-    localStorage.setItem(STORAGE_KEY, code)
-  } catch {
-    /* ignore */
-  }
+export function setLocale(code: LocaleCode, options: { persist?: boolean } = {}) {
+  void i18next.changeLanguage(code)
+  if (options.persist ?? true) writeSavedLocale(code)
 }

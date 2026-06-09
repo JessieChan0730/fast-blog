@@ -9,6 +9,8 @@ export default {
   common: {
     search: 'Search articles...',
     contactMe: 'Contact',
+    languageChinese: 'Chinese',
+    languageEnglish: 'English',
     themeLight: 'Light',
     themeDark: 'Dark',
     themeSystem: 'System',
@@ -28,6 +30,7 @@ export default {
     pagination: 'Pagination',
     previousPage: 'Previous page',
     toggleNavigation: 'Toggle navigation',
+    switchLanguageTo: 'Switch to {{language}}',
   },
   search: {
     title: 'Search articles',

@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import i18next from 'i18next'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
+import { currentLocale } from '@/locales'
 import { profileService } from '@/services/profile.service'
 import { siteConfigService } from '@/services/siteConfig.service'
 import type { ProfileRead } from '@/types/profile'
@@ -87,14 +88,38 @@ export const useAppStore = defineStore('app', () => {
   const searchOpen = ref(false)
   const contactOpen = ref(false)
   const profileLoaded = ref(false)
-  const defaultSiteConfig = createDefaultSiteConfig()
+  let localizedDefaults = createDefaultSiteConfig()
 
   const siteConfig = ref<SiteConfig>({
-    ...defaultSiteConfig,
-    authorAvatar: resolveAssetUrl(defaultSiteConfig.authorAvatar) ?? defaultSiteConfig.authorAvatar,
+    ...localizedDefaults,
+    authorAvatar: resolveAssetUrl(localizedDefaults.authorAvatar) ?? localizedDefaults.authorAvatar,
     icpRecord: null,
-    socials: resolveSocialIcons(defaultSiteConfig.socials),
+    socials: resolveSocialIcons(localizedDefaults.socials),
   })
+
+  function refreshLocalizedDefaults() {
+    const nextDefaults = createDefaultSiteConfig()
+
+    siteConfig.value = {
+      ...siteConfig.value,
+      description:
+        siteConfig.value.description === localizedDefaults.description
+          ? nextDefaults.description
+          : siteConfig.value.description,
+      job: siteConfig.value.job === localizedDefaults.job ? nextDefaults.job : siteConfig.value.job,
+      location:
+        siteConfig.value.location === localizedDefaults.location
+          ? nextDefaults.location
+          : siteConfig.value.location,
+      signature:
+        siteConfig.value.signature === localizedDefaults.signature
+          ? nextDefaults.signature
+          : siteConfig.value.signature,
+    }
+    localizedDefaults = nextDefaults
+  }
+
+  watch(currentLocale, refreshLocalizedDefaults)
 
   function applyProfile(profile: ProfileRead) {
     const contacts = [...profile.contacts]
