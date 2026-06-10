@@ -1,5 +1,13 @@
-# Development compose: API + MySQL + Redis (run uvicorn with --reload manually,
-# or use this for an integration test environment).
+# Backend development dependencies and API container.
+#
+# Usage:
+#   docker compose -f docker-compose.dev.yml up -d --build
+name: fastapi-blog-dev
+
+x-api-build: &api-build
+  context: .
+  dockerfile: deploy/api/Dockerfile
+
 services:
   mysql:
     image: mysql:8.4
@@ -39,10 +47,11 @@ services:
       retries: 5
 
   api:
-    build: .
+    build: *api-build
     container_name: blog-api-dev
     restart: unless-stopped
-    env_file: .env.dev
+    env_file:
+      - blog-api/.env.dev
     environment:
       APP_ENV: dev
       DB_HOST: mysql
@@ -56,13 +65,14 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./static:/app/static
+      - blog-api/static:/app/static
 
   scheduler:
-    build: .
+    build: *api-build
     container_name: blog-scheduler-dev
     restart: unless-stopped
-    env_file: .env.dev
+    env_file:
+      - blog-api/.env.dev
     environment:
       APP_ENV: dev
       DB_HOST: mysql

@@ -2,6 +2,7 @@
 prompt/*
 notice/*
 trash/*
+/.env
 
 # Node tooling
 node_modules/
