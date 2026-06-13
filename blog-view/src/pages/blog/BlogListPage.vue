@@ -4,6 +4,7 @@ import { useTranslation } from 'i18next-vue'
 
 import BlogCategoryTabs from '@/components/blog/BlogCategoryTabs.vue'
 import BasePagination from '@/components/common/BasePagination.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
 import LoadingState from '@/components/common/LoadingState.vue'
 import BlogListItem from './components/BlogListItem.vue'
 import type { BlogCategory, BlogPost } from '@/types/blog'
@@ -109,12 +110,7 @@ onMounted(() => {
     </ul>
 
     <!-- Empty state -->
-    <div
-      v-else
-      class="mt-16 flex items-center justify-center rounded-2xl border border-dashed border-border py-16 text-sm text-fg-subtle"
-    >
-      {{ t('blog.empty') }}
-    </div>
+    <EmptyState v-else-if="!error" :title="t('blog.empty')" />
 
     <!-- Pagination -->
     <div v-if="total > pageSize" class="mt-12 flex justify-center">
