@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import NotRequired, TypedDict
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.cms_menu.models import CmsMenu
@@ -30,6 +30,16 @@ class DefaultCmsMenu(TypedDict):
 
 
 # 默认的 cms 路由
+class SyncDefaultMenusResult(TypedDict):
+    added_menus: list[str]
+    removed_menus: list[str]
+    updated_menus: list[str]
+
+
+REMOVED_DEFAULT_CMS_MENU_NAMES = ("Workspace",)
+
+
+# Default CMS routes managed by code and synchronized by scripts.sync_router.
 DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
     {
         "name": "Dashboard",
@@ -355,42 +365,70 @@ async def list_menus(db: AsyncSession) -> list[CmsMenu]:
     return list((await db.execute(select(CmsMenu))).scalars().all())
 
 
-async def sync_default_menus(db: AsyncSession) -> dict[str, list[str]]:
+def _default_menu_values(
+    definition: DefaultCmsMenu,
+    parent: CmsMenu | None,
+) -> dict[str, object]:
+    return {
+        "access_codes": list(definition["access_codes"]),
+        "affix_tab": definition.get("affix_tab", False),
+        "component": definition.get("component"),
+        "enabled": definition.get("enabled", True),
+        "en_title": definition.get("en_title"),
+        "hide_in_menu": definition.get("hide_in_menu", False),
+        "icon": definition.get("icon"),
+        "keep_alive": definition.get("keep_alive", False),
+        "order": definition.get("order", 0),
+        "parent_id": parent.id if parent else None,
+        "path": definition["path"],
+        "title": definition["title"],
+    }
+
+
+async def sync_default_menus(db: AsyncSession) -> SyncDefaultMenusResult:
     existing = list((await db.execute(select(CmsMenu))).scalars().all())
     by_name = {menu.name: menu for menu in existing}
     added_menus: list[str] = []
+    updated_menus: list[str] = []
+
+    removed_menus = [name for name in REMOVED_DEFAULT_CMS_MENU_NAMES if name in by_name]
+    if removed_menus:
+        await db.execute(delete(CmsMenu).where(CmsMenu.name.in_(removed_menus)))
+        for name in removed_menus:
+            by_name.pop(name, None)
 
     for definition in DEFAULT_CMS_MENUS:
         name = definition["name"]
-        if name in by_name:
-            continue
-
         parent_name = definition.get("parent")
         parent = by_name.get(parent_name) if parent_name else None
-        menu = CmsMenu(
-            parent_id=parent.id if parent else None,
-            name=name,
-            path=definition["path"],
-            component=definition.get("component"),
-            title=definition["title"],
-            en_title=definition.get("en_title"),
-            icon=definition.get("icon"),
-            order=definition.get("order", 0),
-            enabled=definition.get("enabled", True),
-            affix_tab=definition.get("affix_tab", False),
-            keep_alive=definition.get("keep_alive", False),
-            hide_in_menu=definition.get("hide_in_menu", False),
-            access_codes=definition["access_codes"],
-        )
+        values = _default_menu_values(definition, parent)
+
+        if name in by_name:
+            menu = by_name[name]
+            changed = False
+            for field, value in values.items():
+                if getattr(menu, field) == value:
+                    continue
+                setattr(menu, field, value)
+                changed = True
+            if changed:
+                updated_menus.append(name)
+            continue
+
+        menu = CmsMenu(name=name, **values)
         db.add(menu)
         await db.flush()
         by_name[name] = menu
         added_menus.append(name)
 
-    if added_menus:
+    if added_menus or updated_menus or removed_menus:
         await db.commit()
 
-    return {"added_menus": added_menus}
+    return {
+        "added_menus": added_menus,
+        "removed_menus": removed_menus,
+        "updated_menus": updated_menus,
+    }
 
 
 def _sort_key(menu: CmsMenu) -> tuple[int, int]:
