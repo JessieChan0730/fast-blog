@@ -16,7 +16,10 @@ async function viteInjectAppLoadingPlugin(
   env: Record<string, any> = {},
   loadingTemplate = 'loading.html',
 ): Promise<PluginOption | undefined> {
-  const loadingHtml = await getLoadingRawByHtmlTemplate(loadingTemplate);
+  const loadingHtml = replaceEnvVariables(
+    await getLoadingRawByHtmlTemplate(loadingTemplate),
+    env,
+  );
   const { version } = await readPackageJSON(process.cwd());
   const envRaw = isBuild ? 'prod' : 'dev';
   const cacheName = `'${env.VITE_APP_NAMESPACE}-${version}-${envRaw}-preferences-theme'`;
@@ -61,6 +64,13 @@ async function getLoadingRawByHtmlTemplate(loadingTemplate: string) {
   }
 
   return await fsp.readFile(appLoadingPath, 'utf8');
+}
+
+function replaceEnvVariables(html: string, env: Record<string, any>) {
+  return html.replaceAll(/%([A-Z\d_]+)%/g, (raw, key: string) => {
+    const value = env[key];
+    return value === undefined ? raw : String(value);
+  });
 }
 
 export { viteInjectAppLoadingPlugin };
