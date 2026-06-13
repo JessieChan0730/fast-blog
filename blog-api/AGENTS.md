@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-`src/` contains the FastAPI application. `src/main.py` is the app entrypoint, `src/api.py` wires routers, and `src/registry.py` imports model modules so SQLAlchemy relationships and Alembic discovery stay consistent. Shared infrastructure lives in `src/core/` (`config.py`, `database.py`, `deps.py`, `security.py`). Business domains belong in `src/apps/<domain>/` and follow the existing split: `models.py`, `schemas.py`, `routes.py`, and optional `services.py`. Tests live in `tests/`; migrations live in `alembic/versions/`; operational scripts live in `scripts/`; deployment files are in `nginx/`, `Dockerfile`, and `docker-compose*.yml`.
+`src/` contains the FastAPI application. `src/main.py` is the app entrypoint, `src/api.py` wires routers, and `src/registry.py` imports model modules so SQLAlchemy relationships and Alembic discovery stay consistent. Shared infrastructure lives in `src/core/` (`config.py`, `database.py`, `deps.py`, `security.py`). Business domains belong in `src/apps/<domain>/` and follow the existing split: `models.py`, `schemas.py`, `routes.py`, and optional `services.py`. Tests live in `tests/`; migrations live in `alembic/versions/`; operational scripts live in `scripts/`. Docker and compose deployment files are centralized at the repository root and under `deploy/`.
 
 ## Build, Test, and Development Commands
 Use `uv` for local workflow.

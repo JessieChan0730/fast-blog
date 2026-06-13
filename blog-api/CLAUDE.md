@@ -30,10 +30,6 @@ blog-api/
 │   ├── env.py              # async migrations; imports src.registry
 │   ├── script.py.mako
 │   └── versions/
-├── Dockerfile              # multi-stage uv build, runs gunicorn
-├── docker-compose.yml      # dev: api + mysql
-├── docker-compose.prod.yml # prod: api + mysql + nginx (one-shot deploy)
-├── nginx/nginx.conf        # /static -> filesystem; / -> upstream api
 ├── .env.example            # documents every variable
 ├── .env.dev                # dev defaults (committed; no secrets)
 ├── .env.prod.example       # prod template (copy to .env.prod, fill, gitignore)
@@ -67,6 +63,14 @@ blog-api/
     ├── test_health.py
     └── test_models.py      # ORM round-trip + relationship coverage
 ```
+
+Docker deployment files are centralized outside this directory:
+
+- `../deploy/api/Dockerfile` builds the API image.
+- `../deploy/api/docker-entrypoint.sh` seeds static files on container start.
+- `../deploy/api/docker-init.sh` runs migration/init/superuser bootstrap.
+- `../docker-compose.dev.yml` runs the backend dev stack.
+- `../docker-compose.prod.yml` runs the full production stack.
 
 ## Conventions and gotchas
 
@@ -138,7 +142,11 @@ ADMIN_USERNAME=admin ADMIN_PASSWORD=*** \
 # you reach for in production after a `Permissions` change.
 uv run python -m scripts.sync_rbac
 
-# One-shot prod deploy (after copying .env.prod.example to .env.prod)
+# Backend dev compose from the repository root
+docker compose -f docker-compose.dev.yml up -d --build
+
+# Full one-shot prod deploy from the repository root
+cp .env.example .env
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
@@ -178,10 +186,10 @@ a role code that has shipped.
 
 **Done:** project skeleton, `src/core/*`, ORM models for all 11 apps,
 Alembic env (schema-only — RBAC defaults live in code), pytest
-infrastructure with full model round-trip coverage, Dockerfile +
-compose for dev and prod, Nginx config, **user app (schemas/services/
-routes), JWT auth + RBAC dependency, `Permissions` / `ROLE_DEFINITIONS`
-constants + `sync_rbac` service + `init` / `create_superuser` bootstrap scripts**.
+infrastructure with full model round-trip coverage, root Docker Compose
+deployment, Nginx config, **user app (schemas/services/routes), JWT auth +
+RBAC dependency, `Permissions` / `ROLE_DEFINITIONS` constants +
+`sync_rbac` service + `init` / `create_superuser` bootstrap scripts**.
 
 **Pending:** Pydantic schemas + routes for the remaining 10 apps,
 comment moderation flow, friend-link review flow, image-host plugin,

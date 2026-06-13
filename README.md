@@ -7,7 +7,7 @@
 - **monorepo**：三个子项目共存于同一仓库，独立部署、独立依赖。
 - **接口契约**：后端通过 OpenAPI 暴露文档（`/docs`、`/openapi.json`），前端可直接消费。
 - **统一响应**：后端返回 `{ code, message, data }` envelope，前端在 `services/request.ts` 中统一解包。
-- **部署**：后端通过 Docker Compose + Nginx 一键部署；前端构建为静态资源，由 Nginx 直接托管。
+- **部署**：仓库根目录提供 Docker Compose 一键部署，统一启动 blog-api、blog-view、blog-cms、Nginx、MySQL、Redis。
 
 ## 技术栈
 
@@ -45,6 +45,13 @@
 
 ```
 fastapi-blog/
+├── docker-compose.dev.yml       # 后端开发环境编排：API + MySQL + Redis
+├── docker-compose.prod.yml      # 生产一键部署编排：前台 + 后台 + API + 基础组件
+├── deploy/                      # Docker / Nginx 部署文件
+│   ├── api/                     # 后端镜像 Dockerfile 与容器启动脚本
+│   ├── nginx/                   # 一体化 Nginx 配置
+│   └── web/                     # 前台 / 后台静态资源镜像 Dockerfile
+│
 ├── blog-api/                   # 后端服务：FastAPI 提供 RESTful API
 │   ├── src/
 │   │   ├── main.py             # FastAPI 入口
@@ -56,9 +63,8 @@ fastapi-blog/
 │   ├── alembic/                # 数据迁移脚本
 │   ├── scripts/                # 一次性脚本：init（RBAC）、create_superuser 等
 │   ├── tests/                  # pytest 测试
-│   ├── nginx/                  # 生产环境 Nginx 配置
-│   ├── docker-compose.yml      # 开发环境编排
-│   └── docker-compose.prod.yml # 生产环境编排
+│   ├── resources/              # 敏感词等后端资源
+│   └── static/                 # 本地静态文件 / 上传目录
 │
 ├── blog-view/                  # 访客阅读前端：Vue 3 + Vite + Tailwind
 │   └── src/
@@ -97,7 +103,7 @@ fastapi-blog/
 - Alembic 迁移脚本与初始化脚本（`scripts.init` 同步 RBAC、`scripts.create_superuser` 创建超管）
 - 评论敏感词过滤词库支持（`base.txt` / `custom.txt` / `whitelist.txt`）
 - 测试环境：SQLite in-memory + pytest-asyncio，覆盖 ORM 模型增删查与关联关系
-- 生产部署：Dockerfile、Docker Compose、Nginx 反向代理配置
+- 生产部署：根目录 Docker Compose、`deploy/api` / `deploy/web` 镜像构建、Nginx 反向代理配置
 
 ### blog-view (访客前端)
 
@@ -142,6 +148,33 @@ fastapi-blog/
 - SEO：预渲染 / SSR 选型与落地
 - 移动端适配与无障碍细化
 - 性能优化：路由级懒加载、图片懒加载与占位
+
+## 生产一键部署
+
+推荐使用仓库根目录的 `docker-compose.prod.yml` 作为生产入口：
+
+```bash
+cp .env.example .env
+# 编辑 .env，至少替换 DB_PASSWORD、DB_ROOT_PASSWORD、JWT_SECRET_KEY、ADMIN_PASSWORD
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+部署后默认访问：
+
+- 访客前台：`http://<host>/`
+- 管理后台：`http://<host>/admin/`
+- API：`http://<host>/api/v1/`
+- 健康检查：`http://<host>/health`
+
+根 compose 会通过 `deploy/api/Dockerfile` 构建后端镜像，并在同一个 Nginx 镜像中构建和托管 `blog-view` 与 `blog-cms`。`init` 容器会在 MySQL、Redis 健康后自动执行 `alembic upgrade head`、`python -m scripts.init`、`python -m scripts.create_superuser`；这些初始化步骤按幂等方式设计，可在重复部署时再次执行。
+
+`.env.example` 中以 `__REPLACE_ME` 或 `__GENERATE_WITH_` 开头的占位值必须替换，否则自动初始化会直接失败。Docker 相关入口已集中到仓库根目录和 `deploy/` 下，`blog-api` 只保留后端源码、迁移和业务初始化脚本。
+
+只需要启动后端开发栈时，可使用：
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --build
+```
 
 ## 快速开始
 
