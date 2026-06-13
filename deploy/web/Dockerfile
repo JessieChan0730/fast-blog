@@ -35,7 +35,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 RUN pnpm build:tdesign
 
 
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:stable-alpine AS runtime
 
 COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=blog-view-builder /app/blog-view/dist/ /usr/share/nginx/html/
