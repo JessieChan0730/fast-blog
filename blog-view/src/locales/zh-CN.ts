@@ -9,6 +9,7 @@ export default {
   common: {
     search: '搜索博客...',
     contactMe: '联系我',
+    language: '语言',
     languageChinese: '中文',
     languageEnglish: '英文',
     themeLight: '浅色模式',
@@ -51,6 +52,7 @@ export default {
     category: '分类',
     all: '全部',
     empty: '暂无博客',
+    emptyDescription: '当前分类还没有公开博客。',
     backToList: '返回博客列表',
     relatedTitle: '同类文章',
     tocTitle: '文章目录',

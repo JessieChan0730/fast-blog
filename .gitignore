@@ -7,3 +7,5 @@ trash/*
 # Node tooling
 node_modules/
 .pnpm-store/
+.codegraph/*
+.claude/*

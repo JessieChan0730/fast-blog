@@ -110,7 +110,11 @@ onMounted(() => {
     </ul>
 
     <!-- Empty state -->
-    <EmptyState v-else-if="!error" :title="t('blog.empty')" />
+    <EmptyState
+      v-else-if="!error"
+      :title="t('blog.empty')"
+      :description="t('blog.emptyDescription')"
+    />
 
     <!-- Pagination -->
     <div v-if="total > pageSize" class="mt-12 flex justify-center">

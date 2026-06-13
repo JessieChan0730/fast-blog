@@ -9,6 +9,7 @@ export default {
   common: {
     search: 'Search articles...',
     contactMe: 'Contact',
+    language: 'Language',
     languageChinese: 'Chinese',
     languageEnglish: 'English',
     themeLight: 'Light',
@@ -52,6 +53,7 @@ export default {
     category: 'Category',
     all: 'All',
     empty: 'No posts yet',
+    emptyDescription: 'There are no public posts in this category yet.',
     backToList: 'Back to blog list',
     relatedTitle: 'Related posts',
     tocTitle: 'Table of contents',
