@@ -39,6 +39,22 @@ async def get_public_profile(db: AsyncSession) -> Profile | None:
     return (await db.execute(stmt)).scalar_one_or_none()
 
 
+async def create_profile(db: AsyncSession, payload: ProfileUpdate) -> Profile:
+    """Create the profile singleton from the CMS editor's save payload."""
+
+    values = payload.model_dump(exclude_unset=True, by_alias=False)
+    nickname = values.get("nickname")
+    if not nickname:
+        raise HTTPException(
+            status_code=400,
+            detail="Profile nickname is required",
+        )
+
+    profile = Profile(id=PROFILE_SINGLETON_ID, nickname=nickname)
+    db.add(profile)
+    return await update_profile(db, profile, payload)
+
+
 def to_profile_read(profile: Profile) -> ProfileRead:
     # Sort defensively: the relationship's `order_by` only kicks in on a
     # fresh SELECT. After an in-session insert the cached collection is

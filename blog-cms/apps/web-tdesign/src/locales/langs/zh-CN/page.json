@@ -461,7 +461,7 @@
       "tagsLoadFailed": "加载标签失败",
       "saveSuccess": "站点资料已更新",
       "saveFailed": "保存失败",
-      "notConfigured": "尚未初始化站点资料，请先在 blog-api 执行 `python -m scripts.init`",
+      "notConfigured": "尚未配置站点资料，填写下方表单后保存即可创建。",
       "nicknameRequired": "昵称不能为空",
       "avatarTypeError": "仅支持 PNG / JPEG / WebP / GIF",
       "avatarSizeError": "图片不能超过 5MB",

@@ -69,7 +69,7 @@ export async function fetchProfileApi(): Promise<ProfileRaw> {
   return requestClient.get<ProfileRaw>('/profile');
 }
 
-/** 更新 Profile（需 site_profile:update 权限）。 */
+/** 保存 Profile（需 site_profile:update 权限；不存在时由后端创建单例）。 */
 export async function updateProfileApi(
   payload: UpdateProfilePayload,
 ): Promise<ProfileRaw> {
