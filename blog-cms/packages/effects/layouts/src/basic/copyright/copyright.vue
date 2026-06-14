@@ -12,7 +12,7 @@ defineOptions({
 });
 
 withDefaults(defineProps<Props>(), {
-  companyName: 'Vben Admin',
+  companyName: 'FastBlog CMS',
   companySiteLink: '',
   date: '2024',
   icp: '',
