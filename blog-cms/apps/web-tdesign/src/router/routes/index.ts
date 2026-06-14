@@ -3,8 +3,9 @@ import type { RouteRecordRaw } from 'vue-router';
 import { traverseTreeValues } from '@vben/utils';
 
 import { coreRoutes, fallbackNotFoundRoute } from './core';
+import accountRoutes from './modules/account';
 
-const staticRoutes: RouteRecordRaw[] = [];
+const staticRoutes: RouteRecordRaw[] = [...accountRoutes];
 const externalRoutes: RouteRecordRaw[] = [];
 
 const routes: RouteRecordRaw[] = [

@@ -51,8 +51,8 @@ function createDefaultSiteConfig(): SiteConfig {
     socials: [
       {
         key: 'github',
-        url: 'https://github.com/neuromancer',
-        account: 'github.com/neuromancer',
+        url: 'https://github.com/JessieChan0730/fast-blog',
+        account: 'github.com/JessieChan0730/fast-blog',
         icon: '/static/icons/github.svg',
       },
       {
