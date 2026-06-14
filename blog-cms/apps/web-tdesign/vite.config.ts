@@ -5,6 +5,8 @@ export default defineConfig(async () => {
     application: {},
     vite: {
       server: {
+        // 启动 dev server 后自动在默认浏览器打开
+        open: true,
         proxy: {
           '/api': {
             changeOrigin: true,
