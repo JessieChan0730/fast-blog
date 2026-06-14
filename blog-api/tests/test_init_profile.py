@@ -142,9 +142,35 @@ async def test_init_profile_is_idempotent(
     await init_script._init_profile(db_session)
 
     assert await count_rows(db_session, Profile) == 1
-    assert await count_rows(db_session, ProfileContact) == 1
+    assert await count_rows(db_session, ProfileContact) == 4
     assert await count_rows(db_session, ProfileTag) == 2
     assert await count_rows(db_session, Tag) == 2
+
+
+async def test_init_profile_inserts_default_contacts_when_env_urls_are_empty(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_profile_settings(monkeypatch, PROFILE_NICKNAME="Neo")
+
+    await init_script._init_profile(db_session)
+
+    contacts = (
+        (await db_session.execute(select(ProfileContact).order_by(ProfileContact.sort.asc())))
+        .scalars()
+        .all()
+    )
+    assert [contact.platform_key for contact in contacts] == [
+        "github",
+        "twitter",
+        "instagram",
+        "steam",
+    ]
+    assert [contact.url for contact in contacts] == [
+        "https://github.com",
+        "https://x.com",
+        "https://instagram.com",
+        "https://steamcommunity.com",
+    ]
 
 
 async def test_init_profile_maps_legacy_contact_env_names_to_canonical_keys(
@@ -165,12 +191,16 @@ async def test_init_profile_maps_legacy_contact_env_names_to_canonical_keys(
         .all()
     )
     assert [contact.platform_key for contact in contacts] == [
+        "github",
         "twitter",
         "instagram",
+        "steam",
     ]
     assert [contact.url for contact in contacts] == [
+        "https://github.com",
         "https://x.com/neo",
         "https://instagram.com/neo",
+        "https://steamcommunity.com",
     ]
 
 
@@ -225,6 +255,12 @@ async def test_init_profile_fills_only_missing_existing_values(
     assert contacts["twitter"].label == "twitter@Existing"
     assert contacts["twitter"].icon == "/static/icons/twitter.svg"
     assert contacts["twitter"].url == "https://twitter.com/existing"
+    assert contacts["instagram"].label == "instagram@Existing"
+    assert contacts["instagram"].icon == "/static/icons/ins.svg"
+    assert contacts["instagram"].url == "https://instagram.com"
+    assert contacts["steam"].label == "steam@Existing"
+    assert contacts["steam"].icon == "/static/icons/steam.svg"
+    assert contacts["steam"].url == "https://steamcommunity.com"
 
     tags = (await db_session.execute(select(Tag).order_by(Tag.name))).scalars().all()
     assert [(tag.name, tag.slug) for tag in tags] == [

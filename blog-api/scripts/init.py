@@ -48,10 +48,15 @@ from src.core.config import settings
 from src.core.database import AsyncSessionLocal
 
 CONTACT_CONFIG = (
-    ("github", ("CONTACT_GITHUB",), "/static/icons/github.svg"),
-    ("twitter", ("CONTACT_TWITTER", "CONTACT_X"), "/static/icons/twitter.svg"),
-    ("instagram", ("CONTACT_INSTAGRAM", "CONTACT_INS"), "/static/icons/ins.svg"),
-    ("steam", ("CONTACT_STEAM",), "/static/icons/steam.svg"),
+    ("github", ("CONTACT_GITHUB",), "/static/icons/github.svg", "https://github.com"),
+    ("twitter", ("CONTACT_TWITTER", "CONTACT_X"), "/static/icons/twitter.svg", "https://x.com"),
+    (
+        "instagram",
+        ("CONTACT_INSTAGRAM", "CONTACT_INS"),
+        "/static/icons/ins.svg",
+        "https://instagram.com",
+    ),
+    ("steam", ("CONTACT_STEAM",), "/static/icons/steam.svg", "https://steamcommunity.com"),
 )
 
 
@@ -192,17 +197,15 @@ async def _init_profile(db: AsyncSession) -> None:
     }
     added_contacts: list[str] = []
     updated_contacts: list[str] = []
-    for sort, (platform_key, env_keys, icon) in enumerate(CONTACT_CONFIG):
+    for sort, (platform_key, env_keys, icon, default_url) in enumerate(CONTACT_CONFIG):
         url = next(
             (
                 cleaned
                 for env_key in env_keys
                 if (cleaned := _clean(getattr(settings, env_key))) is not None
             ),
-            None,
+            default_url,
         )
-        if url is None:
-            continue
 
         label = f"{platform_key}@{profile.nickname}"
         contact = existing_contacts.get(platform_key)
