@@ -461,7 +461,7 @@
       "tagsLoadFailed": "Failed to load tags",
       "saveSuccess": "Profile updated",
       "saveFailed": "Save failed",
-      "notConfigured": "Profile is not configured. Run `python -m scripts.init` in blog-api first.",
+      "notConfigured": "Profile is not configured yet. Fill out the form below and save to create it.",
       "nicknameRequired": "Nickname is required",
       "avatarTypeError": "Only PNG / JPEG / WebP / GIF supported",
       "avatarSizeError": "Image must be smaller than 5MB",

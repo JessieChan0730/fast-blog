@@ -14,6 +14,8 @@ const HTML_MINIFY_OPTIONS = {
   useShortDoctype: true,
 } as const;
 
+const VITE_ENV_PLACEHOLDER_RE = /%VITE_[A-Z\d_]+%/g;
+
 function viteHtmlPlugin(options: HtmlMinifierOptions = {}): PluginOption {
   return {
     name: 'vben-native-html',
@@ -23,10 +25,19 @@ function viteHtmlPlugin(options: HtmlMinifierOptions = {}): PluginOption {
         if (!ctx.bundle) {
           return html;
         }
-        return await minify(html, {
+        const minifiedHtml = await minify(html, {
           ...HTML_MINIFY_OPTIONS,
           ...options,
         });
+        const placeholders = minifiedHtml.match(VITE_ENV_PLACEHOLDER_RE);
+        if (placeholders) {
+          throw new Error(
+            `Unresolved Vite env placeholders in index.html: ${[
+              ...new Set(placeholders),
+            ].join(', ')}`,
+          );
+        }
+        return minifiedHtml;
       },
     },
   };

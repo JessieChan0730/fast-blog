@@ -363,7 +363,7 @@ async def test_patch_profile_partial_does_not_touch_omitted_fields(
     assert len(data["tags"]) == 2
 
 
-async def test_patch_profile_returns_404_when_not_configured(
+async def test_patch_profile_creates_singleton_when_not_configured(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     admin = await _make_user(db_session, username="admin7", is_super=True)
@@ -371,11 +371,36 @@ async def test_patch_profile_returns_404_when_not_configured(
     response = await client.patch(
         f"{API}/profile",
         headers=_auth(admin),
-        json={"nickname": "Anything"},
+        json={
+            "nickname": "Anything",
+            "avatar": "https://cdn.example.com/avatar.png",
+            "signature": "hello",
+            "bio": "Writes notes.",
+            "location": "Earth",
+            "mbti": "INTJ",
+            "job": "Builder",
+            "contacts": [
+                {
+                    "platformKey": "github",
+                    "label": "@anything",
+                    "url": "https://github.com/anything",
+                    "sort": 0,
+                }
+            ],
+            "tagIds": [],
+        },
     )
 
-    assert response.status_code == 404
-    assert response.json() == {"code": 404, "err": "个人资料未配置"}
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["id"] == 1
+    assert data["nickname"] == "Anything"
+    assert data["signature"] == "hello"
+    assert data["contacts"][0]["platformKey"] == "github"
+
+    created = await db_session.get(Profile, 1)
+    assert created is not None
+    assert created.nickname == "Anything"
 
 
 async def test_patch_profile_requires_auth(client: AsyncClient, db_session: AsyncSession) -> None:

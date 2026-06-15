@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 import { readPackageJSON } from '@vben/node-utils';
 
+const DEFAULT_ENV_REPLACEMENTS: Record<string, string> = {
+  VITE_APP_TITLE: 'FastBlog CMS',
+};
+
 /**
  * 用于生成将loading样式注入到项目中
  * 为多app提供loading样式，无需在每个 app -> index.html单独引入
@@ -16,7 +20,10 @@ async function viteInjectAppLoadingPlugin(
   env: Record<string, any> = {},
   loadingTemplate = 'loading.html',
 ): Promise<PluginOption | undefined> {
-  const loadingHtml = await getLoadingRawByHtmlTemplate(loadingTemplate);
+  const loadingHtml = replaceEnvVariables(
+    await getLoadingRawByHtmlTemplate(loadingTemplate),
+    env,
+  );
   const { version } = await readPackageJSON(process.cwd());
   const envRaw = isBuild ? 'prod' : 'dev';
   const cacheName = `'${env.VITE_APP_NAMESPACE}-${version}-${envRaw}-preferences-theme'`;
@@ -61,6 +68,13 @@ async function getLoadingRawByHtmlTemplate(loadingTemplate: string) {
   }
 
   return await fsp.readFile(appLoadingPath, 'utf8');
+}
+
+function replaceEnvVariables(html: string, env: Record<string, any>) {
+  return html.replaceAll(/%([A-Z\d_]+)%/g, (raw, key: string) => {
+    const value = env[key] ?? DEFAULT_ENV_REPLACEMENTS[key];
+    return value === undefined ? raw : String(value);
+  });
 }
 
 export { viteInjectAppLoadingPlugin };

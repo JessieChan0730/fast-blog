@@ -5,7 +5,7 @@ Currently performs:
     - RBAC seed: align `permission` / `role` / `role_permission` with
       `Permissions` and `ROLE_DEFINITIONS` constants
       (`src.core.constants`). See `services.sync_rbac` for the contract.
-    - CMS menu seed: insert missing admin route/menu definitions used by
+    - CMS menu seed: align default admin route/menu definitions used by
       the mixed router in blog-cms.
     - Profile seed: read README/profile fields, contacts, and tags from
       `.env.<APP_ENV>` and insert missing `profile`, `profile_contact`,
@@ -18,8 +18,9 @@ stays the obvious home for new init steps):
     - Other per-environment defaults the CMS needs on first launch.
 
 Strictly idempotent and additive — every step is safe to re-run.
-For "I just added a permission, only sync RBAC" use the lighter
-`scripts.sync_rbac` instead.
+CMS menu sync is the exception: it also updates code-managed default
+routes and removes legacy default routes.
+For targeted syncs, use `scripts.sync_rbac` or `scripts.sync_router`.
 
 Usage:
     uv run python -m scripts.init
@@ -47,10 +48,15 @@ from src.core.config import settings
 from src.core.database import AsyncSessionLocal
 
 CONTACT_CONFIG = (
-    ("github", ("CONTACT_GITHUB",), "/static/icons/github.svg"),
-    ("twitter", ("CONTACT_TWITTER", "CONTACT_X"), "/static/icons/twitter.svg"),
-    ("instagram", ("CONTACT_INSTAGRAM", "CONTACT_INS"), "/static/icons/ins.svg"),
-    ("steam", ("CONTACT_STEAM",), "/static/icons/steam.svg"),
+    ("github", ("CONTACT_GITHUB",), "/static/icons/github.svg", "https://github.com"),
+    ("twitter", ("CONTACT_TWITTER", "CONTACT_X"), "/static/icons/twitter.svg", "https://x.com"),
+    (
+        "instagram",
+        ("CONTACT_INSTAGRAM", "CONTACT_INS"),
+        "/static/icons/ins.svg",
+        "https://instagram.com",
+    ),
+    ("steam", ("CONTACT_STEAM",), "/static/icons/steam.svg", "https://steamcommunity.com"),
 )
 
 
@@ -114,7 +120,7 @@ async def _init_rbac(db: AsyncSession) -> None:
 
 
 async def _init_cms_menus(db: AsyncSession) -> None:
-    """Step: CMS menu seed (backend route tree for mixed routing)."""
+    """Step: CMS menu sync (backend route tree for mixed routing)."""
     print("==> initializing CMS menus")
     result = await cms_menu_services.sync_default_menus(db)
 
@@ -125,6 +131,22 @@ async def _init_cms_menus(db: AsyncSession) -> None:
         )
     else:
         print("= no CMS menus to insert")
+
+    if result["updated_menus"]:
+        print(
+            f"+ updated {len(result['updated_menus'])} CMS menu(s): "
+            f"{', '.join(result['updated_menus'])}"
+        )
+    else:
+        print("= no CMS menus to update")
+
+    if result["removed_menus"]:
+        print(
+            f"+ removed {len(result['removed_menus'])} CMS menu(s): "
+            f"{', '.join(result['removed_menus'])}"
+        )
+    else:
+        print("= no CMS menus to remove")
 
 
 async def _init_profile(db: AsyncSession) -> None:
@@ -175,17 +197,15 @@ async def _init_profile(db: AsyncSession) -> None:
     }
     added_contacts: list[str] = []
     updated_contacts: list[str] = []
-    for sort, (platform_key, env_keys, icon) in enumerate(CONTACT_CONFIG):
+    for sort, (platform_key, env_keys, icon, default_url) in enumerate(CONTACT_CONFIG):
         url = next(
             (
                 cleaned
                 for env_key in env_keys
                 if (cleaned := _clean(getattr(settings, env_key))) is not None
             ),
-            None,
+            default_url,
         )
-        if url is None:
-            continue
 
         label = f"{platform_key}@{profile.nickname}"
         contact = existing_contacts.get(platform_key)

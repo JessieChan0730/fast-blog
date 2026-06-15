@@ -5,6 +5,7 @@ from __future__ import annotations
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from scripts import sync_router
 from scripts.init import _init_cms_menus
 from src.apps.cms_menu import services as cms_menu_services
 from src.apps.cms_menu.models import CmsMenu
@@ -411,9 +412,12 @@ async def test_sync_default_menus_inserts_current_cms_routes_idempotently(
     result = await cms_menu_services.sync_default_menus(db_session)
 
     assert result["added_menus"] == [item["name"] for item in cms_menu_services.DEFAULT_CMS_MENUS]
+    assert result["removed_menus"] == []
+    assert result["updated_menus"] == []
 
     routes = await cms_menu_services.list_enabled_menus(db_session)
     by_name = {route.name: route for route in routes}
+    assert "Workspace" not in by_name
     assert "ContentCategories" in by_name
     assert "SystemCmsMenus" in by_name
     assert by_name["ContentCategories"].component == "/content/categories/index.vue"
@@ -447,7 +451,128 @@ async def test_sync_default_menus_inserts_current_cms_routes_idempotently(
     assert by_name["LogOperations"].parent_id == by_name["Logs"].id
 
     second_result = await cms_menu_services.sync_default_menus(db_session)
-    assert second_result == {"added_menus": []}
+    assert second_result == {
+        "added_menus": [],
+        "removed_menus": [],
+        "updated_menus": [],
+    }
+
+
+async def test_sync_default_menus_removes_legacy_workspace_route(
+    db_session: AsyncSession,
+) -> None:
+    dashboard = CmsMenu(
+        name="Dashboard",
+        path="/dashboard",
+        title="Dashboard",
+        icon="lucide:layout-dashboard",
+        order=-1,
+        access_codes=[],
+    )
+    db_session.add(dashboard)
+    await db_session.flush()
+    db_session.add(
+        CmsMenu(
+            parent_id=dashboard.id,
+            name="Workspace",
+            path="/workspace",
+            component="/dashboard/workspace/index.vue",
+            title="Workspace",
+            icon="carbon:workspace",
+            order=1,
+            access_codes=[],
+        )
+    )
+    await db_session.commit()
+
+    result = await cms_menu_services.sync_default_menus(db_session)
+
+    routes = await cms_menu_services.list_enabled_menus(db_session)
+    assert result["removed_menus"] == ["Workspace"]
+    assert "Workspace" not in {route.name for route in routes}
+
+
+async def test_sync_default_menus_updates_existing_default_route_fields(
+    db_session: AsyncSession,
+) -> None:
+    db_session.add(
+        CmsMenu(
+            name="Dashboard",
+            path="/old-dashboard",
+            title="Old Dashboard",
+            en_title="Old Dashboard EN",
+            icon="old:dashboard",
+            order=999,
+            enabled=False,
+            affix_tab=True,
+            keep_alive=True,
+            hide_in_menu=True,
+            access_codes=[Permissions.USER_READ],
+        )
+    )
+    await db_session.commit()
+
+    result = await cms_menu_services.sync_default_menus(db_session)
+
+    routes = await cms_menu_services.list_enabled_menus(db_session)
+    by_name = {route.name: route for route in routes}
+    dashboard = by_name["Dashboard"]
+    assert "Dashboard" in result["updated_menus"]
+    assert dashboard.path == "/dashboard"
+    assert dashboard.title == cms_menu_services.DEFAULT_CMS_MENUS[0]["title"]
+    assert dashboard.en_title == "Dashboard"
+    assert dashboard.icon == "lucide:layout-dashboard"
+    assert dashboard.order == -1
+    assert dashboard.enabled is True
+    assert dashboard.affix_tab is False
+    assert dashboard.keep_alive is False
+    assert dashboard.hide_in_menu is False
+    assert dashboard.access_codes == []
+
+
+async def test_sync_default_menus_preserves_custom_non_default_routes(
+    db_session: AsyncSession,
+) -> None:
+    db_session.add(
+        CmsMenu(
+            name="CustomReport",
+            path="/custom-report",
+            component="/custom/report.vue",
+            title="Custom Report",
+            icon="lucide:chart-no-axes-combined",
+            order=900,
+            access_codes=[],
+        )
+    )
+    await db_session.commit()
+
+    await cms_menu_services.sync_default_menus(db_session)
+
+    routes = await cms_menu_services.list_enabled_menus(db_session)
+    by_name = {route.name: route for route in routes}
+    assert by_name["CustomReport"].path == "/custom-report"
+    assert by_name["CustomReport"].component == "/custom/report.vue"
+    assert by_name["CustomReport"].title == "Custom Report"
+
+
+async def test_sync_router_script_runs_cms_menu_sync(
+    db_session: AsyncSession,
+    monkeypatch,
+) -> None:
+    class SessionOverride:
+        async def __aenter__(self):
+            return db_session
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+    monkeypatch.setattr(sync_router, "AsyncSessionLocal", SessionOverride)
+
+    result = await sync_router._run()
+
+    routes = await cms_menu_services.list_enabled_menus(db_session)
+    assert result == 0
+    assert "Dashboard" in {route.name for route in routes}
 
 
 async def test_init_script_step_seeds_default_cms_routes(
@@ -458,6 +583,7 @@ async def test_init_script_step_seeds_default_cms_routes(
     routes = await cms_menu_services.list_enabled_menus(db_session)
     route_names = {route.name for route in routes}
     assert "Dashboard" in route_names
+    assert "Workspace" not in route_names
     assert "ContentCategories" in route_names
     assert "SystemCmsMenus" in route_names
     assert "SystemNotifications" in route_names

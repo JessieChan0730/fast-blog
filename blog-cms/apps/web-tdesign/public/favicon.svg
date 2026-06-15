@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FastBlog CMS">
+  <defs>
+    <linearGradient id="bg" x1="10" y1="8" x2="54" y2="56" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0f172a" />
+      <stop offset="1" stop-color="#075985" />
+    </linearGradient>
+    <linearGradient id="accent" x1="22" y1="14" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#38bdf8" />
+      <stop offset="1" stop-color="#34d399" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)" />
+  <path d="M18 17h22.5v7.4H26.6v8h12v7.1h-12V53H18V17Z" fill="url(#accent)" />
+  <path d="M36.5 17c7 0 11.6 3.7 11.6 9.2 0 3.3-1.6 5.9-4.4 7.4 4 1.3 6.6 4.5 6.6 8.8 0 6.4-4.8 10.6-12.1 10.6H31V40h6.1c2.9 0 4.6 1.8 4.6 4.4 0 1.6-1.3 2.6-3.4 2.6H31v-7h5.7v-7.2H31v-8.4h5.6c2.3 0 3.8 1.6 3.8 4s-1.4 4-3.6 4H31V17h5.5Z" fill="#f8fafc" />
+</svg>

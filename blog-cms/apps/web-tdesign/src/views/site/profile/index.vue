@@ -461,12 +461,12 @@ onMounted(load);
   <Page :title="$t('page.site.profile')">
     <div
       v-if="notConfigured"
-      class="rounded border border-yellow-400 bg-yellow-50 p-4 text-yellow-800 dark:border-yellow-600 dark:bg-yellow-950/40 dark:text-yellow-300"
+      class="mb-4 rounded border border-yellow-400 bg-yellow-50 p-4 text-yellow-800 dark:border-yellow-600 dark:bg-yellow-950/40 dark:text-yellow-300"
     >
       {{ $t('page.site.profileForm.notConfigured') }}
     </div>
 
-    <div v-else class="flex flex-col gap-4 pb-20">
+    <div class="flex flex-col gap-4 pb-20">
       <TCard :title="$t('page.site.profileForm.basicInfo')" :bordered="false">
         <div class="flex flex-col gap-6 lg:flex-row">
           <div class="flex flex-col items-center gap-2">
