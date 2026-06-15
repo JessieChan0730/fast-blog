@@ -75,7 +75,7 @@ function iconMaskStyle(icon: string) {
               :href="item.url"
               target="_blank"
               rel="noopener noreferrer"
-              class="flex items-center gap-3 px-4 py-2.5 text-sm text-fg transition-colors hover:bg-bg-subtle"
+              class="grid grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,8rem)] items-center gap-3 px-4 py-2.5 text-sm text-fg transition-colors hover:bg-bg-subtle"
             >
               <span
                 class="flex h-7 w-7 items-center justify-center rounded-full bg-bg-subtle text-fg [&_svg]:h-3.5 [&_svg]:w-3.5"
@@ -88,8 +88,13 @@ function iconMaskStyle(icon: string) {
                 />
                 <span v-else aria-hidden="true" v-html="item.fallbackIcon" />
               </span>
-              <span class="flex-1 capitalize">{{ item.key }}</span>
-              <span class="text-xs text-fg-subtle">{{ item.account }}</span>
+              <span class="min-w-0 truncate capitalize">{{ item.key }}</span>
+              <span
+                class="min-w-0 truncate text-right text-xs text-fg-subtle"
+                :title="item.account ?? undefined"
+              >
+                {{ item.account }}
+              </span>
             </a>
           </li>
         </ul>
