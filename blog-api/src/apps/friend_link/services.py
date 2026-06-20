@@ -17,6 +17,7 @@ from src.apps.friend_link.schemas import (
 )
 from src.core.constants import FriendLinkStatus
 from src.core.email import send_friend_link_rejection_email
+from src.core.i18n import get_email_locale
 
 
 async def list_public_friend_links(db: AsyncSession) -> list[FriendLink]:
@@ -113,12 +114,14 @@ async def review_friend_link(
     await db.refresh(friend_link)
 
     if payload.status == FriendLinkStatus.REJECTED and friend_link.email and payload.reject_reason:
+        email_locale = get_email_locale()
         background.add_task(
             send_friend_link_rejection_email,
             to=friend_link.email,
             applicant_name=friend_link.name,
             site_url=friend_link.url,
             reason=payload.reject_reason,
+            locale=email_locale,
         )
 
     return friend_link

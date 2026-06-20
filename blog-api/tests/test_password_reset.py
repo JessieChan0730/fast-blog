@@ -103,6 +103,7 @@ async def test_forgot_super_path_emails_named_super_user_only(
     response = await client.post(
         f"{API}/auth/password/forgot",
         json={"role": "super", "username": named.username},
+        headers={"Accept-Language": "en-US"},
     )
     assert response.status_code == 204
 
@@ -112,6 +113,7 @@ async def test_forgot_super_path_emails_named_super_user_only(
     assert code_mail_stub.await_count == 1
     assert code_mail_stub.await_args.kwargs["to"] == named.email
     assert code_mail_stub.await_args.kwargs["code"] == stored
+    assert code_mail_stub.await_args.kwargs["locale"] == "en-US"
 
     # Admin-notice path must not fire on the super branch.
     assert admin_mail_stub.await_count == 0
@@ -192,6 +194,7 @@ async def test_forgot_normal_path_notifies_super_users(
     response = await client.post(
         f"{API}/auth/password/forgot",
         json={"role": "normal", "username": user.username},
+        headers={"Accept-Language": "zh-CN"},
     )
     assert response.status_code == 204
 
@@ -208,6 +211,7 @@ async def test_forgot_normal_path_notifies_super_users(
     for call in admin_mail_stub.await_args_list:
         assert call.kwargs["code"] == stored
         assert call.kwargs["requesting_username"] == user.username
+        assert call.kwargs["locale"] == "zh-CN"
 
     rows = list(
         (await db_session.execute(select(Notification).order_by(Notification.recipient_id.asc())))

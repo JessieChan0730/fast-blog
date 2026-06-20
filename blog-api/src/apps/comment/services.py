@@ -26,6 +26,7 @@ from src.apps.comment.schemas import (
 from src.apps.user.models import User
 from src.core.constants import CommentStatus
 from src.core.email import send_comment_reply_notification_email
+from src.core.i18n import get_email_locale
 from src.core.sensitive_words import get_sensitive_word_filter
 
 PUBLIC_COMMENT_STATUSES = (CommentStatus.APPROVED, CommentStatus.PENDING)
@@ -411,6 +412,7 @@ def _maybe_notify_parent_subscriber(
     if parent.email.lower() == (reply.email or "").lower():
         return
 
+    email_locale = get_email_locale()
     excerpt = reply.content
     if len(excerpt) > _REPLY_EXCERPT_MAX:
         excerpt = excerpt[:_REPLY_EXCERPT_MAX].rstrip() + "…"
@@ -422,6 +424,7 @@ def _maybe_notify_parent_subscriber(
         blog_id=parent.blog_id,
         reply_author=reply.nickname,
         reply_excerpt=excerpt,
+        locale=email_locale,
     )
 
 

@@ -5,6 +5,7 @@ import axios, {
   AxiosError,
 } from 'axios'
 
+import { currentLocale } from '@/locales'
 import type { ApiErrorResponse, ApiResponse } from '@/types/api'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1'
@@ -19,7 +20,7 @@ const instance: AxiosInstance = axios.create({
 instance.interceptors.request.use(
   (config) => {
     config.headers = config.headers ?? {}
-    // Future: attach auth tokens, locale headers, request IDs, etc.
+    config.headers['Accept-Language'] = currentLocale.value
     return config
   },
   (error) => Promise.reject(error),
