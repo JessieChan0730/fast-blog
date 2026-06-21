@@ -38,6 +38,7 @@ from src.core.email import (
     send_password_reset_admin_notice_email,
     send_password_reset_code_email,
 )
+from src.core.i18n import get_email_locale
 from src.core.security import (
     TOKEN_TYPE_PASSWORD_RESET,
     TokenError,
@@ -396,6 +397,7 @@ async def _start_reset_cycle(
     )
 
     ttl_minutes = max(1, settings.PASSWORD_RESET_CODE_TTL_SECONDS // 60)
+    email_locale = get_email_locale()
 
     if not notify_admins:
         if user.email:
@@ -405,6 +407,7 @@ async def _start_reset_cycle(
                 code=code,
                 username=user.username,
                 ttl_minutes=ttl_minutes,
+                locale=email_locale,
             )
         return
 
@@ -444,6 +447,7 @@ async def _start_reset_cycle(
                 requesting_username=user.username,
                 requesting_email=user.email or "",
                 ttl_minutes=ttl_minutes,
+                locale=email_locale,
             )
     await db.commit()
 

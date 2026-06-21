@@ -27,16 +27,55 @@ from __future__ import annotations
 import html
 import logging
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 
 from src.core.config import settings
+from src.core.i18n import get_email_locale, parse_email_locale
 
 logger = logging.getLogger(__name__)
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_EMAIL_TEMPLATE_DIR = _PROJECT_ROOT / "template" / "email"
+_EMAIL_LOCALES = ("zh-CN", "en-US")
+
+_SUBJECTS = {
+    "password_reset_code": {
+        "zh-CN": "你的 {app_name} 密码重置验证码",
+        "en-US": "Your {app_name} password reset code",
+    },
+    "password_reset_admin_notice": {
+        "zh-CN": "[{app_name}] 来自 {requesting_username} 的密码重置申请",
+        "en-US": "[{app_name}] Password reset request from {requesting_username}",
+    },
+    "friend_link_rejection": {
+        "zh-CN": "[{app_name}] 你的友情链接申请未通过",
+        "en-US": "[{app_name}] Your friend link application was rejected",
+    },
+    "comment_reply_notification": {
+        "zh-CN": "[{app_name}] 你的评论收到了新回复",
+        "en-US": "[{app_name}] Your comment received a new reply",
+    },
+}
 
 
 def _is_configured() -> bool:
     return bool(settings.MAIL_SERVER and settings.MAIL_FROM)
+
+
+@lru_cache
+def _load_template(locale: str, filename: str) -> str:
+    return (_EMAIL_TEMPLATE_DIR / locale / filename).read_text(encoding="utf-8")
+
+
+def _email_locale(locale: str | None = None) -> str:
+    target = parse_email_locale(locale) if locale is not None else get_email_locale()
+    return target if target in _EMAIL_LOCALES else "en-US"
+
+
+def _subject(template_name: str, locale: str | None = None, **context: object) -> str:
+    return _SUBJECTS[template_name][_email_locale(locale)].format(**context)
 
 
 @lru_cache
@@ -59,66 +98,8 @@ def _mailer() -> FastMail | None:
     return FastMail(config)
 
 
-_CODE_HTML_TEMPLATE = """\
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 24px;">
-  <h2 style="color: #111; margin: 0 0 16px;">{app_name} — Password Reset Code</h2>
-  <p style="color: #333;">Hi <strong>{username}</strong>,</p>
-  <p style="color: #333;">
-    Use the verification code below to reset your password. It expires in
-    {ttl_minutes} minutes and can only be used once.
-  </p>
-  <p style="margin: 32px 0; text-align: center;">
-    <span style="display: inline-block; font-size: 28px; letter-spacing: 8px;
-                 font-weight: 700; color: #111; background: #f4f4f5;
-                 padding: 12px 24px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;">
-      {code}
-    </span>
-  </p>
-  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
-  <p style="color: #999; font-size: 12px;">
-    If you didn't request this, you can safely ignore this email — your
-    password will not change.
-  </p>
-</div>
-"""
-
-
-_ADMIN_NOTICE_HTML_TEMPLATE = """\
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
-  <h2 style="color: #111; margin: 0 0 16px;">{app_name} — Password Reset Request</h2>
-  <p style="color: #333;">
-    A user has requested a password reset and needs the verification code
-    below to complete it.
-  </p>
-  <table style="margin: 16px 0; color: #333;">
-    <tr><td style="padding: 4px 16px 4px 0; color: #666;">User</td>
-        <td><strong>{requesting_username}</strong></td></tr>
-    <tr><td style="padding: 4px 16px 4px 0; color: #666;">Email</td>
-        <td>{requesting_email}</td></tr>
-  </table>
-  <p style="margin: 24px 0; text-align: center;">
-    <span style="display: inline-block; font-size: 28px; letter-spacing: 8px;
-                 font-weight: 700; color: #111; background: #f4f4f5;
-                 padding: 12px 24px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;">
-      {code}
-    </span>
-  </p>
-  <p style="color: #333;">
-    The code is valid for {ttl_minutes} minutes. Verify the requester's
-    identity through another channel before passing it on.
-  </p>
-  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
-  <p style="color: #999; font-size: 12px;">
-    You're receiving this because you're a super-administrator of
-    {app_name}. The same notice is available in the admin notifications
-    inbox.
-  </p>
-</div>
-"""
-
-
 async def send_password_reset_code_email(
-    *, to: str, code: str, username: str, ttl_minutes: int
+    *, to: str, code: str, username: str, ttl_minutes: int, locale: str | None = None
 ) -> None:
     """Email the 6-digit reset code directly to a super-user requesting
     their own password reset. Silently no-ops when SMTP isn't configured.
@@ -132,14 +113,15 @@ async def send_password_reset_code_email(
         )
         return
 
-    body = _CODE_HTML_TEMPLATE.format(
+    email_locale = _email_locale(locale)
+    body = _load_template(email_locale, "password_reset_code.html").format(
         app_name=settings.APP_NAME,
         username=username,
         code=code,
         ttl_minutes=ttl_minutes,
     )
     msg = MessageSchema(
-        subject=f"Your {settings.APP_NAME} password reset code",
+        subject=_subject("password_reset_code", email_locale, app_name=settings.APP_NAME),
         recipients=[to],
         body=body,
         subtype=MessageType.html,
@@ -157,6 +139,7 @@ async def send_password_reset_admin_notice_email(
     requesting_username: str,
     requesting_email: str,
     ttl_minutes: int,
+    locale: str | None = None,
 ) -> None:
     """Notify a super-user that a normal user has requested a password
     reset, including the 6-digit code the admin must relay out-of-band.
@@ -174,7 +157,8 @@ async def send_password_reset_admin_notice_email(
         )
         return
 
-    body = _ADMIN_NOTICE_HTML_TEMPLATE.format(
+    email_locale = _email_locale(locale)
+    body = _load_template(email_locale, "password_reset_admin_notice.html").format(
         app_name=settings.APP_NAME,
         requesting_username=requesting_username,
         requesting_email=requesting_email or "(none)",
@@ -182,7 +166,12 @@ async def send_password_reset_admin_notice_email(
         ttl_minutes=ttl_minutes,
     )
     msg = MessageSchema(
-        subject=f"[{settings.APP_NAME}] Password reset request from {requesting_username}",
+        subject=_subject(
+            "password_reset_admin_notice",
+            email_locale,
+            app_name=settings.APP_NAME,
+            requesting_username=requesting_username,
+        ),
         recipients=[to],
         body=body,
         subtype=MessageType.html,
@@ -193,33 +182,8 @@ async def send_password_reset_admin_notice_email(
         logger.exception("Failed to send password-reset admin notice to %s", to)
 
 
-_FRIEND_LINK_REJECTION_HTML_TEMPLATE = """\
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
-  <h2 style="color: #111; margin: 0 0 16px;">{app_name} 友情链接申请审核结果</h2>
-  <p style="color: #333;">你好 <strong>{applicant_name}</strong>，</p>
-  <p style="color: #333;">
-    感谢你向 <strong>{app_name}</strong> 提交友情链接申请。很遗憾，
-    本次申请未能通过审核。
-  </p>
-  <table style="margin: 16px 0; color: #333;">
-    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">站点</td>
-        <td><a href="{site_url_attr}" style="color: #2563eb; word-break: break-all;">{site_url_text}</a></td></tr>
-    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">拒绝原因</td>
-        <td style="white-space: pre-wrap;">{reason}</td></tr>
-  </table>
-  <p style="color: #333;">
-    如果你认为以上原因可以改进，欢迎调整后再次提交申请。
-  </p>
-  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
-  <p style="color: #999; font-size: 12px;">
-    此邮件由 {app_name} 自动发送，请勿直接回复。
-  </p>
-</div>
-"""
-
-
 async def send_friend_link_rejection_email(
-    *, to: str, applicant_name: str, site_url: str, reason: str
+    *, to: str, applicant_name: str, site_url: str, reason: str, locale: str | None = None
 ) -> None:
     """Notify a friend-link applicant that their submission was rejected,
     including the reason the reviewing admin entered. Silently no-ops
@@ -237,7 +201,8 @@ async def send_friend_link_rejection_email(
         )
         return
 
-    body = _FRIEND_LINK_REJECTION_HTML_TEMPLATE.format(
+    email_locale = _email_locale(locale)
+    body = _load_template(email_locale, "friend_link_rejection.html").format(
         app_name=html.escape(settings.APP_NAME),
         applicant_name=html.escape(applicant_name),
         site_url_attr=html.escape(site_url, quote=True),
@@ -245,7 +210,7 @@ async def send_friend_link_rejection_email(
         reason=html.escape(reason),
     )
     msg = MessageSchema(
-        subject=f"[{settings.APP_NAME}] 你的友情链接申请未通过",
+        subject=_subject("friend_link_rejection", email_locale, app_name=settings.APP_NAME),
         recipients=[to],
         body=body,
         subtype=MessageType.html,
@@ -256,33 +221,6 @@ async def send_friend_link_rejection_email(
         logger.exception("Failed to send friend-link rejection email to %s", to)
 
 
-_COMMENT_REPLY_HTML_TEMPLATE = """\
-<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 560px; margin: 0 auto; padding: 24px;">
-  <h2 style="color: #111; margin: 0 0 16px;">{app_name} 评论回复通知</h2>
-  <p style="color: #333;">你好 <strong>{recipient_name}</strong>，</p>
-  <p style="color: #333;">
-    你在 <strong>{app_name}</strong> 上订阅的评论收到了新的回复。
-  </p>
-  <table style="margin: 16px 0; color: #333;">
-    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">文章</td>
-        <td>#{blog_id}</td></tr>
-    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">回复者</td>
-        <td><strong>{reply_author}</strong></td></tr>
-    <tr><td style="padding: 4px 16px 4px 0; color: #666; vertical-align: top;">回复内容</td>
-        <td style="white-space: pre-wrap;">{reply_excerpt}</td></tr>
-  </table>
-  <p style="color: #333;">
-    欢迎前往文章页查看完整回复并继续参与讨论。
-  </p>
-  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
-  <p style="color: #999; font-size: 12px;">
-    你收到此邮件是因为发表评论时勾选了「订阅回复」。此邮件由 {app_name}
-    自动发送，请勿直接回复。
-  </p>
-</div>
-"""
-
-
 async def send_comment_reply_notification_email(
     *,
     to: str,
@@ -290,6 +228,7 @@ async def send_comment_reply_notification_email(
     blog_id: int,
     reply_author: str,
     reply_excerpt: str,
+    locale: str | None = None,
 ) -> None:
     """Notify a commenter that someone replied to their comment.
 
@@ -308,7 +247,8 @@ async def send_comment_reply_notification_email(
         )
         return
 
-    body = _COMMENT_REPLY_HTML_TEMPLATE.format(
+    email_locale = _email_locale(locale)
+    body = _load_template(email_locale, "comment_reply_notification.html").format(
         app_name=html.escape(settings.APP_NAME),
         recipient_name=html.escape(recipient_name),
         blog_id=blog_id,
@@ -316,7 +256,7 @@ async def send_comment_reply_notification_email(
         reply_excerpt=html.escape(reply_excerpt),
     )
     msg = MessageSchema(
-        subject=f"[{settings.APP_NAME}] 你的评论收到了新回复",
+        subject=_subject("comment_reply_notification", email_locale, app_name=settings.APP_NAME),
         recipients=[to],
         body=body,
         subtype=MessageType.html,

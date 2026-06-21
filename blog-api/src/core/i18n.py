@@ -16,9 +16,13 @@ except ModuleNotFoundError:  # pragma: no cover - Babel is a declared runtime de
 
 
 DEFAULT_LOCALE = "zh-CN"
+DEFAULT_EMAIL_LOCALE = "en-US"
 SUPPORTED_LOCALES = ("zh-CN", "en-US")
 
 _current_locale: ContextVar[str] = ContextVar("current_locale", default=DEFAULT_LOCALE)
+_current_email_locale: ContextVar[str] = ContextVar(
+    "current_email_locale", default=DEFAULT_EMAIL_LOCALE
+)
 
 _EN_TRANSLATIONS: dict[str, str] = {
     "请求成功": "Request successful",
@@ -312,6 +316,15 @@ _DYNAMIC_TRANSLATIONS: tuple[tuple[re.Pattern[str], dict[str, str]], ...] = (
 
 def _match_supported_locale(value: str | None) -> str | None:
     """Map a single language tag to a supported locale, if it matches one."""
+    primary = _primary_language(value)
+    if primary == "en":
+        return "en-US"
+    if primary == "zh":
+        return "zh-CN"
+    return None
+
+
+def _primary_language(value: str | None) -> str | None:
     if not value:
         return None
 
@@ -328,12 +341,7 @@ def _match_supported_locale(value: str | None) -> str | None:
             primary = tag.split("-", 1)[0].lower()
         else:
             primary = locale.language.lower()
-
-    if primary == "en":
-        return "en-US"
-    if primary == "zh":
-        return "zh-CN"
-    return None
+    return primary
 
 
 def normalize_locale(value: str | None) -> str:
@@ -373,16 +381,56 @@ def parse_accept_language(header: str | None) -> str:
     return DEFAULT_LOCALE
 
 
+def parse_email_locale(header: str | None) -> str:
+    """Return zh-CN only for a Chinese preferred language; otherwise en-US."""
+    if not header:
+        return DEFAULT_EMAIL_LOCALE
+
+    candidates: list[tuple[float, int, str]] = []
+    for index, item in enumerate(header.split(",")):
+        parts = [part.strip() for part in item.split(";")]
+        if not parts[0]:
+            continue
+        quality = 1.0
+        for param in parts[1:]:
+            if not param.startswith("q="):
+                continue
+            try:
+                quality = float(param[2:])
+            except ValueError:
+                quality = 0.0
+        if quality <= 0:
+            continue
+        candidates.append((quality, index, parts[0]))
+
+    for _, _, tag in sorted(candidates, key=lambda candidate: (-candidate[0], candidate[1])):
+        return "zh-CN" if _primary_language(tag) == "zh" else "en-US"
+    return DEFAULT_EMAIL_LOCALE
+
+
 def get_locale() -> str:
     return _current_locale.get()
+
+
+def get_email_locale() -> str:
+    return _current_email_locale.get()
 
 
 def set_locale(locale: str) -> Token[str]:
     return _current_locale.set(normalize_locale(locale))
 
 
+def set_email_locale(locale: str) -> Token[str]:
+    target_locale = "zh-CN" if _primary_language(locale) == "zh" else "en-US"
+    return _current_email_locale.set(target_locale)
+
+
 def reset_locale(token: Token[str]) -> None:
     _current_locale.reset(token)
+
+
+def reset_email_locale(token: Token[str]) -> None:
+    _current_email_locale.reset(token)
 
 
 def translate(message: Any, *, locale: str | None = None) -> Any:

@@ -132,6 +132,12 @@ export const requestClient = createRequestClient(apiURL, {
 });
 
 export const baseRequestClient = new RequestClient({ baseURL: apiURL });
+baseRequestClient.addRequestInterceptor({
+  fulfilled: async (config) => {
+    config.headers['Accept-Language'] = preferences.app.locale;
+    return config;
+  },
+});
 baseRequestClient.addResponseInterceptor(
   defaultResponseInterceptor({
     codeField: 'code',

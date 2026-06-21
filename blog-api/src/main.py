@@ -13,7 +13,14 @@ import src.registry  # noqa: F401  -- load every models module so cross-app rela
 from src.api import api_router
 from src.core.config import settings
 from src.core.exception_handlers import register_exception_handlers
-from src.core.i18n import parse_accept_language, reset_locale, set_locale
+from src.core.i18n import (
+    parse_accept_language,
+    parse_email_locale,
+    reset_email_locale,
+    reset_locale,
+    set_email_locale,
+    set_locale,
+)
 from src.core.redis import close_redis, init_redis
 from src.core.sensitive_words import get_sensitive_word_filter
 
@@ -53,11 +60,14 @@ app.add_middleware(
 
 @app.middleware("http")
 async def locale_middleware(request: Request, call_next) -> Response:
-    token = set_locale(parse_accept_language(request.headers.get("accept-language")))
+    accept_language = request.headers.get("accept-language")
+    locale_token = set_locale(parse_accept_language(accept_language))
+    email_locale_token = set_email_locale(parse_email_locale(accept_language))
     try:
         return await call_next(request)
     finally:
-        reset_locale(token)
+        reset_email_locale(email_locale_token)
+        reset_locale(locale_token)
 
 
 # Static files; resolve relative paths from the backend project root so the
