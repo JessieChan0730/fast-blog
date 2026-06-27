@@ -15,6 +15,12 @@
 </p>
 
 <p align="center">
+  <a href="./README.md">中文</a>
+  ·
+  <a href="./README.en.md">English</a>
+</p>
+
+<p align="center">
   <a href="./blog-api/README.md">后端 API</a>
   ·
   <a href="./blog-view/README.md">访客前台</a>

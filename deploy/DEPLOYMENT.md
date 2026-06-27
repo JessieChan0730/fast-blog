@@ -1,5 +1,7 @@
 # 生产部署流程
 
+语言： [中文](./DEPLOYMENT.md) | [English](./DEPLOYMENT.en.md)
+
 本文档说明如何用仓库根目录的 Docker Compose 一键部署完整博客系统：
 
 - `blog-view`：访客前台，访问 `/`
