@@ -347,6 +347,86 @@ async def test_update_cms_menu_requires_update_permission(
     assert response.status_code == 403
 
 
+async def test_create_cms_menu_requires_create_permission(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await _seed_menus(db_session)
+    user = await _make_user(
+        db_session,
+        username="route-reader-only",
+        permission_codes=[Permissions.CMS_MENU_READ],
+    )
+
+    response = await client.post(
+        f"{API}/cms-menus",
+        headers=_auth(user),
+        json={
+            "name": "CustomReport",
+            "path": "/custom-report",
+            "title": "Custom Report",
+        },
+    )
+
+    assert response.status_code == 403
+
+
+async def test_create_cms_menu_creates_custom_route(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await _seed_menus(db_session)
+    user = await _make_user(
+        db_session,
+        username="route-creator",
+        permission_codes=[Permissions.CMS_MENU_CREATE],
+    )
+
+    response = await client.post(
+        f"{API}/cms-menus",
+        headers=_auth(user),
+        json={
+            "access_codes": [Permissions.USER_READ, Permissions.USER_READ, ""],
+            "component": "/custom/report.vue",
+            "icon": "lucide:chart-no-axes-combined",
+            "name": "CustomReport",
+            "parent_id": 50,
+            "path": "/custom-report",
+            "title": "Custom Report",
+        },
+    )
+
+    assert response.status_code == 201
+    body = _data(response)
+    assert body["name"] == "CustomReport"
+    assert body["parent_id"] == 50
+    assert body["access_codes"] == [Permissions.USER_READ]
+
+
+async def test_create_cms_menu_rejects_duplicate_name(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await _seed_menus(db_session)
+    user = await _make_user(
+        db_session,
+        username="route-creator",
+        permission_codes=[Permissions.CMS_MENU_CREATE],
+    )
+
+    response = await client.post(
+        f"{API}/cms-menus",
+        headers=_auth(user),
+        json={
+            "name": "SystemCmsMenus",
+            "path": "/duplicate",
+            "title": "Duplicate",
+        },
+    )
+
+    assert response.status_code == 409
+
+
 async def test_update_cms_menu_updates_allowed_fields(
     client: AsyncClient,
     db_session: AsyncSession,
@@ -404,6 +484,49 @@ async def test_update_cms_menu_updates_en_title(
     system = next(item for item in _data(listing) if item["name"] == "System")
     cms_menus = next(child for child in system["children"] if child["name"] == "SystemCmsMenus")
     assert cms_menus["en_title"] == "Route Management"
+
+
+async def test_delete_cms_menu_deletes_custom_route(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await _seed_menus(db_session)
+    custom = CmsMenu(
+        name="CustomReport",
+        path="/custom-report",
+        component="/custom/report.vue",
+        title="Custom Report",
+        access_codes=[],
+    )
+    db_session.add(custom)
+    await db_session.commit()
+    user = await _make_user(
+        db_session,
+        username="route-deleter",
+        permission_codes=[Permissions.CMS_MENU_DELETE],
+    )
+
+    response = await client.delete(f"{API}/cms-menus/{custom.id}", headers=_auth(user))
+
+    assert response.status_code == 204
+    assert await cms_menu_services.get_menu_by_id(db_session, custom.id) is None
+
+
+async def test_delete_cms_menu_rejects_default_route(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    await _seed_menus(db_session)
+    user = await _make_user(
+        db_session,
+        username="route-deleter",
+        permission_codes=[Permissions.CMS_MENU_DELETE],
+    )
+
+    response = await client.delete(f"{API}/cms-menus/52", headers=_auth(user))
+
+    assert response.status_code == 409
+    assert "managed by sync_router" in response.json()["err"]
 
 
 async def test_sync_default_menus_inserts_current_cms_routes_idempotently(

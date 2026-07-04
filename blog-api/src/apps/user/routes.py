@@ -727,7 +727,10 @@ async def delete_permission_endpoint(
     if perm is None:
         raise HTTPException(status_code=404, detail="Permission not found")
     detail = {"code": perm.code, "name": perm.name}
-    await services.delete_permission(db, perm)
+    try:
+        await services.delete_permission(db, perm)
+    except services.ConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     await log_services.audit_operation(
         db,
         user_id=current_user.id,

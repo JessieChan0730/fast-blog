@@ -3,6 +3,7 @@ import type { PrimaryTableCol } from 'tdesign-vue-next';
 
 import type {
   CmsMenuRaw,
+  CreateCmsMenuPayload,
   UpdateCmsMenuPayload,
 } from '#/api/core/cms-menu';
 import type { PermissionRaw } from '#/api/core/permission';
@@ -20,6 +21,7 @@ import {
   FormItem as TFormItem,
   Input as TInput,
   InputNumber as TInputNumber,
+  Popconfirm as TPopconfirm,
   PrimaryTable as TPrimaryTable,
   Select as TSelect,
   Switch as TSwitch,
@@ -28,6 +30,8 @@ import {
 
 import { message } from '#/adapter/tdesign';
 import {
+  createCmsMenuApi,
+  deleteCmsMenuApi,
   listCmsMenusApi,
   listPermissionOptionsApi,
   updateCmsMenuApi,
@@ -54,24 +58,32 @@ interface VisibleCmsMenu extends CmsMenuRaw {
 interface CmsMenuFormState {
   access_codes: string[];
   affix_tab: boolean;
+  component: string;
   enabled: boolean;
   en_title: string;
   hide_in_menu: boolean;
   icon: string;
   keep_alive: boolean;
+  name: string;
   order: number;
+  parent_id: number | undefined;
+  path: string;
   title: string;
 }
 
 const form = reactive<CmsMenuFormState>({
   access_codes: [],
   affix_tab: false,
+  component: '',
   enabled: true,
   en_title: '',
   hide_in_menu: false,
   icon: '',
   keep_alive: false,
+  name: '',
   order: 0,
+  parent_id: undefined,
+  path: '',
   title: '',
 });
 
@@ -130,6 +142,35 @@ const canUpdate = computed(
     accessStore.accessCodes.includes('cms_menu:update') ||
     userStore.userRoles.includes('super'),
 );
+const canCreate = computed(
+  () =>
+    accessStore.accessCodes.includes('cms_menu:create') ||
+    userStore.userRoles.includes('super'),
+);
+const canDelete = computed(
+  () =>
+    accessStore.accessCodes.includes('cms_menu:delete') ||
+    userStore.userRoles.includes('super'),
+);
+
+const parentOptions = computed(() => {
+  const rows: { label: string; value: number }[] = [];
+
+  function walk(list: CmsMenuRaw[], depth: number) {
+    for (const item of list) {
+      if (item.id !== editingMenu.value?.id) {
+        rows.push({
+          label: `${'  '.repeat(depth)}${item.title} (${item.name})`,
+          value: item.id,
+        });
+      }
+      if (item.children.length > 0) walk(item.children, depth + 1);
+    }
+  }
+
+  walk(menus.value, 0);
+  return rows;
+});
 
 const visibleMenus = computed(() => {
   const rows: VisibleCmsMenu[] = [];
@@ -166,16 +207,20 @@ function toggleExpand(row: CmsMenuRaw) {
   expandedIds.value = next;
 }
 
-function resetForm(row: CmsMenuRaw) {
-  form.access_codes = [...row.access_codes];
-  form.affix_tab = row.affix_tab;
-  form.enabled = row.enabled;
-  form.en_title = row.en_title ?? '';
-  form.hide_in_menu = row.hide_in_menu;
-  form.icon = row.icon ?? '';
-  form.keep_alive = row.keep_alive;
-  form.order = row.order;
-  form.title = row.title;
+function resetForm(row?: CmsMenuRaw) {
+  form.access_codes = row ? [...row.access_codes] : [];
+  form.affix_tab = row?.affix_tab ?? false;
+  form.component = row?.component ?? '';
+  form.enabled = row?.enabled ?? true;
+  form.en_title = row?.en_title ?? '';
+  form.hide_in_menu = row?.hide_in_menu ?? false;
+  form.icon = row?.icon ?? '';
+  form.keep_alive = row?.keep_alive ?? false;
+  form.name = row?.name ?? '';
+  form.order = row?.order ?? 0;
+  form.parent_id = row?.parent_id ?? undefined;
+  form.path = row?.path ?? '';
+  form.title = row?.title ?? '';
 }
 
 async function load() {
@@ -199,12 +244,25 @@ function openEdit(row: CmsMenuRaw) {
   drawerVisible.value = true;
 }
 
+function openCreate() {
+  editingMenu.value = null;
+  resetForm();
+  drawerVisible.value = true;
+}
+
 function closeDrawer() {
   drawerVisible.value = false;
 }
 
 async function handleSave() {
-  if (!editingMenu.value) return;
+  if (!form.name?.trim()) {
+    message.warning($t('page.system.cmsMenuForm.nameRequired'));
+    return;
+  }
+  if (!form.path?.trim()) {
+    message.warning($t('page.system.cmsMenuForm.pathRequired'));
+    return;
+  }
   if (!form.title?.trim()) {
     message.warning($t('page.system.cmsMenuForm.titleRequired'));
     return;
@@ -212,24 +270,39 @@ async function handleSave() {
 
   saving.value = true;
   try {
-    const payload: UpdateCmsMenuPayload = {
+    const basePayload = {
       access_codes: form.access_codes ?? [],
       affix_tab: !!form.affix_tab,
+      component: form.component?.trim() || null,
       enabled: !!form.enabled,
       en_title: form.en_title?.trim() || null,
       hide_in_menu: !!form.hide_in_menu,
       icon: form.icon?.trim() || null,
       keep_alive: !!form.keep_alive,
+      name: form.name.trim(),
       order: Number(form.order ?? 0),
+      parent_id: form.parent_id ?? null,
+      path: form.path.trim(),
       title: form.title.trim(),
     };
-    await updateCmsMenuApi(editingMenu.value.id, payload);
-    message.success($t('page.system.cmsMenuForm.saveSuccess'));
+    if (editingMenu.value) {
+      await updateCmsMenuApi(editingMenu.value.id, basePayload as UpdateCmsMenuPayload);
+      message.success($t('page.system.cmsMenuForm.saveSuccess'));
+    } else {
+      await createCmsMenuApi(basePayload as CreateCmsMenuPayload);
+      message.success($t('page.system.cmsMenuForm.createSuccess'));
+    }
     drawerVisible.value = false;
     await load();
   } finally {
     saving.value = false;
   }
+}
+
+async function handleDelete(row: CmsMenuRaw) {
+  await deleteCmsMenuApi(row.id);
+  message.success($t('page.system.cmsMenuForm.deleteSuccess'));
+  await load();
 }
 
 onMounted(load);
@@ -241,6 +314,9 @@ onMounted(load);
       <TButton theme="primary" variant="outline" @click="load">{{
         $t('page.system.cmsMenuForm.reload')
       }}</TButton>
+      <TButton v-if="canCreate" theme="primary" @click="openCreate">
+        {{ $t('page.system.cmsMenuForm.create') }}
+      </TButton>
     </div>
 
     <TPrimaryTable
@@ -328,6 +404,16 @@ onMounted(load);
         >
           {{ $t('page.system.cmsMenuForm.edit') }}
         </TButton>
+        <TPopconfirm
+          v-if="canDelete"
+          :content="$t('page.system.cmsMenuForm.deleteConfirm', [row.title])"
+          theme="danger"
+          @confirm="handleDelete(row)"
+        >
+          <TButton size="small" theme="danger" variant="text">
+            {{ $t('page.system.cmsMenuForm.delete') }}
+          </TButton>
+        </TPopconfirm>
       </template>
     </TPrimaryTable>
 
@@ -341,7 +427,7 @@ onMounted(load);
       :header="
         editingMenu
           ? $t('page.system.cmsMenuForm.editHeader', [editingMenu.title])
-          : $t('page.system.cmsMenuForm.editTitle')
+          : $t('page.system.cmsMenuForm.createHeader')
       "
       :visible="drawerVisible"
       :cancel-btn="$t('page.system.cmsMenuForm.cancel')"
@@ -351,6 +437,46 @@ onMounted(load);
       @confirm="handleSave"
     >
       <TForm :data="form" label-align="top">
+        <TFormItem :label="$t('page.system.cmsMenuForm.fieldParent')" name="parent_id">
+          <TSelect
+            v-model="form.parent_id"
+            :options="parentOptions"
+            clearable
+            filterable
+            :placeholder="$t('page.system.cmsMenuForm.parentPlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem name="name">
+          <template #label>
+            <span>{{ $t('page.system.cmsMenuForm.fieldName') }}<RequiredMark /></span>
+          </template>
+          <TInput
+            v-model="form.name"
+            :placeholder="$t('page.system.cmsMenuForm.namePlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem name="path">
+          <template #label>
+            <span>{{ $t('page.system.cmsMenuForm.fieldPath') }}<RequiredMark /></span>
+          </template>
+          <TInput
+            v-model="form.path"
+            :placeholder="$t('page.system.cmsMenuForm.pathPlaceholder')"
+          />
+        </TFormItem>
+
+        <TFormItem
+          :label="$t('page.system.cmsMenuForm.fieldComponent')"
+          name="component"
+        >
+          <TInput
+            v-model="form.component"
+            :placeholder="$t('page.system.cmsMenuForm.componentPlaceholder')"
+          />
+        </TFormItem>
+
         <TFormItem name="title">
           <template #label>
             <span>{{ $t('page.system.cmsMenuForm.fieldTitle')

@@ -720,6 +720,8 @@ async def update_permission(
 
 
 async def delete_permission(db: AsyncSession, perm: Permission) -> None:
+    if perm.code in Permissions.all():
+        raise ConflictError(f"built-in permission cannot be deleted: {perm.code!r}")
     await db.delete(perm)
     await db.commit()
 

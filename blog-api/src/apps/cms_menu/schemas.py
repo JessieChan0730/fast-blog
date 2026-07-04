@@ -48,7 +48,11 @@ class CmsMenuRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class CmsMenuUpdate(BaseModel):
+class CmsMenuWriteBase(BaseModel):
+    parent_id: int | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    path: str | None = Field(default=None, min_length=1, max_length=255)
+    component: str | None = Field(default=None, max_length=255)
     title: str | None = Field(default=None, min_length=1, max_length=64)
     en_title: str | None = Field(default=None, max_length=64)
     icon: str | None = Field(default=None, max_length=128)
@@ -58,3 +62,18 @@ class CmsMenuUpdate(BaseModel):
     keep_alive: bool | None = None
     hide_in_menu: bool | None = None
     access_codes: list[str] | None = None
+
+
+class CmsMenuCreate(CmsMenuWriteBase):
+    name: str = Field(..., min_length=1, max_length=64)
+    path: str = Field(..., min_length=1, max_length=255)
+    title: str = Field(..., min_length=1, max_length=64)
+    enabled: bool = True
+    affix_tab: bool = False
+    keep_alive: bool = False
+    hide_in_menu: bool = False
+    access_codes: list[str] = Field(default_factory=list)
+
+
+class CmsMenuUpdate(CmsMenuWriteBase):
+    pass

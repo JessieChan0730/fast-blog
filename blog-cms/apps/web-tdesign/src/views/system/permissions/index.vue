@@ -2,6 +2,7 @@
 import type { PrimaryTableCol } from 'tdesign-vue-next';
 
 import type {
+  CreatePermissionPayload,
   PermissionRaw,
   UpdatePermissionPayload,
 } from '#/api/core/permission';
@@ -17,6 +18,7 @@ import {
   Form as TForm,
   FormItem as TFormItem,
   Input as TInput,
+  Popconfirm as TPopconfirm,
   PrimaryTable as TPrimaryTable,
   Select as TSelect,
   Tag as TTag,
@@ -25,6 +27,8 @@ import {
 
 import { message } from '#/adapter/tdesign';
 import {
+  createPermissionApi,
+  deletePermissionApi,
   listPermissionsApi,
   updatePermissionApi,
 } from '#/api/core/permission';
@@ -44,12 +48,14 @@ const editing = ref<null | PermissionRaw>(null);
 const groupFilter = ref<string | undefined>(undefined);
 
 interface PermissionFormState {
+  code: string;
   description: string;
   group: string;
   name: string;
 }
 
 const form = reactive<PermissionFormState>({
+  code: '',
   description: '',
   group: '',
   name: '',
@@ -59,6 +65,12 @@ const isSuper = computed(() => userStore.userRoles.includes('super'));
 
 const canUpdate = computed(
   () => accessStore.accessCodes.includes('permission:update') || isSuper.value,
+);
+const canCreate = computed(
+  () => accessStore.accessCodes.includes('permission:create') || isSuper.value,
+);
+const canDelete = computed(
+  () => accessStore.accessCodes.includes('permission:delete') || isSuper.value,
 );
 
 const filteredItems = computed(() =>
@@ -132,11 +144,22 @@ const columns: PrimaryTableCol[] = [
   },
 ];
 
+function resetForm(row?: PermissionRaw) {
+  form.code = row?.code ?? '';
+  form.name = row?.name ?? '';
+  form.group = row?.group ?? '';
+  form.description = row?.description ?? '';
+}
+
+function openCreate() {
+  editing.value = null;
+  resetForm();
+  drawerVisible.value = true;
+}
+
 function openEdit(row: PermissionRaw) {
   editing.value = row;
-  form.name = row.name;
-  form.group = row.group;
-  form.description = row.description ?? '';
+  resetForm(row);
   drawerVisible.value = true;
 }
 
@@ -145,6 +168,10 @@ function closeDrawer() {
 }
 
 function validate(): boolean {
+  if (!editing.value && !form.code.trim()) {
+    message.warning($t('page.system.permissionForm.codeRequired'));
+    return false;
+  }
   if (!form.name.trim()) {
     message.warning($t('page.system.permissionForm.nameRequired'));
     return false;
@@ -157,22 +184,38 @@ function validate(): boolean {
 }
 
 async function handleSave() {
-  if (!editing.value) return;
   if (!validate()) return;
   saving.value = true;
   try {
-    const payload: UpdatePermissionPayload = {
-      description: form.description.trim() || null,
-      group: form.group.trim(),
-      name: form.name.trim(),
-    };
-    await updatePermissionApi(editing.value.id, payload);
-    message.success($t('page.system.permissionForm.updateSuccess'));
+    if (editing.value) {
+      const payload: UpdatePermissionPayload = {
+        description: form.description.trim() || null,
+        group: form.group.trim(),
+        name: form.name.trim(),
+      };
+      await updatePermissionApi(editing.value.id, payload);
+      message.success($t('page.system.permissionForm.updateSuccess'));
+    } else {
+      const payload: CreatePermissionPayload = {
+        code: form.code.trim(),
+        description: form.description.trim() || null,
+        group: form.group.trim(),
+        name: form.name.trim(),
+      };
+      await createPermissionApi(payload);
+      message.success($t('page.system.permissionForm.createSuccess'));
+    }
     drawerVisible.value = false;
     await load();
   } finally {
     saving.value = false;
   }
+}
+
+async function handleDelete(row: PermissionRaw) {
+  await deletePermissionApi(row.id);
+  message.success($t('page.system.permissionForm.deleteSuccess'));
+  await load();
 }
 
 async function load() {
@@ -207,9 +250,14 @@ onMounted(load);
           @change="handleGroupFilterChange"
         />
       </div>
-      <TButton theme="primary" variant="outline" @click="load">{{
-        $t('page.system.permissionForm.reload')
-      }}</TButton>
+      <div class="flex items-center gap-2">
+        <TButton theme="primary" variant="outline" @click="load">{{
+          $t('page.system.permissionForm.reload')
+        }}</TButton>
+        <TButton v-if="canCreate" theme="primary" @click="openCreate">
+          {{ $t('page.system.permissionForm.create') }}
+        </TButton>
+      </div>
     </div>
 
     <div
@@ -261,6 +309,16 @@ onMounted(load);
         >
           {{ $t('page.system.permissionForm.edit') }}
         </TButton>
+        <TPopconfirm
+          v-if="canDelete"
+          :content="$t('page.system.permissionForm.deleteConfirm', [row.code])"
+          theme="danger"
+          @confirm="handleDelete(row)"
+        >
+          <TButton size="small" theme="danger" variant="text">
+            {{ $t('page.system.permissionForm.delete') }}
+          </TButton>
+        </TPopconfirm>
       </template>
     </TPrimaryTable>
 
@@ -274,7 +332,7 @@ onMounted(load);
       :header="
         editing
           ? $t('page.system.permissionForm.editHeader', [editing.code])
-          : $t('page.system.permissionForm.editTitle')
+          : $t('page.system.permissionForm.createHeader')
       "
       :visible="drawerVisible"
       :cancel-btn="$t('page.system.permissionForm.cancel')"
@@ -293,7 +351,11 @@ onMounted(load);
               </span>
             </span>
           </template>
-          <TInput :value="editing?.code ?? ''" disabled />
+          <TInput
+            v-model="form.code"
+            :disabled="!!editing"
+            :placeholder="$t('page.system.permissionForm.codePlaceholder')"
+          />
         </TFormItem>
 
         <TFormItem name="name">
