@@ -73,6 +73,7 @@ interface PhotoFormState {
   categoryId: number | undefined;
   description: string;
   height: null | number;
+  images: PhotoFormImage[];
   imageUrl: string;
   isVisible: boolean;
   location: string;
@@ -86,11 +87,22 @@ interface PhotoFormState {
   width: null | number;
 }
 
+interface PhotoFormImage {
+  height: null | number;
+  imageUrl: string;
+  mimeType: null | string;
+  sizeBytes: null | number;
+  sort: number;
+  thumbnailUrl: string;
+  width: null | number;
+}
+
 function blankForm(): PhotoFormState {
   return {
     categoryId: undefined,
     description: '',
     height: null,
+    images: [],
     imageUrl: '',
     isVisible: true,
     location: '',
@@ -246,6 +258,55 @@ async function loadTags() {
   }
 }
 
+function normalizeRowImages(row: PhotoAdminRaw): PhotoFormImage[] {
+  const images =
+    Array.isArray(row.images) && row.images.length > 0
+      ? row.images
+      : row.image_url
+        ? [
+            {
+              height: row.height,
+              image_url: row.image_url,
+              mime_type: row.mime_type,
+              size_bytes: row.size_bytes,
+              sort: 0,
+              thumbnail_url: row.thumbnail_url,
+              width: row.width,
+            },
+          ]
+        : [];
+
+  return images
+    .slice()
+    .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
+    .map((image, index) => ({
+      height: image.height ?? null,
+      imageUrl: image.image_url,
+      mimeType: image.mime_type ?? null,
+      sizeBytes: image.size_bytes ?? null,
+      sort: index,
+      thumbnailUrl: image.thumbnail_url ?? '',
+      width: image.width ?? null,
+    }));
+}
+
+function normalizeImageSorts() {
+  form.images.forEach((image, index) => {
+    image.sort = index;
+  });
+}
+
+function syncCoverFields() {
+  normalizeImageSorts();
+  const cover = form.images[0];
+  form.imageUrl = cover?.imageUrl ?? '';
+  form.thumbnailUrl = cover?.thumbnailUrl ?? '';
+  form.width = cover?.width ?? null;
+  form.height = cover?.height ?? null;
+  form.sizeBytes = cover?.sizeBytes ?? null;
+  form.mimeType = cover?.mimeType ?? null;
+}
+
 function resetForm(row?: PhotoAdminRaw) {
   if (!row) {
     Object.assign(form, blankForm());
@@ -253,18 +314,14 @@ function resetForm(row?: PhotoAdminRaw) {
   }
   form.categoryId = row.category_id ?? undefined;
   form.description = row.description ?? '';
-  form.height = row.height ?? null;
-  form.imageUrl = row.image_url ?? '';
+  form.images = normalizeRowImages(row);
+  syncCoverFields();
   form.isVisible = row.is_visible ?? true;
   form.location = row.location ?? '';
-  form.mimeType = row.mime_type ?? null;
-  form.sizeBytes = row.size_bytes ?? null;
   form.sort = row.sort ?? 0;
   form.tagIds = (row.tags ?? []).map((t) => t.id);
   form.takenAt = row.taken_at ?? '';
-  form.thumbnailUrl = row.thumbnail_url ?? '';
   form.title = row.title ?? '';
-  form.width = row.width ?? null;
 }
 
 function openCreate() {
@@ -290,25 +347,34 @@ function pickFile() {
 
 async function onFileChosen(event: Event) {
   const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
+  const files = Array.from(input.files ?? []);
   input.value = '';
-  if (!file) return;
+  if (files.length === 0) return;
 
-  if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) {
+  if (files.some((file) => !/^image\/(png|jpe?g|webp|gif)$/i.test(file.type))) {
     message.error($t('page.photos.photoForm.imageTypeError'));
     return;
   }
-  if (file.size > 5 * 1024 * 1024) {
+  if (files.some((file) => file.size > 5 * 1024 * 1024)) {
     message.error($t('page.photos.photoForm.imageSizeError'));
     return;
   }
 
   uploading.value = true;
   try {
-    const result = await uploadMediaApi(file);
-    form.imageUrl = result.url;
-    form.mimeType = result.mime_type ?? form.mimeType;
-    form.sizeBytes = result.size_bytes ?? form.sizeBytes;
+    for (const file of files) {
+      const result = await uploadMediaApi(file);
+      form.images.push({
+        height: null,
+        imageUrl: result.url,
+        mimeType: result.mime_type ?? null,
+        sizeBytes: result.size_bytes ?? null,
+        sort: form.images.length,
+        thumbnailUrl: '',
+        width: null,
+      });
+    }
+    syncCoverFields();
     // 不强制覆盖 thumbnail，让后续接入图床时再决定。
   } catch (error: any) {
     message.error(
@@ -320,7 +386,7 @@ async function onFileChosen(event: Event) {
 }
 
 function validate(): boolean {
-  if (!form.imageUrl.trim()) {
+  if (form.images.length === 0 || !form.images[0]?.imageUrl.trim()) {
     message.warning($t('page.photos.photoForm.imageRequired'));
     return false;
   }
@@ -331,41 +397,74 @@ function validate(): boolean {
   return true;
 }
 
+function removeImage(index: number) {
+  form.images.splice(index, 1);
+  syncCoverFields();
+}
+
+function moveImage(index: number, direction: -1 | 1) {
+  const nextIndex = index + direction;
+  if (nextIndex < 0 || nextIndex >= form.images.length) return;
+  const [image] = form.images.splice(index, 1);
+  if (!image) return;
+  form.images.splice(nextIndex, 0, image);
+  syncCoverFields();
+}
+
+function buildImagePayloads() {
+  normalizeImageSorts();
+  return form.images.map((image) => ({
+    height: image.height ?? null,
+    image_url: image.imageUrl.trim(),
+    mime_type: image.mimeType ?? null,
+    size_bytes: image.sizeBytes ?? null,
+    sort: image.sort,
+    thumbnail_url: image.thumbnailUrl.trim() || null,
+    width: image.width ?? null,
+  }));
+}
+
 function buildCreatePayload(): CreatePhotoPayload {
+  const images = buildImagePayloads();
+  const cover = images[0];
   return {
     category_id: form.categoryId ?? null,
     description: form.description.trim() || null,
-    height: form.height ?? null,
-    image_url: form.imageUrl.trim(),
+    height: cover?.height ?? null,
+    image_url: cover?.image_url ?? '',
+    images,
     is_visible: form.isVisible,
     location: form.location.trim() || null,
-    mime_type: form.mimeType ?? null,
-    size_bytes: form.sizeBytes ?? null,
+    mime_type: cover?.mime_type ?? null,
+    size_bytes: cover?.size_bytes ?? null,
     sort: Number.isFinite(form.sort) ? Number(form.sort) : 0,
     tag_ids: [...form.tagIds],
     taken_at: form.takenAt || null,
-    thumbnail_url: form.thumbnailUrl.trim() || null,
+    thumbnail_url: cover?.thumbnail_url ?? null,
     title: form.title.trim(),
-    width: form.width ?? null,
+    width: cover?.width ?? null,
   };
 }
 
 function buildUpdatePayload(): UpdatePhotoPayload {
+  const images = buildImagePayloads();
+  const cover = images[0];
   return {
     category_id: form.categoryId ?? null,
     description: form.description.trim() || null,
-    height: form.height ?? null,
-    image_url: form.imageUrl.trim(),
+    height: cover?.height ?? null,
+    image_url: cover?.image_url ?? '',
+    images,
     is_visible: form.isVisible,
     location: form.location.trim() || null,
-    mime_type: form.mimeType ?? null,
-    size_bytes: form.sizeBytes ?? null,
+    mime_type: cover?.mime_type ?? null,
+    size_bytes: cover?.size_bytes ?? null,
     sort: Number.isFinite(form.sort) ? Number(form.sort) : 0,
     tag_ids: [...form.tagIds],
     taken_at: form.takenAt || null,
-    thumbnail_url: form.thumbnailUrl.trim() || null,
+    thumbnail_url: cover?.thumbnail_url ?? null,
     title: form.title.trim(),
-    width: form.width ?? null,
+    width: cover?.width ?? null,
   };
 }
 
@@ -620,36 +719,62 @@ onMounted(() => {
               {{ $t('page.photos.photoForm.fieldImage') }}<RequiredMark />
             </span>
           </template>
-          <div class="flex flex-col gap-2">
-            <div v-if="form.imageUrl" class="flex flex-col gap-2">
+          <div class="flex flex-col gap-3">
+            <div
+              v-if="form.images.length"
+              class="grid grid-cols-2 gap-3 sm:grid-cols-3"
+            >
               <div
-                class="border-border h-44 w-full max-w-md overflow-hidden rounded border"
+                v-for="(image, index) in form.images"
+                :key="`${image.imageUrl}-${index}`"
+                class="border-border relative overflow-hidden rounded border"
               >
-                <PreviewImage
-                  :src="form.imageUrl"
-                  alt="preview"
-                  class="size-full object-cover"
-                />
-              </div>
-              <div class="flex items-center gap-2">
-                <TButton
-                  :loading="uploading"
-                  size="small"
-                  theme="primary"
-                  variant="outline"
-                  @click="pickFile"
+                <div class="h-32 w-full overflow-hidden">
+                  <PreviewImage
+                    :src="image.imageUrl"
+                    :thumb="image.thumbnailUrl || image.imageUrl"
+                    alt="preview"
+                    class="size-full object-cover"
+                  />
+                </div>
+                <div
+                  v-if="index === 0"
+                  class="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white"
                 >
-                  {{
-                    uploading
-                      ? $t('page.photos.photoForm.imageUploading')
-                      : $t('page.photos.photoForm.imageReplace')
-                  }}
-                </TButton>
+                  #1
+                </div>
+                <div class="flex items-center justify-between gap-1 p-2">
+                  <div class="flex items-center gap-1">
+                    <TButton
+                      :disabled="index === 0"
+                      size="small"
+                      variant="outline"
+                      @click="moveImage(index, -1)"
+                    >
+                      ↑
+                    </TButton>
+                    <TButton
+                      :disabled="index === form.images.length - 1"
+                      size="small"
+                      variant="outline"
+                      @click="moveImage(index, 1)"
+                    >
+                      ↓
+                    </TButton>
+                  </div>
+                  <TButton
+                    size="small"
+                    theme="danger"
+                    variant="text"
+                    @click="removeImage(index)"
+                  >
+                    {{ $t('page.photos.photoForm.delete') }}
+                  </TButton>
+                </div>
               </div>
             </div>
             <div
-              v-else
-              class="border-border bg-muted/40 hover:border-primary group relative flex h-44 w-full max-w-md cursor-pointer items-center justify-center overflow-hidden rounded border border-dashed"
+              class="border-border bg-muted/40 hover:border-primary group relative flex h-28 w-full max-w-md cursor-pointer items-center justify-center overflow-hidden rounded border border-dashed"
               @click="pickFile"
             >
               <span class="text-muted-foreground text-sm">
@@ -667,6 +792,7 @@ onMounted(() => {
               ref="fileInputRef"
               accept="image/png,image/jpeg,image/webp,image/gif"
               class="hidden"
+              multiple
               type="file"
               @change="onFileChosen"
             />

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from src.apps.cms_menu import services
-from src.apps.cms_menu.schemas import CmsMenuRead, CmsMenuUpdate, CmsRouteRead
+from src.apps.cms_menu.schemas import CmsMenuCreate, CmsMenuRead, CmsMenuUpdate, CmsRouteRead
 from src.apps.operation_log import services as log_services
 from src.apps.user import services as user_services
 from src.apps.user.models import User
@@ -17,6 +17,16 @@ from src.core.deps import CurrentUser, DBSession, require_permission
 from src.core.schemas import ApiResponse, success
 
 router = APIRouter()
+
+
+def _raise_menu_write_error(exc: services.CmsMenuError) -> None:
+    if isinstance(exc, services.CmsMenuConflictError | services.CmsMenuProtectedError):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    if isinstance(exc, services.CmsMenuNotFoundError):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    if isinstance(exc, services.CmsMenuValidationError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.get(
@@ -47,6 +57,30 @@ async def list_cms_menu_permission_options_endpoint(
     return success(await user_services.list_permissions(db))
 
 
+@router.post("", response_model=ApiResponse[CmsMenuRead], status_code=status.HTTP_201_CREATED)
+async def create_cms_menu_endpoint(
+    payload: CmsMenuCreate,
+    request: Request,
+    db: DBSession,
+    current_user: Annotated[User, Depends(require_permission(Permissions.CMS_MENU_CREATE))],
+) -> ApiResponse[CmsMenuRead]:
+    try:
+        item = await services.create_menu(db, payload)
+    except services.CmsMenuError as exc:
+        _raise_menu_write_error(exc)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="cms_menu",
+        action="create",
+        target_type="cms_menu",
+        target_id=item.id,
+        detail={"name": item.name, "path": item.path},
+        ip=log_services.get_client_ip(request),
+    )
+    return success(item)
+
+
 @router.patch("/{menu_id}", response_model=ApiResponse[CmsMenuRead])
 async def update_cms_menu_endpoint(
     menu_id: int,
@@ -58,7 +92,10 @@ async def update_cms_menu_endpoint(
     menu = await services.get_menu_by_id(db, menu_id)
     if menu is None:
         raise HTTPException(status_code=404, detail="CMS menu not found")
-    updated = await services.update_menu(db, menu, payload)
+    try:
+        updated = await services.update_menu(db, menu, payload)
+    except services.CmsMenuError as exc:
+        _raise_menu_write_error(exc)
     await log_services.audit_operation(
         db,
         user_id=current_user.id,
@@ -70,3 +107,30 @@ async def update_cms_menu_endpoint(
         ip=log_services.get_client_ip(request),
     )
     return success(updated)
+
+
+@router.delete("/{menu_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_cms_menu_endpoint(
+    menu_id: int,
+    request: Request,
+    db: DBSession,
+    current_user: Annotated[User, Depends(require_permission(Permissions.CMS_MENU_DELETE))],
+) -> None:
+    menu = await services.get_menu_by_id(db, menu_id)
+    if menu is None:
+        raise HTTPException(status_code=404, detail="CMS menu not found")
+    detail = {"name": menu.name, "path": menu.path}
+    try:
+        await services.delete_menu(db, menu)
+    except services.CmsMenuError as exc:
+        _raise_menu_write_error(exc)
+    await log_services.audit_operation(
+        db,
+        user_id=current_user.id,
+        module="cms_menu",
+        action="delete",
+        target_type="cms_menu",
+        target_id=menu_id,
+        detail=detail,
+        ip=log_services.get_client_ip(request),
+    )

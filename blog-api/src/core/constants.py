@@ -94,7 +94,9 @@ class Permissions:
 
     # CMS menu
     CMS_MENU_READ = "cms_menu:read"
+    CMS_MENU_CREATE = "cms_menu:create"
     CMS_MENU_UPDATE = "cms_menu:update"
+    CMS_MENU_DELETE = "cms_menu:delete"
 
     # Content
     ARTICLE_READ = "article:read"
@@ -168,6 +170,8 @@ class Permissions:
 # code itself if a label is missing. Operators can also override via
 # the CMS (PATCH /permissions/{id}).
 PERMISSION_LABELS: dict[str, str] = {
+    Permissions.CMS_MENU_CREATE: "Create CMS route",
+    Permissions.CMS_MENU_DELETE: "Delete CMS route",
     Permissions.USER_READ: "查看用户",
     Permissions.USER_CREATE: "新增用户",
     Permissions.USER_UPDATE: "编辑用户",

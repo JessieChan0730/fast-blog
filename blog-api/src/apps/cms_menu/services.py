@@ -8,7 +8,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.cms_menu.models import CmsMenu
-from src.apps.cms_menu.schemas import CmsMenuRead, CmsMenuUpdate, CmsRouteMeta, CmsRouteRead
+from src.apps.cms_menu.schemas import (
+    CmsMenuCreate,
+    CmsMenuRead,
+    CmsMenuUpdate,
+    CmsRouteMeta,
+    CmsRouteRead,
+)
 from src.apps.user.models import User
 from src.core.constants import Permissions
 
@@ -351,6 +357,28 @@ DEFAULT_CMS_MENUS: list[DefaultCmsMenu] = [
     },
 ]
 
+DEFAULT_CMS_MENU_NAMES = frozenset(item["name"] for item in DEFAULT_CMS_MENUS)
+
+
+class CmsMenuError(Exception):
+    """Base class for CMS menu write errors."""
+
+
+class CmsMenuConflictError(CmsMenuError):
+    pass
+
+
+class CmsMenuNotFoundError(CmsMenuError):
+    pass
+
+
+class CmsMenuProtectedError(CmsMenuError):
+    pass
+
+
+class CmsMenuValidationError(CmsMenuError):
+    pass
+
 
 async def list_enabled_menus(db: AsyncSession) -> list[CmsMenu]:
     stmt = select(CmsMenu).where(CmsMenu.enabled.is_(True))
@@ -359,6 +387,11 @@ async def list_enabled_menus(db: AsyncSession) -> list[CmsMenu]:
 
 async def get_menu_by_id(db: AsyncSession, menu_id: int) -> CmsMenu | None:
     return await db.get(CmsMenu, menu_id)
+
+
+async def get_menu_by_name(db: AsyncSession, name: str) -> CmsMenu | None:
+    stmt = select(CmsMenu).where(CmsMenu.name == name)
+    return (await db.execute(stmt)).scalar_one_or_none()
 
 
 async def list_menus(db: AsyncSession) -> list[CmsMenu]:
@@ -535,11 +568,109 @@ async def list_menu_tree(db: AsyncSession) -> list[CmsMenuRead]:
     return build_menu_tree(menus)
 
 
+def _normalize_access_codes(codes: list[str] | None) -> list[str]:
+    return list(dict.fromkeys(code for code in (codes or []) if code))
+
+
+async def _validate_name_unique(
+    db: AsyncSession,
+    name: str,
+    *,
+    exclude_id: int | None = None,
+) -> None:
+    stmt = select(CmsMenu.id).where(CmsMenu.name == name)
+    if exclude_id is not None:
+        stmt = stmt.where(CmsMenu.id != exclude_id)
+    if (await db.execute(stmt)).scalar_one_or_none() is not None:
+        raise CmsMenuConflictError(f"CMS menu name already exists: {name}")
+
+
+async def _validate_parent(
+    db: AsyncSession,
+    parent_id: int | None,
+    *,
+    current_id: int | None = None,
+) -> CmsMenu | None:
+    if parent_id is None:
+        return None
+    if current_id is not None and parent_id == current_id:
+        raise CmsMenuValidationError("CMS menu cannot be its own parent")
+    parent = await get_menu_by_id(db, parent_id)
+    if parent is None:
+        raise CmsMenuNotFoundError(f"Parent CMS menu not found: {parent_id}")
+    if current_id is not None:
+        cursor = parent
+        while cursor is not None:
+            if cursor.parent_id == current_id:
+                raise CmsMenuValidationError("CMS menu cannot be moved under its descendant")
+            cursor = await get_menu_by_id(db, cursor.parent_id) if cursor.parent_id else None
+    return parent
+
+
+def _clean_optional_str(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+async def create_menu(db: AsyncSession, payload: CmsMenuCreate) -> CmsMenuRead:
+    name = payload.name.strip()
+    path = payload.path.strip()
+    title = payload.title.strip()
+    if not name:
+        raise CmsMenuValidationError("CMS menu name must not be empty")
+    if not path:
+        raise CmsMenuValidationError("CMS menu path must not be empty")
+    if not title:
+        raise CmsMenuValidationError("CMS menu title must not be empty")
+
+    await _validate_name_unique(db, name)
+    await _validate_parent(db, payload.parent_id)
+
+    menu = CmsMenu(
+        parent_id=payload.parent_id,
+        name=name,
+        path=path,
+        component=_clean_optional_str(payload.component),
+        title=title,
+        en_title=_clean_optional_str(payload.en_title),
+        icon=_clean_optional_str(payload.icon),
+        order=payload.order or 0,
+        enabled=payload.enabled,
+        affix_tab=payload.affix_tab,
+        keep_alive=payload.keep_alive,
+        hide_in_menu=payload.hide_in_menu,
+        access_codes=_normalize_access_codes(payload.access_codes),
+    )
+    db.add(menu)
+    await db.commit()
+    await db.refresh(menu)
+    return _to_menu_read(menu, [])
+
+
 async def update_menu(db: AsyncSession, menu: CmsMenu, payload: CmsMenuUpdate) -> CmsMenuRead:
     values = payload.model_dump(exclude_unset=True)
+    if "name" in values and values["name"] is not None:
+        values["name"] = values["name"].strip()
+        if not values["name"]:
+            raise CmsMenuValidationError("CMS menu name must not be empty")
+        await _validate_name_unique(db, values["name"], exclude_id=menu.id)
+    if "path" in values and values["path"] is not None:
+        values["path"] = values["path"].strip()
+        if not values["path"]:
+            raise CmsMenuValidationError("CMS menu path must not be empty")
+    if "title" in values and values["title"] is not None:
+        values["title"] = values["title"].strip()
+        if not values["title"]:
+            raise CmsMenuValidationError("CMS menu title must not be empty")
+    if "parent_id" in values:
+        await _validate_parent(db, values["parent_id"], current_id=menu.id)
     if "access_codes" in values:
-        raw_codes = values["access_codes"] or []
-        values["access_codes"] = list(dict.fromkeys(code for code in raw_codes if code))
+        values["access_codes"] = _normalize_access_codes(values["access_codes"])
+    for field in ("component", "en_title", "icon"):
+        if field in values:
+            values[field] = _clean_optional_str(values[field])
 
     for field, value in values.items():
         setattr(menu, field, value)
@@ -547,3 +678,10 @@ async def update_menu(db: AsyncSession, menu: CmsMenu, payload: CmsMenuUpdate) -
     await db.commit()
     await db.refresh(menu)
     return _to_menu_read(menu, [])
+
+
+async def delete_menu(db: AsyncSession, menu: CmsMenu) -> None:
+    if menu.name in DEFAULT_CMS_MENU_NAMES:
+        raise CmsMenuProtectedError("Default CMS menus are managed by sync_router")
+    await db.delete(menu)
+    await db.commit()

@@ -28,13 +28,33 @@ export interface CmsMenuRaw {
 export interface UpdateCmsMenuPayload {
   access_codes?: string[];
   affix_tab?: boolean;
+  component?: null | string;
   enabled?: boolean;
   en_title?: null | string;
   hide_in_menu?: boolean;
   icon?: null | string;
   keep_alive?: boolean;
+  name?: string;
   order?: number;
+  parent_id?: null | number;
+  path?: string;
   title?: string;
+}
+
+export interface CreateCmsMenuPayload {
+  access_codes?: string[];
+  affix_tab?: boolean;
+  component?: null | string;
+  enabled?: boolean;
+  en_title?: null | string;
+  hide_in_menu?: boolean;
+  icon?: null | string;
+  keep_alive?: boolean;
+  name: string;
+  order?: number;
+  parent_id?: null | number;
+  path: string;
+  title: string;
 }
 
 export async function fetchCmsMenuRoutesApi(): Promise<
@@ -50,6 +70,12 @@ export async function listCmsMenusApi(): Promise<CmsMenuRaw[]> {
   return requestClient.get<CmsMenuRaw[]>('/cms-menus');
 }
 
+export async function createCmsMenuApi(
+  payload: CreateCmsMenuPayload,
+): Promise<CmsMenuRaw> {
+  return requestClient.post<CmsMenuRaw>('/cms-menus', payload);
+}
+
 export async function updateCmsMenuApi(
   id: number,
   payload: UpdateCmsMenuPayload,
@@ -57,6 +83,12 @@ export async function updateCmsMenuApi(
   return requestClient.request<CmsMenuRaw>(`/cms-menus/${id}`, {
     data: payload,
     method: 'PATCH',
+  });
+}
+
+export async function deleteCmsMenuApi(id: number): Promise<void> {
+  await requestClient.request<void>(`/cms-menus/${id}`, {
+    method: 'DELETE',
   });
 }
 

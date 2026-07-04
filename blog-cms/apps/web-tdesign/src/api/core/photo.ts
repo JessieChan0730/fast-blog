@@ -24,6 +24,7 @@ export interface PhotoAdminRaw {
   height: null | number;
   id: number;
   image_url: string;
+  images: PhotoImageRaw[];
   is_visible: boolean;
   location: null | string;
   mime_type: null | string;
@@ -34,6 +35,17 @@ export interface PhotoAdminRaw {
   thumbnail_url: null | string;
   title: string;
   updated_at: string;
+  width: null | number;
+}
+
+export interface PhotoImageRaw {
+  height: null | number;
+  id: number;
+  image_url: string;
+  mime_type: null | string;
+  size_bytes: null | number;
+  sort: number;
+  thumbnail_url: null | string;
   width: null | number;
 }
 
@@ -60,6 +72,7 @@ export interface CreatePhotoPayload {
   description?: null | string;
   height?: null | number;
   image_url: string;
+  images?: PhotoImagePayload[];
   is_visible?: boolean;
   location?: null | string;
   mime_type?: null | string;
@@ -72,11 +85,22 @@ export interface CreatePhotoPayload {
   width?: null | number;
 }
 
+export interface PhotoImagePayload {
+  height?: null | number;
+  image_url: string;
+  mime_type?: null | string;
+  size_bytes?: null | number;
+  sort?: number;
+  thumbnail_url?: null | string;
+  width?: null | number;
+}
+
 export interface UpdatePhotoPayload {
   category_id?: null | number;
   description?: null | string;
   height?: null | number;
   image_url?: string;
+  images?: PhotoImagePayload[];
   is_visible?: boolean;
   location?: null | string;
   mime_type?: null | string;

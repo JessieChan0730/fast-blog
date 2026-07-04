@@ -4,6 +4,7 @@ export interface PhotoItem {
   id: string | number
   src: string
   thumb?: string | null
+  images?: PhotoImageItem[]
   width?: number | null
   height?: number | null
   title?: string | null
@@ -11,6 +12,13 @@ export interface PhotoItem {
   takenAt?: string | null
   location?: string | null
   tags?: string[]
+}
+
+export interface PhotoImageItem {
+  src: string
+  thumb?: string | null
+  width?: number | null
+  height?: number | null
 }
 
 export interface PhotoListQuery {
