@@ -24,6 +24,13 @@ defineEmits<{ click: [photo: PhotoItem] }>()
       loading="lazy"
     />
 
+    <span
+      v-if="(photo.images?.length ?? 0) > 1"
+      class="absolute right-3 top-3 rounded bg-black/60 px-2 py-0.5 text-xs font-medium text-white shadow-sm"
+    >
+      {{ photo.images?.length }}
+    </span>
+
     <figcaption
       v-if="photo.title || photo.description || photo.takenAt || photo.location"
       class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/45 to-transparent px-4 pb-4 pt-10 opacity-0 transition-opacity duration-300 group-hover:opacity-100"

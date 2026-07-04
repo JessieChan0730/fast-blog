@@ -10,11 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.apps.category.models import Category
-from src.apps.photo.models import Photo
+from src.apps.photo.models import Photo, PhotoImage
 from src.apps.photo.schemas import (
     PhotoAdminItem,
     PhotoCreate,
+    PhotoImagePayload,
     PhotoRead,
+    PhotoReadImage,
     PhotoUpdate,
 )
 from src.apps.tag.models import Tag
@@ -29,7 +31,7 @@ def _public_photo_base_query() -> Select[tuple[Photo]]:
 
 
 def _public_photo_query() -> Select[tuple[Photo]]:
-    return _public_photo_base_query().options(selectinload(Photo.tags))
+    return _public_photo_base_query().options(selectinload(Photo.tags), selectinload(Photo.images))
 
 
 async def list_photos(
@@ -59,18 +61,43 @@ async def list_photos(
 
 
 def to_photo_read(photo: Photo) -> PhotoRead:
+    images = _photo_read_images(photo)
+    cover = images[0]
     return PhotoRead(
         id=photo.id,
-        src=photo.image_url,
-        thumb=photo.thumbnail_url,
-        width=photo.width,
-        height=photo.height,
+        src=cover.src,
+        thumb=cover.thumb,
+        width=cover.width,
+        height=cover.height,
         title=photo.title,
         description=photo.description,
         taken_at=photo.taken_at,
         location=photo.location,
         tags=[tag.slug for tag in photo.tags],
+        images=images,
     )
+
+
+def _photo_read_images(photo: Photo) -> list[PhotoReadImage]:
+    rows = list(photo.images or [])
+    if not rows:
+        return [
+            PhotoReadImage(
+                src=photo.image_url,
+                thumb=photo.thumbnail_url,
+                width=photo.width,
+                height=photo.height,
+            )
+        ]
+    return [
+        PhotoReadImage(
+            src=image.image_url,
+            thumb=image.thumbnail_url,
+            width=image.width,
+            height=image.height,
+        )
+        for image in rows
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -82,7 +109,7 @@ def _admin_photo_query() -> Select[tuple[Photo]]:
     return (
         select(Photo)
         .where(Photo.deleted_at.is_(None))
-        .options(selectinload(Photo.tags), selectinload(Photo.category))
+        .options(selectinload(Photo.tags), selectinload(Photo.category), selectinload(Photo.images))
     )
 
 
@@ -135,6 +162,91 @@ def to_photo_admin_item(photo: Photo) -> PhotoAdminItem:
     return PhotoAdminItem.model_validate(photo)
 
 
+def _clean_image_payloads(images: list[PhotoImagePayload] | None) -> list[dict]:
+    if not images:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one photo image is required",
+        )
+
+    cleaned: list[dict] = []
+    for index, image in enumerate(images):
+        image_url = image.image_url.strip()
+        if not image_url:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="image_url must not be empty",
+            )
+        cleaned.append(
+            {
+                "image_url": image_url,
+                "thumbnail_url": (image.thumbnail_url or "").strip() or None,
+                "width": image.width,
+                "height": image.height,
+                "size_bytes": image.size_bytes,
+                "mime_type": image.mime_type,
+                "sort": image.sort if image.sort is not None else index,
+            }
+        )
+    return cleaned
+
+
+def _create_images_from_legacy(payload: PhotoCreate) -> list[PhotoImagePayload]:
+    image_url = (payload.image_url or "").strip()
+    if not image_url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one photo image is required",
+        )
+    return [
+        PhotoImagePayload(
+            image_url=image_url,
+            thumbnail_url=payload.thumbnail_url,
+            width=payload.width,
+            height=payload.height,
+            size_bytes=payload.size_bytes,
+            mime_type=payload.mime_type,
+            sort=0,
+        )
+    ]
+
+
+def _photo_images_from_cleaned(images: list[dict]) -> list[PhotoImage]:
+    return [PhotoImage(**image) for image in images]
+
+
+def _sync_photo_cover(photo: Photo, first: dict) -> None:
+    photo.image_url = first["image_url"]
+    photo.thumbnail_url = first["thumbnail_url"]
+    photo.width = first["width"]
+    photo.height = first["height"]
+    photo.size_bytes = first["size_bytes"]
+    photo.mime_type = first["mime_type"]
+
+
+def _sync_first_image_from_legacy(photo: Photo, *, replace: bool = False) -> None:
+    data = {
+        "image_url": photo.image_url,
+        "thumbnail_url": photo.thumbnail_url,
+        "width": photo.width,
+        "height": photo.height,
+        "size_bytes": photo.size_bytes,
+        "mime_type": photo.mime_type,
+        "sort": 0,
+    }
+    if replace or not photo.images:
+        photo.images = [PhotoImage(**data)]
+        return
+
+    first = photo.images[0]
+    first.image_url = data["image_url"]
+    first.thumbnail_url = data["thumbnail_url"]
+    first.width = data["width"]
+    first.height = data["height"]
+    first.size_bytes = data["size_bytes"]
+    first.mime_type = data["mime_type"]
+
+
 async def _validate_photo_category(db: AsyncSession, category_id: int | None) -> None:
     if category_id is None:
         return
@@ -173,12 +285,11 @@ async def create_photo(db: AsyncSession, payload: PhotoCreate) -> PhotoAdminItem
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Photo title must not be empty",
         )
-    image_url = payload.image_url.strip()
-    if not image_url:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="image_url must not be empty",
-        )
+    image_payloads = (
+        payload.images if payload.images is not None else _create_images_from_legacy(payload)
+    )
+    image_values = _clean_image_payloads(image_payloads)
+    first_image = image_values[0]
 
     await _validate_photo_category(db, payload.category_id)
     tags = await _resolve_tags(db, payload.tag_ids)
@@ -187,16 +298,17 @@ async def create_photo(db: AsyncSession, payload: PhotoCreate) -> PhotoAdminItem
         category_id=payload.category_id,
         title=title,
         description=payload.description,
-        image_url=image_url,
-        thumbnail_url=payload.thumbnail_url,
-        width=payload.width,
-        height=payload.height,
-        size_bytes=payload.size_bytes,
-        mime_type=payload.mime_type,
+        image_url=first_image["image_url"],
+        thumbnail_url=first_image["thumbnail_url"],
+        width=first_image["width"],
+        height=first_image["height"],
+        size_bytes=first_image["size_bytes"],
+        mime_type=first_image["mime_type"],
         location=payload.location,
         taken_at=payload.taken_at,
         is_visible=payload.is_visible,
         sort=payload.sort,
+        images=_photo_images_from_cleaned(image_values),
     )
     if tags:
         photo.tags = tags
@@ -221,7 +333,12 @@ async def update_photo(db: AsyncSession, photo: Photo, payload: PhotoUpdate) -> 
             )
         photo.title = new_title
 
-    if "image_url" in values:
+    if "images" in values:
+        image_values = _clean_image_payloads(payload.images)
+        photo.images = _photo_images_from_cleaned(image_values)
+        _sync_photo_cover(photo, image_values[0])
+
+    if "image_url" in values and "images" not in values:
         new_url = (values["image_url"] or "").strip()
         if not new_url:
             raise HTTPException(
@@ -251,6 +368,17 @@ async def update_photo(db: AsyncSession, photo: Photo, payload: PhotoUpdate) -> 
     ):
         if field in values:
             setattr(photo, field, values[field])
+
+    legacy_image_fields = {
+        "image_url",
+        "thumbnail_url",
+        "width",
+        "height",
+        "size_bytes",
+        "mime_type",
+    }
+    if "images" not in values and legacy_image_fields.intersection(values):
+        _sync_first_image_from_legacy(photo, replace="image_url" in values)
 
     await db.commit()
     # Re-fetch so `category` reflects the new category_id (the in-memory

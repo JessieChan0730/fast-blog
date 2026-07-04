@@ -7,6 +7,13 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class PhotoReadImage(BaseModel):
+    src: str
+    thumb: str | None = None
+    width: int | None = None
+    height: int | None = None
+
+
 class PhotoRead(BaseModel):
     id: int
     src: str
@@ -18,6 +25,7 @@ class PhotoRead(BaseModel):
     taken_at: datetime | None = Field(default=None, alias="takenAt")
     location: str | None = None
     tags: list[str] = Field(default_factory=list)
+    images: list[PhotoReadImage] = Field(default_factory=list)
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -54,6 +62,29 @@ class PhotoTagRef(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class PhotoImageItem(BaseModel):
+    id: int
+    image_url: str
+    thumbnail_url: str | None = None
+    width: int | None = None
+    height: int | None = None
+    size_bytes: int | None = None
+    mime_type: str | None = None
+    sort: int = 0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PhotoImagePayload(BaseModel):
+    image_url: str = Field(..., min_length=1, max_length=512)
+    thumbnail_url: str | None = Field(default=None, max_length=512)
+    width: int | None = Field(default=None, ge=0)
+    height: int | None = Field(default=None, ge=0)
+    size_bytes: int | None = Field(default=None, ge=0)
+    mime_type: str | None = Field(default=None, max_length=64)
+    sort: int = Field(default=0, ge=0)
+
+
 class PhotoAdminItem(BaseModel):
     id: int
     category_id: int | None = None
@@ -71,6 +102,7 @@ class PhotoAdminItem(BaseModel):
     is_visible: bool = True
     sort: int = 0
     tags: list[PhotoTagRef] = Field(default_factory=list)
+    images: list[PhotoImageItem] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
@@ -89,8 +121,9 @@ class PaginatedPhotosAdmin(BaseModel):
 
 class PhotoCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=128)
-    image_url: str = Field(..., min_length=1, max_length=512)
+    image_url: str | None = Field(default=None, min_length=1, max_length=512)
     thumbnail_url: str | None = Field(default=None, max_length=512)
+    images: list[PhotoImagePayload] | None = None
     description: str | None = Field(default=None, max_length=512)
     category_id: int | None = None
     tag_ids: list[int] = Field(default_factory=list)
@@ -108,6 +141,7 @@ class PhotoUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=128)
     image_url: str | None = Field(default=None, min_length=1, max_length=512)
     thumbnail_url: str | None = Field(default=None, max_length=512)
+    images: list[PhotoImagePayload] | None = None
     description: str | None = Field(default=None, max_length=512)
     category_id: int | None = None
     # `None` means "leave tags as-is"; an explicit `[]` clears them.

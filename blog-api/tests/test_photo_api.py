@@ -8,7 +8,9 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.apps.category.models import Category
-from src.apps.photo.models import Photo
+from src.apps.photo.models import Photo, PhotoImage
+from src.apps.photo.schemas import PhotoCreate, PhotoImagePayload, PhotoUpdate
+from src.apps.photo.services import create_photo, get_photo, update_photo
 from src.apps.tag.models import Tag
 from src.core.constants import CategoryType
 
@@ -36,6 +38,22 @@ async def seed_photo_data(db_session: AsyncSession) -> dict[str, int]:
         taken_at=now - timedelta(days=1),
         sort=1,
         tags=[nature, photography],
+        images=[
+            PhotoImage(
+                image_url="https://cdn.example.com/photos/alpine.jpg",
+                thumbnail_url="https://cdn.example.com/photos/alpine-thumb.jpg",
+                width=1600,
+                height=1200,
+                sort=0,
+            ),
+            PhotoImage(
+                image_url="https://cdn.example.com/photos/alpine-2.jpg",
+                thumbnail_url="https://cdn.example.com/photos/alpine-2-thumb.jpg",
+                width=1200,
+                height=900,
+                sort=1,
+            ),
+        ],
     )
     second = Photo(
         category_id=city.id,
@@ -110,6 +128,20 @@ async def test_list_photos_paginates_and_maps_frontend_fields(
     first = data["list"][0]
     assert first["src"] == "https://cdn.example.com/photos/alpine.jpg"
     assert first["thumb"] == "https://cdn.example.com/photos/alpine-thumb.jpg"
+    assert first["images"] == [
+        {
+            "src": "https://cdn.example.com/photos/alpine.jpg",
+            "thumb": "https://cdn.example.com/photos/alpine-thumb.jpg",
+            "width": 1600,
+            "height": 1200,
+        },
+        {
+            "src": "https://cdn.example.com/photos/alpine-2.jpg",
+            "thumb": "https://cdn.example.com/photos/alpine-2-thumb.jpg",
+            "width": 1200,
+            "height": 900,
+        },
+    ]
     assert first["width"] == 1600
     assert first["height"] == 1200
     assert first["title"] == "Alpine Lake"
@@ -152,6 +184,14 @@ async def test_list_photos_second_page_has_no_more(
     assert data["pageSize"] == 2
     assert data["hasMore"] is False
     assert [item["id"] for item in data["list"]] == [ids["third"]]
+    assert data["list"][0]["images"] == [
+        {
+            "src": "https://cdn.example.com/photos/path.jpg",
+            "thumb": None,
+            "width": None,
+            "height": None,
+        }
+    ]
 
 
 async def test_photo_categories_return_visible_photo_counts(
@@ -176,3 +216,69 @@ async def test_photo_categories_return_visible_photo_counts(
     blog_item = next(item for item in all_items if item["id"] == ids["blog_category"])
     assert blog_item["type"] == "blog"
     assert blog_item["count"] == 0
+
+
+async def test_create_photo_accepts_multiple_images(db_session: AsyncSession) -> None:
+    category = Category(type=CategoryType.PHOTO, name="Travel", slug="travel", sort=1)
+    db_session.add(category)
+    await db_session.flush()
+
+    item = await create_photo(
+        db_session,
+        PhotoCreate(
+            category_id=category.id,
+            title="Lake Set",
+            images=[
+                PhotoImagePayload(
+                    image_url="https://cdn.example.com/photos/lake-1.jpg",
+                    thumbnail_url="https://cdn.example.com/photos/lake-1-thumb.jpg",
+                    width=1600,
+                    height=1200,
+                    sort=0,
+                ),
+                PhotoImagePayload(
+                    image_url="https://cdn.example.com/photos/lake-2.jpg",
+                    width=1200,
+                    height=900,
+                    sort=1,
+                ),
+            ],
+        ),
+    )
+
+    assert item.image_url == "https://cdn.example.com/photos/lake-1.jpg"
+    assert item.thumbnail_url == "https://cdn.example.com/photos/lake-1-thumb.jpg"
+    assert [image.image_url for image in item.images] == [
+        "https://cdn.example.com/photos/lake-1.jpg",
+        "https://cdn.example.com/photos/lake-2.jpg",
+    ]
+
+
+async def test_update_photo_replaces_multiple_images(db_session: AsyncSession) -> None:
+    ids = await seed_photo_data(db_session)
+    photo = await get_photo(db_session, ids["first"])
+
+    item = await update_photo(
+        db_session,
+        photo,
+        PhotoUpdate(
+            images=[
+                PhotoImagePayload(
+                    image_url="https://cdn.example.com/photos/new-1.jpg",
+                    thumbnail_url="https://cdn.example.com/photos/new-1-thumb.jpg",
+                    sort=0,
+                ),
+                PhotoImagePayload(
+                    image_url="https://cdn.example.com/photos/new-2.jpg",
+                    sort=1,
+                ),
+            ]
+        ),
+    )
+
+    assert item.image_url == "https://cdn.example.com/photos/new-1.jpg"
+    assert item.thumbnail_url == "https://cdn.example.com/photos/new-1-thumb.jpg"
+    assert [image.image_url for image in item.images] == [
+        "https://cdn.example.com/photos/new-1.jpg",
+        "https://cdn.example.com/photos/new-2.jpg",
+    ]
